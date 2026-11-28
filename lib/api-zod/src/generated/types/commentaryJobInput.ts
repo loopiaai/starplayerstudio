@@ -13,9 +13,15 @@ export interface CommentaryJobInput {
   personality: CommentaryJobInputPersonality;
   /** @minLength 1 */
   voiceId: string;
-  /** @maxLength 80 */
-  playerName?: string;
-  /** @maxLength 80 */
-  teamName?: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  playerName: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  teamName: string;
   rightsConfirmed: true;
 }

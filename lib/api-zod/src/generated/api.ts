@@ -105,8 +105,8 @@ export const CreateCommentaryJobBody = zod.object({
   "uploadId": zod.string().min(1),
   "personality": zod.enum(['professional', 'epic', 'hilarious', 'savage']),
   "voiceId": zod.string().min(1),
-  "playerName": zod.string().max(createCommentaryJobBodyPlayerNameMax).optional(),
-  "teamName": zod.string().max(createCommentaryJobBodyTeamNameMax).optional(),
+  "playerName": zod.string().min(1).max(createCommentaryJobBodyPlayerNameMax),
+  "teamName": zod.string().min(1).max(createCommentaryJobBodyTeamNameMax),
   "rightsConfirmed": zod.literal(true)
 })
 
@@ -293,11 +293,17 @@ export const RegenerateCommentaryJobParams = zod.object({
 })
 
 
+export const regenerateCommentaryJobBodyPlayerNameMax = 80;
+
+export const regenerateCommentaryJobBodyTeamNameMax = 80;
+
 
 
 export const RegenerateCommentaryJobBody = zod.object({
   "personality": zod.enum(['professional', 'epic', 'hilarious', 'savage']),
-  "voiceId": zod.string().min(1)
+  "voiceId": zod.string().min(1),
+  "playerName": zod.string().min(1).max(regenerateCommentaryJobBodyPlayerNameMax),
+  "teamName": zod.string().min(1).max(regenerateCommentaryJobBodyTeamNameMax)
 })
 
 export const regenerateCommentaryJobResponseProgressMin = 0;

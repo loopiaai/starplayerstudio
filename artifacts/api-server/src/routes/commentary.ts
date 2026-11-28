@@ -232,7 +232,15 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
   try {
     body = CreateCommentaryJobBody.parse(request.body);
   } catch {
-    response.status(400).json({ message: "Check the clip, voice, and rights confirmation." });
+    response.status(400).json({
+      message: "Enter both the player and team names, choose a voice, and confirm clip rights.",
+    });
+    return;
+  }
+  const playerName = body.playerName.trim();
+  const teamName = body.teamName.trim();
+  if (!playerName || !teamName) {
+    response.status(400).json({ message: "Player and team names are required." });
     return;
   }
   if (!isUuid(body.uploadId)) {
@@ -302,8 +310,8 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
         progress: 0,
         events: [],
         segments: [],
-        playerName: normalizeOptionalLabel(body.playerName),
-        teamName: normalizeOptionalLabel(body.teamName),
+        playerName,
+        teamName,
       })
       .returning();
     if (!job) throw new Error("COMMENTARY_JOB_INSERT_FAILED");
@@ -490,7 +498,15 @@ router.post(
     try {
       body = RegenerateCommentaryJobBody.parse(request.body);
     } catch {
-      response.status(400).json({ message: "Choose a valid personality and voice." });
+      response.status(400).json({
+        message: "Enter both the player and team names, then choose a valid personality and voice.",
+      });
+      return;
+    }
+    const playerName = body.playerName.trim();
+    const teamName = body.teamName.trim();
+    if (!playerName || !teamName) {
+      response.status(400).json({ message: "Player and team names are required." });
       return;
     }
     if (!isUuid(params.jobId)) {
@@ -532,8 +548,8 @@ router.post(
         progress: 0,
         events: source.job.events,
         segments: [],
-        playerName: source.job.playerName,
-        teamName: source.job.teamName,
+        playerName,
+        teamName,
       })
       .returning();
     if (!job) {
@@ -765,11 +781,6 @@ function sendPrivateMedia(
     request.log.error({ errorName: getErrorName(error) }, "Could not stream private media");
     if (!response.headersSent) response.status(404).end();
   });
-}
-
-function normalizeOptionalLabel(value?: string): string | null {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed.slice(0, 80) : null;
 }
 
 function safeDownloadName(fileName: string): string {

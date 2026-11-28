@@ -98,10 +98,16 @@ function Home() {
   };
   const startJob = async () => {
     setError('');
+    const normalizedPlayerName = playerName.trim();
+    const normalizedTeamName = teamName.trim();
+    if (!normalizedPlayerName || !normalizedTeamName) {
+      setError('Player and team names are required for every clip.');
+      return;
+    }
     if (!file || !selectedVoice || !rights) return;
     try {
       const uploaded = await upload.mutateAsync({ data: { video: file } });
-      const job = await create.mutateAsync({ data: { uploadId: uploaded.uploadId, personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId: selectedVoice, ...(playerName.trim() ? { playerName: playerName.trim() } : {}), ...(teamName.trim() ? { teamName: teamName.trim() } : {}), rightsConfirmed: true } });
+      const job = await create.mutateAsync({ data: { uploadId: uploaded.uploadId, personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId: selectedVoice, playerName: normalizedPlayerName, teamName: normalizedTeamName, rightsConfirmed: true } });
       await Promise.all([
         qc.invalidateQueries({ queryKey: getListCommentaryJobsQueryKey({ limit: 20 }) }),
         qc.invalidateQueries({ queryKey: getGetCommentarySummaryQueryKey() }),
@@ -160,10 +166,18 @@ function Home() {
                 {voices.find(v => v.voiceId === selectedVoice)?.previewUrl && <audio controls src={voices.find(v => v.voiceId === selectedVoice)?.previewUrl ?? undefined} className="h-12 w-[120px]" aria-label="Preview selected voice" />}
               </div>}
             </div>
-            <details className="group">
-              <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-bold text-[#a5aab3]"><Plus size={14} className="text-[#c9e229]" /> Optional player details <ChevronDown size={13} className="ml-auto transition-transform group-open:rotate-180" /></summary>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2"><input data-testid="input-player-name" className="field h-11 px-3 text-sm" maxLength={80} placeholder="Player name" value={playerName} onChange={e => setPlayerName(e.target.value)} /><input data-testid="input-team-name" className="field h-11 px-3 text-sm" maxLength={80} placeholder="Team name" value={teamName} onChange={e => setTeamName(e.target.value)} /></div>
-            </details>
+            <section aria-labelledby="required-match-details">
+              <div className="mb-3 flex items-center justify-between"><label id="required-match-details" className="eyebrow">04 / Match details</label><span className="mono text-[9px] uppercase text-[#d8e982]">Required</span></div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Player name
+                  <input id="input-player-name" data-testid="input-player-name" aria-required="true" required className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={80} placeholder="Enter player name" value={playerName} onChange={e => setPlayerName(e.target.value)} />
+                </label>
+                <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Team or club name
+                  <input id="input-team-name" data-testid="input-team-name" aria-required="true" required className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={80} placeholder="Enter team or club name" value={teamName} onChange={e => setTeamName(e.target.value)} />
+                </label>
+              </div>
+              <p className="mt-2 text-[10px] text-[#858b96]">Both names are included in the opening commentary.</p>
+            </section>
             <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#30343d] bg-[#12151a] p-3.5">
               <input data-testid="checkbox-rights" type="checkbox" checked={rights} onChange={e => setRights(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#c9e229]" />
               <span><span className="block text-xs font-bold">I have rights to this clip and voice.</span><span className="mt-1 block text-[10px] leading-4 text-[#858b96]">Do not upload unlicensed footage or imitate a public figure without permission.</span></span>
@@ -220,6 +234,8 @@ function JobDetail() {
   const [regenOpen, setRegenOpen] = useState(false);
   const [personality, setPersonality] = useState('professional');
   const [voiceId, setVoiceId] = useState('');
+  const [playerName, setPlayerName] = useState('');
+  const [teamName, setTeamName] = useState('');
   const [error, setError] = useState('');
   const job = jobQuery.data;
   const voices = voicesQuery.data?.voices ?? [];
@@ -241,7 +257,11 @@ function JobDetail() {
   const onRegenerate = async () => {
     if (!voiceId) return;
     setError('');
-    try { const next = await regenerate.mutateAsync({ jobId, data: { personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId } }); await refreshLists(); setRegenOpen(false); setLocation(`/jobs/${encodeURIComponent(next.id)}`); } catch (e) { setError(friendlyError(e)); }
+    if (!playerName.trim() || !teamName.trim()) {
+      setError('Player and team names are required for every variation.');
+      return;
+    }
+    try { const next = await regenerate.mutateAsync({ jobId, data: { personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId, playerName: playerName.trim(), teamName: teamName.trim() } }); await refreshLists(); setRegenOpen(false); setLocation(`/jobs/${encodeURIComponent(next.id)}`); } catch (e) { setError(friendlyError(e)); }
   };
   if (jobQuery.isLoading) return <div className="shell min-h-[100dvh]"><Header /><main className="mx-auto max-w-5xl p-5 pt-10"><div className="h-8 w-32 animate-pulse rounded bg-[#292d35]" /><div className="panel mt-7 h-72 animate-pulse" /><div className="panel mt-5 h-48 animate-pulse" /></main></div>;
   if (jobQuery.isError || !job) return <div className="shell min-h-[100dvh]"><Header /><main className="mx-auto max-w-5xl p-5 pt-10"><Link href="/" className="btn-secondary inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold"><ArrowLeft size={15} /> Run sheet</Link><div className="panel mt-7 p-6"><InlineError message={`Could not load this job: ${friendlyError(jobQuery.error)}`} /><button data-testid="button-retry-load" onClick={() => jobQuery.refetch()} className="btn-secondary mt-4 h-10 rounded-lg px-4 text-xs font-bold">Retry</button></div></main></div>;
@@ -256,15 +276,22 @@ function JobDetail() {
         <div className="min-w-0"><p className="eyebrow">Session / {job.id.slice(0, 8)}</p><h1 className="display mt-1 break-all text-[clamp(2.7rem,7vw,5rem)] font-extrabold leading-[.9]">{job.fileName}</h1><div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[#9399a3]"><span className="capitalize">{job.personality} delivery</span><span className="h-1 w-1 rounded-full bg-[#555b65]" /><span>{job.voiceName}</span><span className="h-1 w-1 rounded-full bg-[#555b65]" /><span>{Number.isNaN(created.getTime()) ? '—' : created.toLocaleString()}</span></div></div>
         <div className="flex flex-wrap gap-2">
           {job.status === 'failed' && <button data-testid="button-retry-job" disabled={busy} onClick={onRetry} className="btn-primary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-extrabold"><RefreshCw size={15} /> {retry.isPending ? 'Retrying…' : 'Retry run'}</button>}
-          {job.status === 'completed' && <button data-testid="button-open-regenerate" onClick={() => { setVoiceId(voices[0]?.voiceId ?? ''); setPersonality(job.personality); setRegenOpen(v => !v); }} className="btn-secondary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-bold"><Sparkles size={15} /> New variation</button>}
+          {job.status === 'completed' && <button data-testid="button-open-regenerate" onClick={() => { setVoiceId(voices[0]?.voiceId ?? ''); setPersonality(job.personality); setPlayerName(job.playerName ?? ''); setTeamName(job.teamName ?? ''); setRegenOpen(v => !v); }} className="btn-secondary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-bold"><Sparkles size={15} /> New variation</button>}
           <button data-testid="button-delete-job" disabled={busy} onClick={onDelete} className="btn-secondary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-bold text-[#ff9d91]"><Trash2 size={15} /> Delete</button>
         </div>
       </div>
       {error && <div className="mt-4"><InlineError message={error} /></div>}
-      {regenOpen && <div className="panel mt-5 flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
-        <div className="flex-1"><label className="eyebrow mb-2 block">New personality</label><select data-testid="select-regen-personality" className="field h-11 w-full px-3 text-sm" value={personality} onChange={e => setPersonality(e.target.value)}>{personalities.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></div>
-        <div className="flex-1"><label className="eyebrow mb-2 block">Voice</label><select data-testid="select-regen-voice" className="field h-11 w-full px-3 text-sm" value={voiceId} onChange={e => setVoiceId(e.target.value)}><option value="" disabled>Select connected voice</option>{voices.map(v => <option value={v.voiceId} key={v.voiceId}>{v.name} · {v.category}</option>)}</select></div>
-        <button data-testid="button-regenerate-job" disabled={!voiceId || busy} onClick={onRegenerate} className="btn-primary h-11 rounded-lg px-5 text-xs font-extrabold">{regenerate.isPending ? 'Creating…' : 'Create variation'}</button>
+      {regenOpen && <div className="panel mt-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+        <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Player name
+          <input data-testid="input-regen-player-name" aria-required="true" required className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={80} value={playerName} onChange={e => setPlayerName(e.target.value)} />
+        </label>
+        <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Team or club name
+          <input data-testid="input-regen-team-name" aria-required="true" required className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={80} value={teamName} onChange={e => setTeamName(e.target.value)} />
+        </label>
+        <div><label className="eyebrow mb-2 block">New personality</label><select data-testid="select-regen-personality" className="field h-11 w-full px-3 text-sm" value={personality} onChange={e => setPersonality(e.target.value)}>{personalities.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></div>
+        <div><label className="eyebrow mb-2 block">Voice</label><select data-testid="select-regen-voice" className="field h-11 w-full px-3 text-sm" value={voiceId} onChange={e => setVoiceId(e.target.value)}><option value="" disabled>Select connected voice</option>{voices.map(v => <option value={v.voiceId} key={v.voiceId}>{v.name} · {v.category}</option>)}</select></div>
+        <button data-testid="button-regenerate-job" disabled={!voiceId || !playerName.trim() || !teamName.trim() || busy} onClick={onRegenerate} className="btn-primary h-11 self-end rounded-lg px-5 text-xs font-extrabold">{regenerate.isPending ? 'Creating…' : 'Create variation'}</button>
+        <p className="text-[10px] text-[#858b96] sm:col-span-2 lg:col-span-5">Both names are required. Existing details are prefilled; you can change them for this variation.</p>
         {voicesQuery.isError && <InlineError message={`Voices unavailable: ${friendlyError(voicesQuery.error)}`} />}
       </div>}
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">

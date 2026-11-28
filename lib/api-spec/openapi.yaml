@@ -294,24 +294,26 @@ components:
         frameRate: { type: number }
     CommentaryJobInput:
       type: object
-      required: [uploadId, personality, voiceId, rightsConfirmed]
+      required: [uploadId, personality, voiceId, playerName, teamName, rightsConfirmed]
       properties:
         uploadId: { type: string, minLength: 1 }
         personality:
           type: string
           enum: [professional, epic, hilarious, savage]
         voiceId: { type: string, minLength: 1 }
-        playerName: { type: string, maxLength: 80 }
-        teamName: { type: string, maxLength: 80 }
+        playerName: { type: string, minLength: 1, maxLength: 80 }
+        teamName: { type: string, minLength: 1, maxLength: 80 }
         rightsConfirmed: { type: boolean, const: true }
     CommentaryRegenerationInput:
       type: object
-      required: [personality, voiceId]
+      required: [personality, voiceId, playerName, teamName]
       properties:
         personality:
           type: string
           enum: [professional, epic, hilarious, savage]
         voiceId: { type: string, minLength: 1 }
+        playerName: { type: string, minLength: 1, maxLength: 80 }
+        teamName: { type: string, minLength: 1, maxLength: 80 }
     CommentaryJob:
       type: object
       required:

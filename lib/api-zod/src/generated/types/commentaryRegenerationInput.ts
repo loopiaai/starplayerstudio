@@ -11,4 +11,14 @@ export interface CommentaryRegenerationInput {
   personality: CommentaryRegenerationInputPersonality;
   /** @minLength 1 */
   voiceId: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  playerName: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  teamName: string;
 }

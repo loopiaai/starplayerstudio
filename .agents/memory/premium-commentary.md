@@ -27,6 +27,12 @@ The user approved all twelve audition directions heard so far (Toby plus the thr
 
 **How to apply:** Keep approved originals available as selectable options when account capacity permits; Toby is already saved. Check ElevenLabs custom voice slot capacity before saving the remaining designs.
 
+Player and team names must be standard required inputs for every new clip and voice variation; they are not optional.
+
+**Why:** The user explicitly said the supplied player details should always be standard.
+
+**How to apply:** Require both names in the upload and regenerate forms and at the API boundary. For older clips without names, ask for both before allowing a new variation.
+
 Specialist library voices and custom voice design have different account permissions/entitlements from stock TTS.
 
 **Why:** Stock expressive TTS worked while library TTS returned paid-plan-required and voice design/addition returned missing voice_generation/voices_write permissions.
