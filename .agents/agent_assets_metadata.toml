@@ -7,6 +7,7 @@ uri = "file://artifacts/api-server/assets/audio/crowd-reaction.mp3"
 type = "audio"
 title = "football crowd reaction"
 description = "Generated sound effect: A realistic large football stadium crowd sudden reaction: a collective excited OHH rising into a burst of cheering and applause then fading naturally. Four seconds, open air s…"
+logical_id = "cea83e05-1ee0-4a14-830f-e0f7e0e0c04b"
 
 [[outputs]]
 id = "ODJuIsZgOQ90GhYmoHpxf"
@@ -14,3 +15,18 @@ uri = "file://artifacts/api-server/assets/audio/stadium-crowd-loop.mp3"
 type = "audio"
 title = "stadium crowd ambience"
 description = "Generated sound effect: Realistic football stadium crowd ambience: distant layered crowd murmur, scattered claps and excited indistinct shouts, open-air stadium reverb. No intelligible words, no chan…"
+logical_id = "85bac2a1-afef-4e58-af16-533e6f726e48"
+
+[[outputs]]
+id = "sGLPbrbD0crjVueorNEea"
+uri = "file://generated-artifacts/commentator-auditions/nathaniel-football.mp3"
+type = "audio"
+title = "Nathaniel — football commentary audition"
+description = "A six-second specialist British voice audition using Mandy and Southall Rangers. Dry voice only, without crowd or video, to judge the performance."
+logical_id = "3ddf69c3-aa84-4f31-a785-dd2046a7d897"
+content_hash = "sha256:754fa0d23de79e09d6fadfd21f9fd7441a4669379847676b09ca0960c25c9b59"
+size = 103278
+mtime_ms = 1795903497819
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/3ddf69c3-aa84-4f31-a785-dd2046a7d897/9b40c84e-0251-4941-8884-741b9e0b4dac"
+storage_version_token = "1795903516491722"
+content_type = "audio/mpeg"
