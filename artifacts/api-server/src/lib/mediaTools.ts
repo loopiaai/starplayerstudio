@@ -1,0 +1,203 @@
+import { execFile } from "node:child_process";
+import { mkdir, readdir } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
+
+export type VideoMetadata = {
+  durationSeconds: number;
+  width: number;
+  height: number;
+  frameRate: number;
+  hasAudio: boolean;
+};
+
+export async function probeVideo(filePath: string): Promise<VideoMetadata> {
+  const { stdout } = await execFileAsync(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration:stream=codec_type,width,height,r_frame_rate",
+      "-of",
+      "json",
+      filePath,
+    ],
+    { timeout: 20_000, maxBuffer: 2 * 1024 * 1024 },
+  );
+
+  const data = JSON.parse(stdout) as {
+    format?: { duration?: string };
+    streams?: Array<{
+      codec_type?: string;
+      width?: number;
+      height?: number;
+      r_frame_rate?: string;
+    }>;
+  };
+  const video = data.streams?.find((stream) => stream.codec_type === "video");
+  const durationSeconds = Number(data.format?.duration);
+  const width = Number(video?.width);
+  const height = Number(video?.height);
+  const frameRate = parseFrameRate(video?.r_frame_rate);
+
+  if (
+    !Number.isFinite(durationSeconds) ||
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width < 1 ||
+    height < 1
+  ) {
+    throw new Error("Could not read valid video metadata.");
+  }
+
+  return {
+    durationSeconds,
+    width,
+    height,
+    frameRate,
+    hasAudio: Boolean(data.streams?.some((stream) => stream.codec_type === "audio")),
+  };
+}
+
+function parseFrameRate(value?: string): number {
+  if (!value) return 25;
+  const [numerator, denominator] = value.split("/").map(Number);
+  if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator === 0) {
+    return 25;
+  }
+  const result = numerator / denominator;
+  return Number.isFinite(result) && result > 0 ? result : 25;
+}
+
+export async function extractFrames(
+  videoPath: string,
+  outputDir: string,
+): Promise<Array<{ path: string; timestampSeconds: number }>> {
+  await mkdir(outputDir, { recursive: true });
+  await execFileAsync(
+    "ffmpeg",
+    [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-y",
+      "-i",
+      videoPath,
+      "-vf",
+      "fps=4,scale='min(960,iw)':-2",
+      "-q:v",
+      "6",
+      "-frames:v",
+      "120",
+      path.join(outputDir, "frame-%05d.jpg"),
+    ],
+    { timeout: 90_000, maxBuffer: 4 * 1024 * 1024 },
+  );
+
+  const names = (await readdir(outputDir))
+    .filter((name) => /^frame-\d{5}\.jpg$/.test(name))
+    .sort();
+
+  if (names.length === 0) {
+    throw new Error("No readable video frames were produced.");
+  }
+
+  return names.map((name) => {
+    const frameNumber = Number(name.match(/\d+/)?.[0] ?? "1");
+    return {
+      path: path.join(outputDir, name),
+      timestampSeconds: Math.max(0, (frameNumber - 1) / 4),
+    };
+  });
+}
+
+export async function mixNarrationIntoVideo({
+  videoPath,
+  audioTracks,
+  outputPath,
+  durationSeconds,
+  hasAudio,
+}: {
+  videoPath: string;
+  audioTracks: Array<{ path: string; startSeconds: number }>;
+  outputPath: string;
+  durationSeconds: number;
+  hasAudio: boolean;
+}): Promise<void> {
+  const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", videoPath];
+  if (!hasAudio) {
+    args.push(
+      "-f",
+      "lavfi",
+      "-t",
+      String(durationSeconds),
+      "-i",
+      "anullsrc=channel_layout=stereo:sample_rate=44100",
+    );
+  }
+
+  const firstVoiceInput = hasAudio ? 1 : 2;
+  for (const track of audioTracks) {
+    args.push("-i", track.path);
+  }
+
+  const filters: string[] = [];
+  if (hasAudio) {
+    filters.push(
+      `[0:a]volume=0.28,apad=whole_dur=${durationSeconds}[original]`,
+    );
+  } else {
+    filters.push("[1:a]anull[original]");
+  }
+
+  const mixInputs = ["[original]"];
+  audioTracks.forEach((track, index) => {
+    const inputIndex = firstVoiceInput + index;
+    const delayMs = Math.max(0, Math.round(track.startSeconds * 1000));
+    const label = `voice${index}`;
+    filters.push(
+      `[${inputIndex}:a]adelay=${delayMs}|${delayMs},volume=1.0[${label}]`,
+    );
+    mixInputs.push(`[${label}]`);
+  });
+
+  filters.push(
+    `${mixInputs.join("")}amix=inputs=${mixInputs.length}:duration=longest:dropout_transition=0,alimiter=limit=0.95[mixed]`,
+  );
+
+  args.push(
+    "-filter_complex",
+    filters.join(";"),
+    "-map",
+    "0:v:0",
+    "-map",
+    "[mixed]",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "20",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-map_metadata",
+    "-1",
+    "-movflags",
+    "+faststart",
+    "-t",
+    String(durationSeconds),
+    outputPath,
+  );
+
+  await execFileAsync("ffmpeg", args, {
+    timeout: 180_000,
+    maxBuffer: 4 * 1024 * 1024,
+  });
+}

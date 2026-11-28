@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { startCommentaryWorker } from "./lib/commentaryPipeline";
 
 const rawPort = process.env["PORT"];
 
@@ -21,5 +22,6 @@ app.listen(port, (err) => {
     process.exit(1);
   }
 
+  startCommentaryWorker();
   logger.info({ port }, "Server listening");
 });

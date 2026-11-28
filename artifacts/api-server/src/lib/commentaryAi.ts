@@ -1,0 +1,337 @@
+import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { batchProcess as batchAnthropic } from "@workspace/integrations-anthropic-ai/batch";
+import { ai } from "@workspace/integrations-gemini-ai";
+import { batchProcess as batchGemini } from "@workspace/integrations-gemini-ai/batch";
+import { ReplitConnectors } from "@replit/connectors-sdk";
+import { readFile } from "node:fs/promises";
+import { z } from "zod/v4";
+import type {
+  CommentaryPersonality,
+  CommentarySegment,
+  SportEvent,
+} from "@workspace/db";
+
+const connectors = new ReplitConnectors();
+
+const eventSchema = z.object({
+  kind: z.string().min(1).max(80),
+  timestampSeconds: z.number().finite().min(0),
+  description: z.string().min(1).max(240),
+  confidence: z.number().finite().min(0).max(1),
+});
+
+const eventResponseSchema = z.object({
+  events: z.array(eventSchema).max(50),
+});
+
+const segmentSchema = z.object({
+  startSeconds: z.number().finite().min(0),
+  targetDurationSeconds: z.number().finite().min(0.3).max(8),
+  spokenText: z.string().min(1).max(420),
+  delivery: z.string().min(1).max(120),
+});
+
+const segmentResponseSchema = z.object({
+  segments: z.array(segmentSchema).max(24),
+});
+
+export type AvailableVoice = {
+  voiceId: string;
+  name: string;
+  category: string;
+  previewUrl: string | null;
+};
+
+type ProviderVoice = {
+  voice_id?: unknown;
+  name?: unknown;
+  category?: unknown;
+  preview_url?: unknown;
+};
+
+export async function listAvailableVoices(): Promise<AvailableVoice[]> {
+  const response = await connectors.proxy(
+    "elevenlabs",
+    "/v1/voices?show_legacy=true",
+    { method: "GET" },
+  );
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("ELEVENLABS_VOICES_PERMISSION_MISSING");
+    }
+    throw new Error(`ELEVENLABS_HTTP_${response.status}`);
+  }
+
+  const payload = (await response.json()) as { voices?: ProviderVoice[] };
+  return (payload.voices ?? [])
+    .filter(
+      (voice): voice is ProviderVoice & { voice_id: string; name: string } =>
+        typeof voice.voice_id === "string" && typeof voice.name === "string",
+    )
+    .map((voice) => ({
+      voiceId: voice.voice_id,
+      name: voice.name,
+      category: typeof voice.category === "string" ? voice.category : "voice",
+      previewUrl:
+        typeof voice.preview_url === "string" ? voice.preview_url : null,
+    }));
+}
+
+export async function analyzeFootballFrames(
+  frames: Array<{ path: string; timestampSeconds: number }>,
+  durationSeconds: number,
+  onProgress: (completed: number, total: number) => void,
+): Promise<SportEvent[]> {
+  const chunks: Array<Array<{ path: string; timestampSeconds: number }>> = [];
+  for (let index = 0; index < frames.length; index += 16) {
+    chunks.push(frames.slice(index, index + 16));
+  }
+
+  const chunkEvents = await batchGemini(
+    chunks,
+    async (chunk) => {
+      const imageParts = await Promise.all(
+        chunk.map(async (frame) => {
+          const bytes = await readFile(frame.path);
+          return {
+            timestampSeconds: frame.timestampSeconds,
+            bytes,
+          };
+        }),
+      );
+      const totalBytes = imageParts.reduce((sum, frame) => sum + frame.bytes.length, 0);
+      if (totalBytes > 7 * 1024 * 1024) {
+        throw new Error("VIDEO_FRAME_CHUNK_TOO_LARGE");
+      }
+
+      const frameNotes = imageParts
+        .map((frame) => `${frame.timestampSeconds.toFixed(2)}s`)
+        .join(", ");
+      const prompt = [
+        "Analyze these timestamped frames from one short football clip.",
+        "Return JSON only, using {\"events\":[{\"kind\":\"...\",\"timestampSeconds\":0,\"description\":\"...\",\"confidence\":0.0}]}",
+        "Report only football actions visibly supported by the frames. Do not infer goals, misses, saves, score, identity, intent, or reactions that cannot be verified.",
+        "Use the timestamp of the first frame that clearly shows each event. Merge repeated views of the same action. If no action is clear, return an empty events array.",
+        `Clip duration: ${durationSeconds.toFixed(2)} seconds. Frame timestamps in order: ${frameNotes}.`,
+      ].join("\n");
+
+      const result = await ai.models.generateContent({
+        model: "gemini-3.8-flash",
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: prompt },
+              ...imageParts.map((frame) => ({
+                inlineData: {
+                  mimeType: "image/jpeg",
+                  data: frame.bytes.toString("base64"),
+                },
+              })),
+            ],
+          },
+        ],
+        config: {
+          maxOutputTokens: 8192,
+          responseMimeType: "application/json",
+        },
+      });
+
+      const parsed = parseModelJson(result.text ?? "");
+      const validated = eventResponseSchema.parse(parsed);
+      return validated.events.filter(
+        (event) =>
+          event.timestampSeconds <= durationSeconds &&
+          event.confidence >= 0.55,
+      );
+    },
+    {
+      concurrency: 1,
+      retries: 3,
+      minTimeout: 1_000,
+      maxTimeout: 8_000,
+      onProgress: (completed, total) => onProgress(completed, total),
+    },
+  );
+
+  const allEvents = chunkEvents
+    .flat()
+    .sort((a, b) => a.timestampSeconds - b.timestampSeconds);
+  const deduped: SportEvent[] = [];
+  for (const event of allEvents) {
+    const duplicate = deduped.find(
+      (existing) =>
+        existing.kind.toLowerCase() === event.kind.toLowerCase() &&
+        Math.abs(existing.timestampSeconds - event.timestampSeconds) < 0.4,
+    );
+    if (!duplicate) deduped.push(event);
+    else if (event.confidence > duplicate.confidence) Object.assign(duplicate, event);
+  }
+  return deduped.slice(0, 50);
+}
+
+export async function generateCommentarySegments({
+  events,
+  durationSeconds,
+  personality,
+  playerName,
+  teamName,
+}: {
+  events: SportEvent[];
+  durationSeconds: number;
+  personality: CommentaryPersonality;
+  playerName: string | null;
+  teamName: string | null;
+}): Promise<CommentarySegment[]> {
+  if (events.length === 0) return [];
+
+  const [response] = await batchAnthropic(
+    [
+      {
+        events,
+        durationSeconds,
+        personality,
+        playerName,
+        teamName,
+      },
+    ],
+    async (input) => {
+      const message = await anthropic.messages.create({
+        model: "claude-sonnet-5-5",
+        max_tokens: 8192,
+        messages: [
+          {
+            role: "user",
+            content: [
+              "Write short, natural football commentary for the verified events below.",
+              "Return JSON only: {\"segments\":[{\"startSeconds\":0,\"targetDurationSeconds\":1.8,\"spokenText\":\"...\",\"delivery\":\"...\"}]}",
+              "React only to the event at or before each segment's start. Never announce a later event early. Do not add a score, player identity, action, or outcome that is absent from the verified event list.",
+              "Keep each line concise enough to finish before the next segment begins. Leave natural gaps. Avoid catchphrase repetition.",
+              "For savage banter, keep it playful and about the moment or play only; never use discriminatory, demeaning, or appearance-based insults. Do not target children.",
+              `Personality: ${input.personality}. Clip duration: ${input.durationSeconds.toFixed(2)} seconds.`,
+              `Supplied player name: ${input.playerName ?? "none"}. Supplied team name: ${input.teamName ?? "none"}.`,
+              `Verified events: ${JSON.stringify(input.events)}`,
+            ].join("\n"),
+          },
+        ],
+      });
+      const text = message.content
+        .filter((block) => block.type === "text")
+        .map((block) => block.text)
+        .join("\n");
+      return segmentResponseSchema.parse(parseModelJson(text)).segments;
+    },
+    {
+      concurrency: 1,
+      retries: 3,
+      minTimeout: 1_000,
+      maxTimeout: 8_000,
+    },
+  );
+
+  const ordered = response.sort((a, b) => a.startSeconds - b.startSeconds);
+  return ordered.map((segment, index) => {
+    const nextStart = ordered[index + 1]?.startSeconds ?? durationSeconds;
+    if (
+      segment.startSeconds >= durationSeconds ||
+      segment.startSeconds >= nextStart ||
+      segment.startSeconds + segment.targetDurationSeconds > durationSeconds + 0.15
+    ) {
+      throw new Error("COMMENTARY_TIMING_INVALID");
+    }
+    return {
+      ...segment,
+      targetDurationSeconds: Math.min(
+        segment.targetDurationSeconds,
+        Math.max(0.3, nextStart - segment.startSeconds - 0.12),
+        Math.max(0.3, durationSeconds - segment.startSeconds),
+      ),
+    };
+  });
+}
+
+export async function shortenCommentarySegment({
+  text,
+  maxWords,
+  personality,
+}: {
+  text: string;
+  maxWords: number;
+  personality: CommentaryPersonality;
+}): Promise<string> {
+  const [shortened] = await batchAnthropic(
+    [{ text, maxWords, personality }],
+    async (input) => {
+      const message = await anthropic.messages.create({
+        model: "claude-sonnet-5-5",
+        max_tokens: 8192,
+        messages: [
+          {
+            role: "user",
+            content: `Shorten this ${input.personality} football line to at most ${input.maxWords} words. Keep only its verified meaning, with no new facts. Return the spoken line only:\n${input.text}`,
+          },
+        ],
+      });
+      return message.content
+        .filter((block) => block.type === "text")
+        .map((block) => block.text.trim())
+        .join(" ")
+        .replace(/^["“]|["”]$/g, "");
+    },
+    { concurrency: 1, retries: 2, minTimeout: 1_000, maxTimeout: 5_000 },
+  );
+
+  return shortened.split(/\s+/).slice(0, maxWords).join(" ");
+}
+
+export async function generateSpeech({
+  voiceId,
+  text,
+  personality,
+}: {
+  voiceId: string;
+  text: string;
+  personality: CommentaryPersonality;
+}): Promise<Buffer> {
+  const style =
+    personality === "epic" ? 0.55 : personality === "professional" ? 0.15 : 0.35;
+  const response = await connectors.proxy(
+    "elevenlabs",
+    `/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text,
+        model_id: "eleven_multilingual_v2",
+        voice_settings: {
+          stability: 0.42,
+          similarity_boost: 0.78,
+          style,
+          use_speaker_boost: true,
+          speed: 1.04,
+        },
+      }),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`ELEVENLABS_HTTP_${response.status}`);
+  }
+
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length === 0) throw new Error("ELEVENLABS_EMPTY_AUDIO");
+  return bytes;
+}
+
+function parseModelJson(text: string): unknown {
+  const trimmed = text.trim();
+  const withoutFence = trimmed
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
+  const start = withoutFence.indexOf("{");
+  const end = withoutFence.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("MODEL_RETURNED_INVALID_JSON");
+  return JSON.parse(withoutFence.slice(start, end + 1)) as unknown;
+}

@@ -1,0 +1,150 @@
+import { relations, sql } from "drizzle-orm";
+import {
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+import { z } from "zod/v4";
+import { usersTable } from "./auth";
+
+export type SportEvent = {
+  kind: string;
+  timestampSeconds: number;
+  description: string;
+  confidence: number;
+};
+
+export type CommentarySegment = {
+  startSeconds: number;
+  targetDurationSeconds: number;
+  spokenText: string;
+  delivery: string;
+};
+
+export const commentaryUploadsTable = pgTable(
+  "commentary_uploads",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: varchar("owner_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    sourcePath: text("source_path").notNull(),
+    durationSeconds: real("duration_seconds").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    frameRate: real("frame_rate").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("commentary_uploads_owner_created_idx").on(
+      table.ownerId,
+      table.createdAt,
+    ),
+  ],
+);
+
+export const commentaryJobsTable = pgTable(
+  "commentary_jobs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: varchar("owner_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    uploadId: uuid("upload_id")
+      .notNull()
+      .references(() => commentaryUploadsTable.id, { onDelete: "restrict" }),
+    parentJobId: uuid("parent_job_id"),
+    personality: text("personality").notNull(),
+    voiceId: text("voice_id").notNull(),
+    voiceName: text("voice_name").notNull(),
+    status: text("status").notNull().default("queued"),
+    stage: text("stage").notNull().default("queued"),
+    progress: integer("progress").notNull().default(0),
+    events: jsonb("events")
+      .$type<SportEvent[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    segments: jsonb("segments")
+      .$type<CommentarySegment[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    playerName: varchar("player_name", { length: 80 }),
+    teamName: varchar("team_name", { length: 80 }),
+    resultPath: text("result_path"),
+    shotstackRenderId: text("shotstack_render_id"),
+    errorMessage: text("error_message"),
+    processingAttempts: integer("processing_attempts").notNull().default(0),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("commentary_jobs_owner_created_idx").on(
+      table.ownerId,
+      table.createdAt,
+    ),
+    index("commentary_jobs_status_created_idx").on(
+      table.status,
+      table.createdAt,
+    ),
+    index("commentary_jobs_upload_idx").on(table.uploadId),
+    uniqueIndex("commentary_jobs_one_original_upload_idx")
+      .on(table.uploadId)
+      .where(sql`${table.parentJobId} IS NULL`),
+  ],
+);
+
+export const commentaryUploadsRelations = relations(
+  commentaryUploadsTable,
+  ({ one, many }) => ({
+    owner: one(usersTable, {
+      fields: [commentaryUploadsTable.ownerId],
+      references: [usersTable.id],
+    }),
+    jobs: many(commentaryJobsTable),
+  }),
+);
+
+export const commentaryJobsRelations = relations(
+  commentaryJobsTable,
+  ({ one }) => ({
+    owner: one(usersTable, {
+      fields: [commentaryJobsTable.ownerId],
+      references: [usersTable.id],
+    }),
+    upload: one(commentaryUploadsTable, {
+      fields: [commentaryJobsTable.uploadId],
+      references: [commentaryUploadsTable.id],
+    }),
+  }),
+);
+
+export const commentaryJobPersonalitySchema = z.enum([
+  "professional",
+  "epic",
+  "hilarious",
+  "savage",
+]);
+
+export type CommentaryPersonality = z.infer<
+  typeof commentaryJobPersonalitySchema
+>;

@@ -10,6 +10,10 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: commentary
+    description: Football clip analysis and commentary jobs
+  - name: Auth
+    description: Browser and mobile authentication endpoints
 paths:
   /healthz:
     get:
@@ -24,6 +28,244 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /commentary-jobs/uploads:
+    post:
+      operationId: uploadCommentaryVideo
+      tags: [commentary]
+      summary: Upload a short football clip for testing
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/VideoUploadInput"
+      responses:
+        "201":
+          description: Upload accepted and validated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoUpload"
+        "400":
+          description: Invalid video file or metadata
+  /commentary-jobs:
+    get:
+      operationId: listCommentaryJobs
+      tags: [commentary]
+      summary: List recent commentary jobs
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: Recent jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentaryJobList"
+    post:
+      operationId: createCommentaryJob
+      tags: [commentary]
+      summary: Queue a commentary job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentaryJobInput"
+      responses:
+        "201":
+          description: Job queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentaryJob"
+  /commentary-jobs/summary:
+    get:
+      operationId: getCommentarySummary
+      tags: [commentary]
+      summary: Get testing pipeline totals
+      responses:
+        "200":
+          description: Job totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentarySummary"
+  /commentary-voices:
+    get:
+      operationId: listCommentaryVoices
+      tags: [commentary]
+      summary: List voices available in the connected voice account
+      responses:
+        "200":
+          description: Available voices from ElevenLabs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentaryVoiceList"
+  /commentary-jobs/{jobId}:
+    get:
+      operationId: getCommentaryJob
+      tags: [commentary]
+      summary: Get a commentary job and its current output
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Commentary job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentaryJob"
+        "404":
+          description: Job not found
+    delete:
+      operationId: deleteCommentaryJob
+      tags: [commentary]
+      summary: Delete a job and its private files
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Job and files deleted
+        "404":
+          description: Job not found
+  /commentary-jobs/{jobId}/retry:
+    post:
+      operationId: retryCommentaryJob
+      tags: [commentary]
+      summary: Retry a failed commentary job
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job queued for a safe retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentaryJob"
+        "409":
+          description: Job is not eligible for retry
+  /commentary-jobs/{jobId}/regenerate:
+    post:
+      operationId: regenerateCommentaryJob
+      tags: [commentary]
+      summary: Create a new commentary variation from the same clip
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentaryRegenerationInput"
+      responses:
+        "201":
+          description: New variation queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentaryJob"
+        "404":
+          description: Source job not found
+  /auth/user:
+    get:
+      operationId: getCurrentAuthUser
+      tags: [Auth]
+      summary: Get the currently authenticated user
+      responses:
+        "200":
+          description: Auth status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserEnvelope"
+  /login:
+    get:
+      operationId: beginBrowserLogin
+      tags: [Auth]
+      summary: Start browser sign-in
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "302":
+          description: Redirect to sign-in
+  /callback:
+    get:
+      operationId: handleBrowserLoginCallback
+      tags: [Auth]
+      summary: Complete browser sign-in
+      responses:
+        "302":
+          description: Redirect after sign-in
+  /logout:
+    get:
+      operationId: logoutBrowserSession
+      tags: [Auth]
+      summary: Clear the browser session
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "302":
+          description: Redirect after sign-out
+  /mobile-auth/token-exchange:
+    post:
+      operationId: exchangeMobileAuthorizationCode
+      tags: [Auth]
+      summary: Exchange a mobile authorization code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileTokenExchangeRequest"
+      responses:
+        "200":
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileTokenExchangeSuccess"
+  /mobile-auth/logout:
+    post:
+      operationId: logoutMobileSession
+      tags: [Auth]
+      summary: Delete a mobile session
+      responses:
+        "200":
+          description: Logout processed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogoutSuccess"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +275,178 @@ components:
           type: string
       required:
         - status
+    VideoUploadInput:
+      type: object
+      required: [video]
+      properties:
+        video:
+          type: string
+          format: binary
+    VideoUpload:
+      type: object
+      required: [uploadId, fileName, durationSeconds, width, height, frameRate]
+      properties:
+        uploadId: { type: string }
+        fileName: { type: string }
+        durationSeconds: { type: number }
+        width: { type: integer }
+        height: { type: integer }
+        frameRate: { type: number }
+    CommentaryJobInput:
+      type: object
+      required: [uploadId, personality, voiceId, rightsConfirmed]
+      properties:
+        uploadId: { type: string, minLength: 1 }
+        personality:
+          type: string
+          enum: [professional, epic, hilarious, savage]
+        voiceId: { type: string, minLength: 1 }
+        playerName: { type: string, maxLength: 80 }
+        teamName: { type: string, maxLength: 80 }
+        rightsConfirmed: { type: boolean, const: true }
+    CommentaryRegenerationInput:
+      type: object
+      required: [personality, voiceId]
+      properties:
+        personality:
+          type: string
+          enum: [professional, epic, hilarious, savage]
+        voiceId: { type: string, minLength: 1 }
+    CommentaryJob:
+      type: object
+      required:
+        - id
+        - fileName
+        - personality
+        - voiceId
+        - voiceName
+        - status
+        - stage
+        - progress
+        - durationSeconds
+        - width
+        - height
+        - frameRate
+        - playerName
+        - teamName
+        - events
+        - segments
+        - errorMessage
+        - resultVideoUrl
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: string }
+        fileName: { type: string }
+        personality:
+          type: string
+          enum: [professional, epic, hilarious, savage]
+        voiceId: { type: string }
+        voiceName: { type: string }
+        status:
+          type: string
+          enum: [uploaded, queued, processing, completed, failed]
+        stage:
+          type: string
+          enum: [upload, queued, analysis, commentary, voice, render, delivery, done]
+        progress: { type: integer, minimum: 0, maximum: 100 }
+        durationSeconds: { type: ["number", "null"] }
+        width: { type: ["integer", "null"] }
+        height: { type: ["integer", "null"] }
+        frameRate: { type: ["number", "null"] }
+        playerName: { type: ["string", "null"] }
+        teamName: { type: ["string", "null"] }
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/SportEvent" }
+        segments:
+          type: array
+          items: { $ref: "#/components/schemas/CommentarySegment" }
+        errorMessage: { type: ["string", "null"] }
+        resultVideoUrl: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CommentaryJobList:
+      type: object
+      required: [jobs]
+      properties:
+        jobs:
+          type: array
+          items: { $ref: "#/components/schemas/CommentaryJob" }
+    CommentarySummary:
+      type: object
+      required: [totalJobs, completedJobs, failedJobs, activeJobs, averageGenerationSeconds]
+      properties:
+        totalJobs: { type: integer }
+        completedJobs: { type: integer }
+        failedJobs: { type: integer }
+        activeJobs: { type: integer }
+        averageGenerationSeconds: { type: ["number", "null"] }
+    CommentaryVoice:
+      type: object
+      required: [voiceId, name, category, previewUrl]
+      properties:
+        voiceId: { type: string }
+        name: { type: string }
+        category: { type: string }
+        previewUrl: { type: ["string", "null"] }
+    CommentaryVoiceList:
+      type: object
+      required: [voices]
+      properties:
+        voices:
+          type: array
+          items: { $ref: "#/components/schemas/CommentaryVoice" }
+    SportEvent:
+      type: object
+      required: [kind, timestampSeconds, description, confidence]
+      properties:
+        kind: { type: string }
+        timestampSeconds: { type: number }
+        description: { type: string }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+    CommentarySegment:
+      type: object
+      required: [startSeconds, targetDurationSeconds, spokenText, delivery]
+      properties:
+        startSeconds: { type: number }
+        targetDurationSeconds: { type: number }
+        spokenText: { type: string }
+        delivery: { type: string }
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl]
+      properties:
+        id: { type: string }
+        email: { type: ["string", "null"], format: email }
+        firstName: { type: ["string", "null"] }
+        lastName: { type: ["string", "null"] }
+        profileImageUrl: { type: ["string", "null"] }
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: "#/components/schemas/AuthUser"
+            - type: "null"
+    MobileTokenExchangeRequest:
+      type: object
+      required: [code, code_verifier, redirect_uri, state]
+      properties:
+        code: { type: string, minLength: 1 }
+        code_verifier: { type: string, minLength: 1 }
+        redirect_uri: { type: string, minLength: 1, format: uri }
+        state: { type: string, minLength: 1 }
+        nonce: { type: string, minLength: 1 }
+    MobileTokenExchangeSuccess:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+    LogoutSuccess:
+      type: object
+      required: [success]
+      properties:
+        success: { type: boolean, const: true }
 

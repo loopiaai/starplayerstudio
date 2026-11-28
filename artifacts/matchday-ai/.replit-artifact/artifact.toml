@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Matchday AI"
+description = "An internal football-clip testing studio that analyzes real uploaded footage, writes synchronized commentary, generates original voice audio, and renders a downloadable broadcast-style video."
+version = "1.0.0"
+id = "artifacts/matchday-ai"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23367
+
+[services.development]
+run = "pnpm --filter @workspace/matchday-ai run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/matchday-ai", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/matchday-ai/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23367"
+BASE_PATH = "/"

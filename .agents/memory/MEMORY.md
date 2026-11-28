@@ -1,0 +1,1 @@
+- [Phase 1 storage boundary](phase-one-storage.md) — local media storage is an internal-testing fallback, not production durability.
