@@ -1,0 +1,74 @@
+import type {
+  CommentaryPersonality,
+  SportEvent,
+} from "@workspace/db";
+
+/** Bump whenever speech model, settings, or direction changes. */
+export const BROADCAST_VOICE_VERSION = 4;
+
+export function broadcastSpeechRequest({
+  text,
+  personality,
+  delivery,
+}: {
+  text: string;
+  personality: CommentaryPersonality;
+  delivery: string;
+}) {
+  const peak = /explosive|crescendo|soaring|shout|ecstatic/i.test(delivery);
+  const building = /urgent|rising|anticipat|dramatic|building/i.test(delivery);
+  const tags: string[] = [];
+  if (peak || building || personality === "epic") tags.push("[excited]");
+  if (peak && personality === "epic") tags.push("[shouts]");
+  if (personality === "hilarious") tags.push("[mischievously]");
+  if (personality === "savage") tags.push("[sarcastic]");
+
+  return {
+    // Expressive V3 supports non-spoken performance tags. Never silently
+    // downgrade to a narration model if the account rejects it.
+    model_id: "eleven_v3",
+    text: `${tags.join(" ")} ${text.replace(/\[[^\]]*\]/g, "").trim()}`.trim(),
+    voice_settings: {
+      // V3's Natural setting; arbitrary intermediate values are not supported.
+      stability: 0.5,
+      similarity_boost: 0.75,
+      speed: personality === "professional" ? 1.05 : 1.1,
+    },
+  };
+}
+
+/** Provider metadata prioritizes energetic voices without hiding other choices. */
+export function broadcastVoiceRank(metadata: string): number {
+  let score = 0;
+  if (/sport|commentator|commentary/i.test(metadata)) score += 12;
+  if (/energetic|hyped|enthusias/i.test(metadata)) score += 8;
+  if (/broadcast/i.test(metadata)) score += 4;
+  if (/narrat|storytell|audiobook|relaxed|laid.back|sooth|comfort/i.test(metadata)) score -= 6;
+  return score;
+}
+
+/**
+ * Neutral crowd excitement, not a goal announcement. Use only verified
+ * event kinds (never a description that merely says "towards goal").
+ */
+export function planCrowdReactions(
+  events: SportEvent[],
+  clipDuration: number,
+): number[] {
+  const times = events
+    .filter((event) => {
+      const kind = event.kind.toLowerCase().replace(/[_-]/g, " ").trim();
+      return event.confidence >= 0.7 &&
+        Number.isFinite(event.timestampSeconds) &&
+        event.timestampSeconds >= 0 &&
+        event.timestampSeconds < clipDuration - 0.4 &&
+        /^(goal|goal scored|shot|shot on target|shot on goal|save|goalkeeper save|shot saved|shot blocked|bicycle kick|overhead kick)$/.test(kind);
+    })
+    .map((event) => event.timestampSeconds)
+    .sort((a, b) => a - b);
+  const spaced: number[] = [];
+  for (const time of times) {
+    if (time - (spaced.at(-1) ?? -Infinity) >= 4) spaced.push(time);
+  }
+  return spaced;
+}

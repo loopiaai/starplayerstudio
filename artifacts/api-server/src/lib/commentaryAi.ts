@@ -5,6 +5,7 @@ import { batchProcess as batchGemini } from "@workspace/integrations-gemini-ai/b
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { readFile } from "node:fs/promises";
 import { z } from "zod/v4";
+import { broadcastSpeechRequest, broadcastVoiceRank } from "./broadcastAudio";
 import type {
   CommentaryPersonality,
   CommentarySegment,
@@ -47,6 +48,8 @@ type ProviderVoice = {
   name?: unknown;
   category?: unknown;
   preview_url?: unknown;
+  description?: unknown;
+  labels?: unknown;
 };
 
 export async function listAvailableVoices(): Promise<AvailableVoice[]> {
@@ -69,6 +72,11 @@ export async function listAvailableVoices(): Promise<AvailableVoice[]> {
       (voice): voice is ProviderVoice & { voice_id: string; name: string } =>
         typeof voice.voice_id === "string" && typeof voice.name === "string",
     )
+    .sort((a, b) => {
+      const metadata = (voice: ProviderVoice) =>
+        `${voice.name} ${typeof voice.description === "string" ? voice.description : ""} ${JSON.stringify(voice.labels ?? {})}`;
+      return broadcastVoiceRank(metadata(b)) - broadcastVoiceRank(metadata(a));
+    })
     .map((voice) => ({
       voiceId: voice.voice_id,
       name: voice.name,
@@ -207,7 +215,8 @@ export async function generateCommentarySegments({
               "Write short, natural football commentary for the verified events below.",
               "Return JSON only: {\"segments\":[{\"startSeconds\":0,\"targetDurationSeconds\":1.8,\"spokenText\":\"...\",\"delivery\":\"...\"}]}",
               "React only to the event at or before each segment's start. Never announce a later event early. Do not add a score, player identity, action, or outcome that is absent from the verified event list.",
-              "Timing is strict: speech runs at about 2.5 words per second. A line may only use the time until the next line's startSeconds (or the clip end), minus 0.3 seconds of breathing room. Size every line to that budget; prefer fewer, punchier lines over crowded ones. Space line starts at least 1.2 seconds apart. Avoid catchphrase repetition.",
+              "This is live football broadcast commentary, not an audiobook, documentary, or podcast. Use present-tense calls, sharp action verbs, short spoken phrases, natural contractions, anticipation, and clear changes in energy. Build to sudden bursts on major verified moments; keep routine play composed but lively. Use punctuation to mark the call's rhythm, without making every line a shout. Avoid ornate literary language, long narration, and repeated catchphrases.",
+              "Timing is strict: speech runs at about 2.5 words per second. A line may only use the time until the next line's startSeconds (or the clip end), minus 0.3 seconds of breathing room. Size every line to that budget; prefer fewer, punchier lines over crowded ones. Space line starts at least 1.2 seconds apart.",
               "For savage banter, keep it playful and about the moment or play only; never use discriminatory, demeaning, or appearance-based insults. Do not target children.",
               `Personality: ${input.personality}. Clip duration: ${input.durationSeconds.toFixed(2)} seconds.`,
               `Supplied player name: ${input.playerName ?? "none"}. Supplied team name: ${input.teamName ?? "none"}.`,
@@ -299,27 +308,14 @@ export async function generateSpeech({
   voiceId,
   text,
   personality,
+  delivery,
 }: {
   voiceId: string;
   text: string;
   personality: CommentaryPersonality;
+  delivery: string;
 }): Promise<Buffer> {
-  const style =
-    personality === "epic" ? 0.55 : personality === "professional" ? 0.15 : 0.35;
-  const body = JSON.stringify({
-    text,
-    model_id: "eleven_multilingual_v2",
-    voice_settings: {
-      stability: 0.42,
-      similarity_boost: 0.78,
-      style,
-      use_speaker_boost: true,
-      speed: 1.04,
-    },
-  });
-
-  // Retry rate limits and transient upstream failures with backoff; fail fast
-  // on auth/permission/validation errors, which retries cannot fix.
+  const body = JSON.stringify(broadcastSpeechRequest({ text, personality, delivery }));
   let response: Response | undefined;
   for (let attempt = 0; attempt < 4; attempt += 1) {
     response = await connectors.proxy(

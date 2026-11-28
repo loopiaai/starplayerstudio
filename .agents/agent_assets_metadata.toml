@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "vIY9F6Wpl19IrdssaCqQd"
+uri = "file://artifacts/api-server/assets/audio/crowd-reaction.mp3"
+type = "audio"
+title = "football crowd reaction"
+description = "Generated sound effect: A realistic large football stadium crowd sudden reaction: a collective excited OHH rising into a burst of cheering and applause then fading naturally. Four seconds, open air s…"
+
+[[outputs]]
+id = "ODJuIsZgOQ90GhYmoHpxf"
+uri = "file://artifacts/api-server/assets/audio/stadium-crowd-loop.mp3"
+type = "audio"
+title = "stadium crowd ambience"
+description = "Generated sound effect: Realistic football stadium crowd ambience: distant layered crowd murmur, scattered claps and excited indistinct shouts, open-air stadium reverb. No intelligible words, no chan…"

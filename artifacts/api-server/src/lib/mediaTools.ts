@@ -165,13 +165,18 @@ export async function mixNarrationIntoVideo({
   outputPath,
   durationSeconds,
   hasAudio,
+  ambiencePath,
+  reactionTracks,
 }: {
   videoPath: string;
   audioTracks: Array<{ path: string; startSeconds: number }>;
   outputPath: string;
   durationSeconds: number;
   hasAudio: boolean;
+  ambiencePath: string;
+  reactionTracks: Array<{ path: string; startSeconds: number }>;
 }): Promise<void> {
+  if (audioTracks.length === 0) throw new Error("VOICE_NO_LINES_FIT");
   const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", videoPath];
   if (!hasAudio) {
     args.push(
@@ -185,32 +190,57 @@ export async function mixNarrationIntoVideo({
   }
 
   const firstVoiceInput = hasAudio ? 1 : 2;
+  const ambienceInput = firstVoiceInput;
+  args.push("-stream_loop", "-1", "-i", ambiencePath);
+  const firstReactionInput = ambienceInput + 1;
+  for (const reaction of reactionTracks) {
+    args.push("-i", reaction.path);
+  }
   for (const track of audioTracks) {
     args.push("-i", track.path);
   }
 
   const filters: string[] = [];
   if (hasAudio) {
-    filters.push(
-      `[0:a]volume=0.28,apad=whole_dur=${durationSeconds}[original]`,
-    );
+    filters.push(`[0:a]volume=0.28,apad=whole_dur=${durationSeconds}[original]`);
   } else {
     filters.push("[1:a]anull[original]");
   }
 
-  const mixInputs = ["[original]"];
+  const firstVoiceInputAfterReactions = firstReactionInput + reactionTracks.length;
+  const voiceLabels: string[] = [];
   audioTracks.forEach((track, index) => {
-    const inputIndex = firstVoiceInput + index;
+    const inputIndex = firstVoiceInputAfterReactions + index;
     const delayMs = Math.max(0, Math.round(track.startSeconds * 1000));
     const label = `voice${index}`;
     filters.push(
       `[${inputIndex}:a]adelay=${delayMs}|${delayMs},volume=1.0[${label}]`,
     );
-    mixInputs.push(`[${label}]`);
+    voiceLabels.push(`[${label}]`);
   });
 
   filters.push(
-    `${mixInputs.join("")}amix=inputs=${mixInputs.length}:duration=longest:dropout_transition=0,alimiter=limit=0.95[mixed]`,
+    `${voiceLabels.join("")}amix=inputs=${voiceLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},highpass=f=90,equalizer=f=3000:t=q:w=1:g=2,acompressor=threshold=0.12:ratio=2.2:attack=8:release=140:makeup=1.35,asplit=2[voice][voicekey]`,
+  );
+  filters.push(
+    `[${ambienceInput}:a]atrim=duration=${durationSeconds},volume=0.16[ambience]`,
+  );
+  filters.push(
+    `[ambience][voicekey]sidechaincompress=threshold=0.045:ratio=5:attack=18:release=320:makeup=1[duckedambience]`,
+  );
+
+  const mixInputs = ["[original]", "[duckedambience]", "[voice]"];
+  reactionTracks.forEach((track, index) => {
+    const inputIndex = firstReactionInput + index;
+    const delayMs = Math.max(0, Math.round(track.startSeconds * 1000));
+    const label = `reaction${index}`;
+    filters.push(
+      `[${inputIndex}:a]adelay=${delayMs}|${delayMs},volume=0.58[${label}]`,
+    );
+    mixInputs.push(`[${label}]`);
+  });
+  filters.push(
+    `${mixInputs.join("")}amix=inputs=${mixInputs.length}:duration=longest:dropout_transition=0:normalize=0,alimiter=limit=0.95[mixed]`,
   );
 
   args.push(

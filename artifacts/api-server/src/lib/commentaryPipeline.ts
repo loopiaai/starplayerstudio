@@ -9,6 +9,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { logger } from "./logger";
+import { BROADCAST_VOICE_VERSION, planCrowdReactions } from "./broadcastAudio";
 import {
   analyzeFootballFrames,
   generateCommentarySegments,
@@ -241,6 +242,17 @@ async function processJob(jobId: string): Promise<void> {
         outputPath: mixedVideoPath,
         durationSeconds: loaded.upload.durationSeconds,
         hasAudio: (await probeVideo(loaded.upload.sourcePath)).hasAudio,
+        ambiencePath: path.resolve(
+          process.cwd(),
+          "assets/audio/stadium-crowd-loop.mp3",
+        ),
+        reactionTracks: planCrowdReactions(
+          loaded.job.events,
+          loaded.upload.durationSeconds,
+        ).map((startSeconds) => ({
+            path: path.resolve(process.cwd(), "assets/audio/crowd-reaction.mp3"),
+            startSeconds,
+          })),
       });
       await updateJob(jobId, {
         segments: audioTracks.map((track) => track.segment),
@@ -306,7 +318,7 @@ async function processJob(jobId: string): Promise<void> {
   }
 }
 
-const VOICE_CACHE_VERSION = 2;
+const VOICE_CACHE_VERSION = BROADCAST_VOICE_VERSION;
 const MAX_SHORTEN_ATTEMPTS = 2;
 
 type FittedLine = {
@@ -397,6 +409,8 @@ async function fitLineToSlot({
     voiceId,
     sourceText: segment.spokenText,
     slotSeconds,
+    personality,
+    delivery: segment.delivery,
   });
   if (cached) {
     return {
@@ -416,7 +430,15 @@ async function fitLineToSlot({
   let text = segment.spokenText.trim();
   for (let attempt = 0; attempt <= MAX_SHORTEN_ATTEMPTS; attempt += 1) {
     await assertJobStillProcessing(jobId);
-    await writeFile(rawPath, await generateSpeech({ voiceId, text, personality }));
+    await writeFile(
+      rawPath,
+      await generateSpeech({
+        voiceId,
+        text,
+        personality,
+        delivery: segment.delivery,
+      }),
+    );
     const rawDuration = await probeAudioDuration(rawPath);
     if (!(rawDuration > 0)) throw new Error("ELEVENLABS_EMPTY_AUDIO");
 
@@ -435,6 +457,8 @@ async function fitLineToSlot({
           JSON.stringify({
             version: VOICE_CACHE_VERSION,
             voiceId,
+            personality,
+            delivery: segment.delivery,
             sourceText: segment.spokenText,
             spokenText: text,
           }),
@@ -480,7 +504,13 @@ async function fitLineToSlot({
 async function readCachedLine(
   outputPath: string,
   metadataPath: string,
-  expected: { voiceId: string; sourceText: string; slotSeconds: number },
+  expected: {
+    voiceId: string;
+    sourceText: string;
+    slotSeconds: number;
+    personality: string;
+    delivery: string;
+  },
 ): Promise<{ duration: number; spokenText: string } | null> {
   if (!(await fileExists(outputPath)) || !(await fileExists(metadataPath))) {
     return null;
@@ -491,10 +521,14 @@ async function readCachedLine(
       voiceId?: string;
       sourceText?: string;
       spokenText?: string;
+      personality?: string;
+      delivery?: string;
     };
     if (
       metadata.version !== VOICE_CACHE_VERSION ||
       metadata.voiceId !== expected.voiceId ||
+      metadata.personality !== expected.personality ||
+      metadata.delivery !== expected.delivery ||
       metadata.sourceText !== expected.sourceText ||
       typeof metadata.spokenText !== "string"
     ) {
