@@ -21,6 +21,12 @@ The user explicitly approved the Nathaniel football-commentator audition as “r
 
 **How to apply:** Use Nathaniel’s general broadcast energy as a quality reference for original, differentiated UK voice auditions. Do not clone or imitate an identifiable commentator without that person’s explicit permission and the necessary rights.
 
+The user approved all twelve audition directions heard so far (Toby plus the three regional samples and nine role-based takes) as potential selectable voices.
+
+**Why:** The user said they love all of them and wants them available in the updated app.
+
+**How to apply:** Keep approved originals available as selectable options when account capacity permits; Toby is already saved. Check ElevenLabs custom voice slot capacity before saving the remaining designs.
+
 Specialist library voices and custom voice design have different account permissions/entitlements from stock TTS.
 
 **Why:** Stock expressive TTS worked while library TTS returned paid-plan-required and voice design/addition returned missing voice_generation/voices_write permissions.
