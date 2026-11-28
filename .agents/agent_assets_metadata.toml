@@ -30,3 +30,45 @@ mtime_ms = 1795903497819
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/3ddf69c3-aa84-4f31-a785-dd2046a7d897/9b40c84e-0251-4941-8884-741b9e0b4dac"
 storage_version_token = "1795903516491722"
 content_type = "audio/mpeg"
+
+[[outputs]]
+id = "4ktnZdDJQt-ETXCxTTVTS"
+uri = "file://generated-artifacts/commentator-auditions/southern-1.mp3"
+type = "audio"
+title = "Audition 1 — Southern English"
+description = "Original male UK football-commentator voice. Shared script for fair comparison; not a clone of a real commentator."
+logical_id = "cbed7b25-d8ea-4496-8e62-d3d27201aa1e"
+content_hash = "sha256:9e4ba8ec721b59b2d392441e881c4cd74da472162e0c50e3c471520f4a7ab6d7"
+size = 400030
+mtime_ms = 1795903813147
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/cbed7b25-d8ea-4496-8e62-d3d27201aa1e/dd31efb0-b637-410e-8378-697a3c3c3460"
+storage_version_token = "1795903860393025"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "GVwuERZUmBcDtXbsHGlDX"
+uri = "file://generated-artifacts/commentator-auditions/northern-1.mp3"
+type = "audio"
+title = "Audition 2 — Northern English"
+description = "Original male UK football-commentator voice with a North West English accent. Shared script for fair comparison; not a clone of a real commentator."
+logical_id = "0657172e-a77b-432d-a9f7-f791c19ba13d"
+content_hash = "sha256:b05099181f82bba3d204bc02b9dac018fdbbcb7c022cd16004edb3b74d9edac9"
+size = 373699
+mtime_ms = 1795903821971
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/0657172e-a77b-432d-a9f7-f791c19ba13d/3b4dc011-65a4-464f-8d76-367edf7998e3"
+storage_version_token = "1795903861718320"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "gipazV3n5Dg9JpGwu6eGt"
+uri = "file://generated-artifacts/commentator-auditions/scottish-1.mp3"
+type = "audio"
+title = "Audition 3 — Scottish English"
+description = "Original male UK football-commentator voice with a Central Belt Scottish English accent. Shared script for fair comparison; not a clone of a real commentator."
+logical_id = "305a8b34-766c-4628-9cf7-a082ca06cd45"
+content_hash = "sha256:c0fd881c292e2c374aade97b55aa840c5d26543e09b875226add655602a215fa"
+size = 413823
+mtime_ms = 1795903830335
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/305a8b34-766c-4628-9cf7-a082ca06cd45/c17b3af0-5830-42c3-8987-66eb6d42cff4"
+storage_version_token = "1795903862984074"
+content_type = "audio/mpeg"
