@@ -5,7 +5,9 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CommentaryJobFocusMode } from './commentaryJobFocusMode';
 import type { CommentaryJobPersonality } from './commentaryJobPersonality';
+import type { CommentaryJobPlayerRole } from './commentaryJobPlayerRole';
 import type { CommentaryJobStage } from './commentaryJobStage';
 import type { CommentaryJobStatus } from './commentaryJobStatus';
 import type { CommentarySegment } from './commentarySegment';
@@ -36,6 +38,13 @@ export interface CommentaryJob {
   playerName: string | null;
   /** @nullable */
   teamName: string | null;
+  focusMode: CommentaryJobFocusMode;
+  /** @nullable */
+  playerRole: CommentaryJobPlayerRole;
+  /** @nullable */
+  playerCue: string | null;
+  /** @nullable */
+  focusNote: string | null;
   events: SportEvent[];
   segments: CommentarySegment[];
   /** @nullable */

@@ -9,11 +9,13 @@ import { pathToFileURL } from "node:url";
 const temp = await mkdtemp(path.join(tmpdir(), "football-continuity-"));
 after(() => rm(temp, { recursive: true, force: true }));
 await build({
-  entryPoints: [path.resolve(import.meta.dirname, "../src/lib/footballContinuity.ts")],
-  bundle: true, platform: "node", format: "esm", outfile: path.join(temp, "continuity.mjs"),
+  entryPoints: ["footballContinuity", "commentaryFocus"].map(name =>
+    path.resolve(import.meta.dirname, `../src/lib/${name}.ts`)),
+  bundle: true, platform: "node", format: "esm", outdir: temp,
 });
 const { continuityWindows, overviewFrames, groundFootballEvents } =
-  await import(pathToFileURL(path.join(temp, "continuity.mjs")));
+  await import(pathToFileURL(path.join(temp, "footballContinuity.js")));
+const { normalizeStoryFocus } = await import(pathToFileURL(path.join(temp, "commentaryFocus.js")));
 const frames = Array.from({ length: 120 }, (_, i) => ({ path: `frame-${i}`, timestampSeconds: i / 4 }));
 const reception = {
   kind: "reception", timestampSeconds: 3, description: "The receiver controls the pass.",
@@ -38,8 +40,11 @@ test("a confident featured reception remains attributable", () => {
   assert.equal(groundFootballEvents([reception], 15, 0.95)[0].actorRole, "featured");
 });
 test("uncertain overview or missing evidence cannot produce named action attribution", () => {
-  assert.equal(groundFootballEvents([reception], 15, 0.7)[0].actorRole, "unknown");
+  assert.equal(groundFootballEvents([reception], 15, 0.69)[0].actorRole, "unknown");
   assert.equal(groundFootballEvents([{ ...reception, visualEvidence: "" }], 15, 0.95)[0].actorRole, "unknown");
+});
+test("continuous visual evidence and an explicit cue can support the selected player", () => {
+  assert.equal(groundFootballEvents([reception], 15, 0.74)[0].actorRole, "featured");
 });
 test("passer and receiver roles stay separate across overlap deduplication", () => {
   const pass = { ...reception, kind: "pass", timestampSeconds: 1.5, actorRole: "other", recipientRole: "featured" };
@@ -52,4 +57,30 @@ test("passer and receiver roles stay separate across overlap deduplication", () 
 });
 test("out-of-clip and low-confidence actions are removed", () => {
   assert.deepEqual(groundFootballEvents([{ ...reception, confidence: 0.4 }, { ...reception, timestampSeconds: 15 }], 15, 0.95), []);
+});
+test("team focus keeps the sequence but removes individual labels", () => {
+  const result = groundFootballEvents([reception], 15, 1, "team");
+  assert.equal(result.length, 1);
+  assert.equal(result[0].actorRole, "unknown");
+  assert.equal(result[0].recipientRole, "unknown");
+  assert.equal(result[0].attributionConfidence, 0);
+});
+test("team story needs a club but does not require or retain a player identity", () => {
+  assert.deepEqual(normalizeStoryFocus({
+    focusMode: "team", teamName: " Southall Tigers ", playerName: "Mandy", playerRole: "forward",
+  }), {
+    focusMode: "team", playerName: null, teamName: "Southall Tigers",
+    playerRole: null, playerCue: null, focusNote: null,
+  });
+  assert.equal(normalizeStoryFocus({ focusMode: "team", teamName: " " }), null);
+});
+test("player spotlight requires a subject and preserves role, cue and request", () => {
+  assert.equal(normalizeStoryFocus({ focusMode: "player", teamName: "Southall Tigers" }), null);
+  assert.deepEqual(normalizeStoryFocus({
+    focusMode: "player", teamName: "Southall Tigers", playerName: " Mandy ",
+    playerRole: "defender", playerCue: " number 4 ", focusNote: " key tackles ",
+  }), {
+    focusMode: "player", playerName: "Mandy", teamName: "Southall Tigers",
+    playerRole: "defender", playerCue: "number 4", focusNote: "key tackles",
+  });
 });

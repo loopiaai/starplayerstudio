@@ -5,7 +5,9 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CommentaryJobInputFocusMode } from './commentaryJobInputFocusMode';
 import type { CommentaryJobInputPersonality } from './commentaryJobInputPersonality';
+import type { CommentaryJobInputPlayerRole } from './commentaryJobInputPlayerRole';
 
 export interface CommentaryJobInput {
   /** @minLength 1 */
@@ -13,15 +15,18 @@ export interface CommentaryJobInput {
   personality: CommentaryJobInputPersonality;
   /** @minLength 1 */
   voiceId: string;
-  /**
-     * @minLength 1
-     * @maxLength 80
-     */
-  playerName: string;
+  focusMode: CommentaryJobInputFocusMode;
+  /** @maxLength 80 */
+  playerName?: string;
   /**
      * @minLength 1
      * @maxLength 80
      */
   teamName: string;
+  playerRole?: CommentaryJobInputPlayerRole;
+  /** @maxLength 100 */
+  playerCue?: string;
+  /** @maxLength 240 */
+  focusNote?: string;
   rightsConfirmed: true;
 }

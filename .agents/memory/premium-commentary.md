@@ -27,11 +27,11 @@ The user approved all twelve audition directions heard so far (Toby plus the thr
 
 **How to apply:** Keep approved originals available as selectable options when account capacity permits; Toby is already saved. Check ElevenLabs custom voice slot capacity before saving the remaining designs.
 
-Player and team names must be standard required inputs for every new clip and voice variation; they are not optional.
+Team or club name is required for every clip. Player name is required for Player Spotlight; Whole Team stories must not require or force one.
 
-**Why:** The user explicitly said the supplied player details should always be standard.
+**Why:** The user first required player details as standard, then clarified that team-wide clips and different player contributions cannot be reduced to one scorer.
 
-**How to apply:** Require both names in the upload and regenerate forms and at the API boundary. For older clips without names, ask for both before allowing a new variation.
+**How to apply:** Require a team name in both focus modes and a player name only in Player Spotlight, in upload and regeneration flows and at the API boundary. For older clips without names, ask for the fields required by the chosen mode.
 
 The selected story focus may be either a whole team sequence or a named player. A named player's key moment can be a dribble, take-on, tackle, assist, or through ball; they do not have to score. The eventual scorer may be someone else.
 

@@ -32,6 +32,9 @@ export type CommentarySegment = {
   delivery: string;
 };
 
+export type CommentaryFocusMode = "team" | "player";
+export type CommentaryPlayerRole = "goalkeeper" | "defender" | "midfielder" | "forward" | "unspecified";
+
 export const commentaryUploadsTable = pgTable(
   "commentary_uploads",
   {
@@ -86,6 +89,10 @@ export const commentaryJobsTable = pgTable(
       .default(sql`'[]'::jsonb`),
     playerName: varchar("player_name", { length: 80 }),
     teamName: varchar("team_name", { length: 80 }),
+    focusMode: text("focus_mode").notNull().default("player"),
+    playerRole: text("player_role"),
+    playerCue: varchar("player_cue", { length: 100 }),
+    focusNote: varchar("focus_note", { length: 240 }),
     resultPath: text("result_path"),
     shotstackRenderId: text("shotstack_render_id"),
     errorMessage: text("error_message"),

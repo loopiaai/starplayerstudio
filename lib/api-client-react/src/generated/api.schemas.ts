@@ -32,22 +32,44 @@ export const CommentaryJobInputPersonality = {
   savage: 'savage',
 } as const;
 
+export type CommentaryJobInputFocusMode = typeof CommentaryJobInputFocusMode[keyof typeof CommentaryJobInputFocusMode];
+
+
+export const CommentaryJobInputFocusMode = {
+  team: 'team',
+  player: 'player',
+} as const;
+
+export type CommentaryJobInputPlayerRole = typeof CommentaryJobInputPlayerRole[keyof typeof CommentaryJobInputPlayerRole];
+
+
+export const CommentaryJobInputPlayerRole = {
+  goalkeeper: 'goalkeeper',
+  defender: 'defender',
+  midfielder: 'midfielder',
+  forward: 'forward',
+  unspecified: 'unspecified',
+} as const;
+
 export interface CommentaryJobInput {
   /** @minLength 1 */
   uploadId: string;
   personality: CommentaryJobInputPersonality;
   /** @minLength 1 */
   voiceId: string;
-  /**
-     * @minLength 1
-     * @maxLength 80
-     */
-  playerName: string;
+  focusMode: CommentaryJobInputFocusMode;
+  /** @maxLength 80 */
+  playerName?: string;
   /**
      * @minLength 1
      * @maxLength 80
      */
   teamName: string;
+  playerRole?: CommentaryJobInputPlayerRole;
+  /** @maxLength 100 */
+  playerCue?: string;
+  /** @maxLength 240 */
+  focusNote?: string;
   rightsConfirmed: true;
 }
 
@@ -61,20 +83,42 @@ export const CommentaryRegenerationInputPersonality = {
   savage: 'savage',
 } as const;
 
+export type CommentaryRegenerationInputFocusMode = typeof CommentaryRegenerationInputFocusMode[keyof typeof CommentaryRegenerationInputFocusMode];
+
+
+export const CommentaryRegenerationInputFocusMode = {
+  team: 'team',
+  player: 'player',
+} as const;
+
+export type CommentaryRegenerationInputPlayerRole = typeof CommentaryRegenerationInputPlayerRole[keyof typeof CommentaryRegenerationInputPlayerRole];
+
+
+export const CommentaryRegenerationInputPlayerRole = {
+  goalkeeper: 'goalkeeper',
+  defender: 'defender',
+  midfielder: 'midfielder',
+  forward: 'forward',
+  unspecified: 'unspecified',
+} as const;
+
 export interface CommentaryRegenerationInput {
   personality: CommentaryRegenerationInputPersonality;
   /** @minLength 1 */
   voiceId: string;
-  /**
-     * @minLength 1
-     * @maxLength 80
-     */
-  playerName: string;
+  focusMode: CommentaryRegenerationInputFocusMode;
+  /** @maxLength 80 */
+  playerName?: string;
   /**
      * @minLength 1
      * @maxLength 80
      */
   teamName: string;
+  playerRole?: CommentaryRegenerationInputPlayerRole;
+  /** @maxLength 100 */
+  playerCue?: string;
+  /** @maxLength 240 */
+  focusNote?: string;
 }
 
 export type CommentaryJobPersonality = typeof CommentaryJobPersonality[keyof typeof CommentaryJobPersonality];
@@ -110,6 +154,28 @@ export const CommentaryJobStage = {
   render: 'render',
   delivery: 'delivery',
   done: 'done',
+} as const;
+
+export type CommentaryJobFocusMode = typeof CommentaryJobFocusMode[keyof typeof CommentaryJobFocusMode];
+
+
+export const CommentaryJobFocusMode = {
+  team: 'team',
+  player: 'player',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CommentaryJobPlayerRole = typeof CommentaryJobPlayerRole[keyof typeof CommentaryJobPlayerRole] | null;
+
+
+export const CommentaryJobPlayerRole = {
+  goalkeeper: 'goalkeeper',
+  defender: 'defender',
+  midfielder: 'midfielder',
+  forward: 'forward',
+  unspecified: 'unspecified',
 } as const;
 
 export type SportEventActorRole = typeof SportEventActorRole[keyof typeof SportEventActorRole];
@@ -181,6 +247,13 @@ export interface CommentaryJob {
   playerName: string | null;
   /** @nullable */
   teamName: string | null;
+  focusMode: CommentaryJobFocusMode;
+  /** @nullable */
+  playerRole: CommentaryJobPlayerRole;
+  /** @nullable */
+  playerCue: string | null;
+  /** @nullable */
+  focusNote: string | null;
   events: SportEvent[];
   segments: CommentarySegment[];
   /** @nullable */

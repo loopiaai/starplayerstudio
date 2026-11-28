@@ -294,26 +294,38 @@ components:
         frameRate: { type: number }
     CommentaryJobInput:
       type: object
-      required: [uploadId, personality, voiceId, playerName, teamName, rightsConfirmed]
+      required: [uploadId, personality, voiceId, focusMode, teamName, rightsConfirmed]
       properties:
         uploadId: { type: string, minLength: 1 }
         personality:
           type: string
           enum: [professional, epic, hilarious, savage]
         voiceId: { type: string, minLength: 1 }
-        playerName: { type: string, minLength: 1, maxLength: 80 }
+        focusMode: { type: string, enum: [team, player] }
+        playerName: { type: string, maxLength: 80 }
         teamName: { type: string, minLength: 1, maxLength: 80 }
+        playerRole:
+          type: string
+          enum: [goalkeeper, defender, midfielder, forward, unspecified]
+        playerCue: { type: string, maxLength: 100 }
+        focusNote: { type: string, maxLength: 240 }
         rightsConfirmed: { type: boolean, const: true }
     CommentaryRegenerationInput:
       type: object
-      required: [personality, voiceId, playerName, teamName]
+      required: [personality, voiceId, focusMode, teamName]
       properties:
         personality:
           type: string
           enum: [professional, epic, hilarious, savage]
         voiceId: { type: string, minLength: 1 }
-        playerName: { type: string, minLength: 1, maxLength: 80 }
+        focusMode: { type: string, enum: [team, player] }
+        playerName: { type: string, maxLength: 80 }
         teamName: { type: string, minLength: 1, maxLength: 80 }
+        playerRole:
+          type: string
+          enum: [goalkeeper, defender, midfielder, forward, unspecified]
+        playerCue: { type: string, maxLength: 100 }
+        focusNote: { type: string, maxLength: 240 }
     CommentaryJob:
       type: object
       required:
@@ -331,6 +343,10 @@ components:
         - frameRate
         - playerName
         - teamName
+        - focusMode
+        - playerRole
+        - playerCue
+        - focusNote
         - events
         - segments
         - errorMessage
@@ -358,6 +374,10 @@ components:
         frameRate: { type: ["number", "null"] }
         playerName: { type: ["string", "null"] }
         teamName: { type: ["string", "null"] }
+        focusMode: { type: string, enum: [team, player] }
+        playerRole: { type: ["string", "null"], enum: [goalkeeper, defender, midfielder, forward, unspecified, null] }
+        playerCue: { type: ["string", "null"] }
+        focusNote: { type: ["string", "null"] }
         events:
           type: array
           items: { $ref: "#/components/schemas/SportEvent" }

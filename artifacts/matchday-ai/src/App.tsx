@@ -23,6 +23,19 @@ const personalities = [
   { id: 'hilarious', label: 'Playful', desc: 'Witty calls with a light touch.' },
   { id: 'savage', label: 'Unfiltered', desc: 'Sharp, fearless match energy.' },
 ] as const;
+const focusModes = [
+  { id: 'team', label: 'Whole team', description: 'Follow the build-up, defending, and result as one story.' },
+  { id: 'player', label: 'Player spotlight', description: 'Follow one player’s contribution, whether they score or not.' },
+] as const;
+const playerRoles = [
+  { id: 'unspecified', label: 'Not sure / let AI assess' },
+  { id: 'goalkeeper', label: 'Goalkeeper' },
+  { id: 'defender', label: 'Defender' },
+  { id: 'midfielder', label: 'Midfielder' },
+  { id: 'forward', label: 'Forward / attacker' },
+] as const;
+type FocusMode = typeof focusModes[number]['id'];
+type PlayerRole = typeof playerRoles[number]['id'];
 
 function AuthGate() {
   const { login } = useAuth();
@@ -83,6 +96,10 @@ function Home() {
   const [voiceId, setVoiceId] = useState('');
   const [playerName, setPlayerName] = useState('');
   const [teamName, setTeamName] = useState('');
+  const [focusMode, setFocusMode] = useState<FocusMode>('player');
+  const [playerRole, setPlayerRole] = useState<PlayerRole>('unspecified');
+  const [playerCue, setPlayerCue] = useState('');
+  const [focusNote, setFocusNote] = useState('');
   const [rights, setRights] = useState(false);
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState('');
@@ -100,14 +117,14 @@ function Home() {
     setError('');
     const normalizedPlayerName = playerName.trim();
     const normalizedTeamName = teamName.trim();
-    if (!normalizedPlayerName || !normalizedTeamName) {
-      setError('Player and team names are required for every clip.');
+    if (!normalizedTeamName || (focusMode === 'player' && !normalizedPlayerName)) {
+      setError(focusMode === 'player' ? 'Enter the player and team names for a Player Spotlight.' : 'Enter the team or club name.');
       return;
     }
     if (!file || !selectedVoice || !rights) return;
     try {
       const uploaded = await upload.mutateAsync({ data: { video: file } });
-      const job = await create.mutateAsync({ data: { uploadId: uploaded.uploadId, personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId: selectedVoice, playerName: normalizedPlayerName, teamName: normalizedTeamName, rightsConfirmed: true } });
+      const job = await create.mutateAsync({ data: { uploadId: uploaded.uploadId, personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId: selectedVoice, focusMode, ...(focusMode === 'player' ? { playerName: normalizedPlayerName, playerRole, ...(playerCue.trim() ? { playerCue: playerCue.trim() } : {}) } : {}), ...(focusNote.trim() ? { focusNote: focusNote.trim() } : {}), teamName: normalizedTeamName, rightsConfirmed: true } });
       await Promise.all([
         qc.invalidateQueries({ queryKey: getListCommentaryJobsQueryKey({ limit: 20 }) }),
         qc.invalidateQueries({ queryKey: getGetCommentarySummaryQueryKey() }),
@@ -166,17 +183,33 @@ function Home() {
                 {voices.find(v => v.voiceId === selectedVoice)?.previewUrl && <audio controls src={voices.find(v => v.voiceId === selectedVoice)?.previewUrl ?? undefined} className="h-12 w-[120px]" aria-label="Preview selected voice" />}
               </div>}
             </div>
-            <section aria-labelledby="required-match-details">
-              <div className="mb-3 flex items-center justify-between"><label id="required-match-details" className="eyebrow">04 / Match details</label><span className="mono text-[9px] uppercase text-[#d8e982]">Required</span></div>
+            <section aria-labelledby="story-focus-heading" className="space-y-4">
+              <div className="mb-3 flex items-center justify-between"><label id="story-focus-heading" className="eyebrow">04 / Story focus</label><span className="mono text-[9px] uppercase text-[#d8e982]">Choose what matters</span></div>
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby="story-focus-heading">
+                {focusModes.map(option => <button type="button" role="radio" aria-checked={focusMode === option.id} data-testid={`button-focus-${option.id}`} key={option.id} onClick={() => setFocusMode(option.id)} className={`min-h-[82px] rounded-lg border p-3 text-left transition-colors ${focusMode === option.id ? 'border-[#c9e229] bg-[#c9e229]/[.07]' : 'border-[#30343d] bg-[#12151a] hover:border-[#545b67]'}`}>
+                  <span className="display block text-lg font-bold">{option.label}</span><span className="mt-1 block text-[10px] leading-4 text-[#9298a2]">{option.description}</span>
+                </button>)}
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Player name
-                  <input id="input-player-name" data-testid="input-player-name" aria-required="true" required className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={80} placeholder="Enter player name" value={playerName} onChange={e => setPlayerName(e.target.value)} />
-                </label>
-                <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Team or club name
+                {focusMode === 'player' && <>
+                  <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Featured player name · Required
+                    <input id="input-player-name" data-testid="input-player-name" aria-required="true" required className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={80} placeholder="Enter player name" value={playerName} onChange={e => setPlayerName(e.target.value)} />
+                  </label>
+                  <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Player role · Helps identify their actions
+                    <select data-testid="select-player-role" className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" value={playerRole} onChange={e => setPlayerRole(e.target.value as PlayerRole)}>{playerRoles.map(role => <option key={role.id} value={role.id}>{role.label}</option>)}</select>
+                  </label>
+                  <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3] sm:col-span-2">How to spot them? · Optional
+                    <input data-testid="input-player-cue" className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={100} placeholder="Example: number 7, red shirt, near-side defender" value={playerCue} onChange={e => setPlayerCue(e.target.value)} />
+                  </label>
+                </>}
+                <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Team or club name · Required
                   <input id="input-team-name" data-testid="input-team-name" aria-required="true" required className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={80} placeholder="Enter team or club name" value={teamName} onChange={e => setTeamName(e.target.value)} />
                 </label>
+                <label className={`block text-[10px] uppercase tracking-wider text-[#a5aab3] ${focusMode === 'team' ? 'sm:col-span-2' : ''}`}>What should stand out? · Optional
+                  <input data-testid="input-focus-note" className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={240} placeholder={focusMode === 'team' ? 'Example: patient passing move into the goal' : 'Example: the tackles and through ball, not the scorer'} value={focusNote} onChange={e => setFocusNote(e.target.value)} />
+                </label>
               </div>
-              <p className="mt-2 text-[10px] text-[#858b96]">Both names are included in the opening commentary.</p>
+              <p className="text-[10px] leading-4 text-[#858b96]">{focusMode === 'team' ? 'The commentary follows the collective play. No single scorer is assumed to be the star.' : 'The selected player can be the keeper, defender, creator, or scorer. The goal scorer can be someone else.'}</p>
             </section>
             <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#30343d] bg-[#12151a] p-3.5">
               <input data-testid="checkbox-rights" type="checkbox" checked={rights} onChange={e => setRights(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#c9e229]" />
@@ -236,6 +269,10 @@ function JobDetail() {
   const [voiceId, setVoiceId] = useState('');
   const [playerName, setPlayerName] = useState('');
   const [teamName, setTeamName] = useState('');
+  const [focusMode, setFocusMode] = useState<FocusMode>('player');
+  const [playerRole, setPlayerRole] = useState<PlayerRole>('unspecified');
+  const [playerCue, setPlayerCue] = useState('');
+  const [focusNote, setFocusNote] = useState('');
   const [error, setError] = useState('');
   const job = jobQuery.data;
   const voices = voicesQuery.data?.voices ?? [];
@@ -257,11 +294,11 @@ function JobDetail() {
   const onRegenerate = async () => {
     if (!voiceId) return;
     setError('');
-    if (!playerName.trim() || !teamName.trim()) {
-      setError('Player and team names are required for every variation.');
+    if (!teamName.trim() || (focusMode === 'player' && !playerName.trim())) {
+      setError(focusMode === 'player' ? 'Enter the player and team names for a Player Spotlight.' : 'Enter the team or club name.');
       return;
     }
-    try { const next = await regenerate.mutateAsync({ jobId, data: { personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId, playerName: playerName.trim(), teamName: teamName.trim() } }); await refreshLists(); setRegenOpen(false); setLocation(`/jobs/${encodeURIComponent(next.id)}`); } catch (e) { setError(friendlyError(e)); }
+    try { const next = await regenerate.mutateAsync({ jobId, data: { personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId, focusMode, ...(focusMode === 'player' ? { playerName: playerName.trim(), playerRole, ...(playerCue.trim() ? { playerCue: playerCue.trim() } : {}) } : {}), ...(focusNote.trim() ? { focusNote: focusNote.trim() } : {}), teamName: teamName.trim() } }); await refreshLists(); setRegenOpen(false); setLocation(`/jobs/${encodeURIComponent(next.id)}`); } catch (e) { setError(friendlyError(e)); }
   };
   if (jobQuery.isLoading) return <div className="shell min-h-[100dvh]"><Header /><main className="mx-auto max-w-5xl p-5 pt-10"><div className="h-8 w-32 animate-pulse rounded bg-[#292d35]" /><div className="panel mt-7 h-72 animate-pulse" /><div className="panel mt-5 h-48 animate-pulse" /></main></div>;
   if (jobQuery.isError || !job) return <div className="shell min-h-[100dvh]"><Header /><main className="mx-auto max-w-5xl p-5 pt-10"><Link href="/" className="btn-secondary inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold"><ArrowLeft size={15} /> Run sheet</Link><div className="panel mt-7 p-6"><InlineError message={`Could not load this job: ${friendlyError(jobQuery.error)}`} /><button data-testid="button-retry-load" onClick={() => jobQuery.refetch()} className="btn-secondary mt-4 h-10 rounded-lg px-4 text-xs font-bold">Retry</button></div></main></div>;
@@ -276,22 +313,38 @@ function JobDetail() {
         <div className="min-w-0"><p className="eyebrow">Session / {job.id.slice(0, 8)}</p><h1 className="display mt-1 break-all text-[clamp(2.7rem,7vw,5rem)] font-extrabold leading-[.9]">{job.fileName}</h1><div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[#9399a3]"><span className="capitalize">{job.personality} delivery</span><span className="h-1 w-1 rounded-full bg-[#555b65]" /><span>{job.voiceName}</span><span className="h-1 w-1 rounded-full bg-[#555b65]" /><span>{Number.isNaN(created.getTime()) ? '—' : created.toLocaleString()}</span></div></div>
         <div className="flex flex-wrap gap-2">
           {job.status === 'failed' && <button data-testid="button-retry-job" disabled={busy} onClick={onRetry} className="btn-primary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-extrabold"><RefreshCw size={15} /> {retry.isPending ? 'Retrying…' : 'Retry run'}</button>}
-          {job.status === 'completed' && <button data-testid="button-open-regenerate" onClick={() => { setVoiceId(voices[0]?.voiceId ?? ''); setPersonality(job.personality); setPlayerName(job.playerName ?? ''); setTeamName(job.teamName ?? ''); setRegenOpen(v => !v); }} className="btn-secondary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-bold"><Sparkles size={15} /> New variation</button>}
+          {job.status === 'completed' && <button data-testid="button-open-regenerate" onClick={() => { setVoiceId(voices[0]?.voiceId ?? ''); setPersonality(job.personality); setFocusMode(job.focusMode ?? (job.playerName ? 'player' : 'team')); setPlayerName(job.playerName ?? ''); setTeamName(job.teamName ?? ''); setPlayerRole((job.playerRole as PlayerRole | null) ?? 'unspecified'); setPlayerCue(job.playerCue ?? ''); setFocusNote(job.focusNote ?? ''); setRegenOpen(v => !v); }} className="btn-secondary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-bold"><Sparkles size={15} /> New variation</button>}
           <button data-testid="button-delete-job" disabled={busy} onClick={onDelete} className="btn-secondary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-bold text-[#ff9d91]"><Trash2 size={15} /> Delete</button>
         </div>
       </div>
       {error && <div className="mt-4"><InlineError message={error} /></div>}
-      {regenOpen && <div className="panel mt-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Player name
-          <input data-testid="input-regen-player-name" aria-required="true" required className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={80} value={playerName} onChange={e => setPlayerName(e.target.value)} />
-        </label>
-        <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Team or club name
-          <input data-testid="input-regen-team-name" aria-required="true" required className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={80} value={teamName} onChange={e => setTeamName(e.target.value)} />
-        </label>
-        <div><label className="eyebrow mb-2 block">New personality</label><select data-testid="select-regen-personality" className="field h-11 w-full px-3 text-sm" value={personality} onChange={e => setPersonality(e.target.value)}>{personalities.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></div>
-        <div><label className="eyebrow mb-2 block">Voice</label><select data-testid="select-regen-voice" className="field h-11 w-full px-3 text-sm" value={voiceId} onChange={e => setVoiceId(e.target.value)}><option value="" disabled>Select connected voice</option>{voices.map(v => <option value={v.voiceId} key={v.voiceId}>{v.name} · {v.category}</option>)}</select></div>
-        <button data-testid="button-regenerate-job" disabled={!voiceId || !playerName.trim() || !teamName.trim() || busy} onClick={onRegenerate} className="btn-primary h-11 self-end rounded-lg px-5 text-xs font-extrabold">{regenerate.isPending ? 'Creating…' : 'Create variation'}</button>
-        <p className="text-[10px] text-[#858b96] sm:col-span-2 lg:col-span-5">Both names are required. Existing details are prefilled; you can change them for this variation.</p>
+      {regenOpen && <div className="panel mt-5 space-y-4 p-4">
+        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Variation story focus">
+          {focusModes.map(option => <button type="button" role="radio" aria-checked={focusMode === option.id} data-testid={`button-regen-focus-${option.id}`} key={option.id} onClick={() => setFocusMode(option.id)} className={`min-h-[68px] rounded-lg border p-3 text-left transition-colors ${focusMode === option.id ? 'border-[#c9e229] bg-[#c9e229]/[.07]' : 'border-[#30343d] bg-[#12151a] hover:border-[#545b67]'}`}>
+            <span className="display block text-base font-bold">{option.label}</span><span className="mt-1 block text-[10px] text-[#9298a2]">{option.description}</span>
+          </button>)}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {focusMode === 'player' && <>
+            <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Featured player name · Required
+              <input data-testid="input-regen-player-name" aria-required="true" required className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={80} value={playerName} onChange={e => setPlayerName(e.target.value)} />
+            </label>
+            <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Player role
+              <select data-testid="select-regen-player-role" className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" value={playerRole} onChange={e => setPlayerRole(e.target.value as PlayerRole)}>{playerRoles.map(role => <option key={role.id} value={role.id}>{role.label}</option>)}</select>
+            </label>
+            <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Visual cue · Optional
+              <input data-testid="input-regen-player-cue" className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={100} placeholder="Number, kit colour, position" value={playerCue} onChange={e => setPlayerCue(e.target.value)} />
+            </label>
+          </>}
+          <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3]">Team or club name · Required
+            <input data-testid="input-regen-team-name" aria-required="true" required className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={80} value={teamName} onChange={e => setTeamName(e.target.value)} />
+          </label>
+          <label className="block text-[10px] uppercase tracking-wider text-[#a5aab3] sm:col-span-2">What should stand out? · Optional
+            <input data-testid="input-regen-focus-note" className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={240} placeholder="Example: saves, tackles, through balls, or the whole build-up" value={focusNote} onChange={e => setFocusNote(e.target.value)} />
+          </label>
+          <div className="flex flex-col justify-end gap-2"><div><label className="eyebrow mb-2 block">New personality</label><select data-testid="select-regen-personality" className="field h-11 w-full px-3 text-sm" value={personality} onChange={e => setPersonality(e.target.value)}>{personalities.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></div><button data-testid="button-regenerate-job" disabled={!voiceId || !teamName.trim() || (focusMode === 'player' && !playerName.trim()) || busy} onClick={onRegenerate} className="btn-primary mt-2 h-11 rounded-lg px-5 text-xs font-extrabold">{regenerate.isPending ? 'Creating…' : 'Create variation'}</button></div>
+        </div>
+        <p className="text-[10px] leading-4 text-[#858b96]">{focusMode === 'team' ? 'This variation tells the team story without assuming a single scorer is the star.' : 'This variation follows the selected player through any verified contribution, not only a goal.'}</p>
         {voicesQuery.isError && <InlineError message={`Voices unavailable: ${friendlyError(voicesQuery.error)}`} />}
       </div>}
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
@@ -306,8 +359,8 @@ function JobDetail() {
             </div>
           </section>
           <section className="panel overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#292d35] px-5 py-4"><div><p className="eyebrow">Computer vision</p><h2 className="display text-2xl font-bold">Detected moments</h2></div><span className="mono text-[10px] text-[#8f96a0]">{job.events.length} EVENTS</span></div>
-            {job.events.length ? <div className="divide-y divide-[#292d35]">{job.events.map((event, i) => <div key={`${event.kind}-${event.timestampSeconds}-${i}`} data-testid={`event-${i}`} className="flex gap-4 px-5 py-4"><span className="mono mt-0.5 shrink-0 text-xs text-[#c9e229]">{formatDuration(event.timestampSeconds)}</span><div className="min-w-0 flex-1"><p className="text-xs font-bold capitalize">{event.kind.replaceAll('_', ' ')}</p><p className="mt-1 text-xs leading-5 text-[#9da2ab]">{event.description}</p></div><span className="mono shrink-0 text-[10px] text-[#858b96]">{Math.round(event.confidence * 100)}%</span></div>)}</div> : <div className="px-5 py-8 text-center text-xs text-[#858b96]">{job.status === 'failed' ? 'Event analysis did not complete.' : 'Event detections will appear as analysis progresses.'}</div>}
+            <div className="flex items-center justify-between border-b border-[#292d35] px-5 py-4"><div><p className="eyebrow">Computer vision · {job.focusMode === 'team' ? 'Team story' : 'Player spotlight'}</p><h2 className="display text-2xl font-bold">Detected moments</h2></div><span className="mono text-[10px] text-[#8f96a0]">{job.events.length} EVENTS</span></div>
+            {job.events.length ? <div className="divide-y divide-[#292d35]">{job.events.map((event, i) => <div key={`${event.kind}-${event.timestampSeconds}-${i}`} data-testid={`event-${i}`} className="flex gap-4 px-5 py-4"><span className="mono mt-0.5 shrink-0 text-xs text-[#c9e229]">{formatDuration(event.timestampSeconds)}</span><div className="min-w-0 flex-1"><p className="text-xs font-bold capitalize">{event.kind.replaceAll('_', ' ')}</p><p className="mt-1 text-xs leading-5 text-[#9da2ab]">{event.description}</p>{event.actorRole === 'featured' && <span className="mono mt-2 inline-block rounded bg-[#c9e229]/10 px-2 py-1 text-[9px] uppercase text-[#d8e982]">Featured player</span>}{event.recipientRole === 'featured' && <span className="mono mt-2 ml-2 inline-block rounded bg-[#c9e229]/10 px-2 py-1 text-[9px] uppercase text-[#d8e982]">Receiver is featured player</span>}</div><span className="mono shrink-0 text-[10px] text-[#858b96]">{Math.round(event.confidence * 100)}%</span></div>)}</div> : <div className="px-5 py-8 text-center text-xs text-[#858b96]">{job.status === 'failed' ? 'Event analysis did not complete.' : 'Event detections will appear as analysis progresses.'}</div>}
           </section>
           <section className="panel overflow-hidden">
             <div className="flex items-center justify-between border-b border-[#292d35] px-5 py-4"><div><p className="eyebrow">Voice track</p><h2 className="display text-2xl font-bold">Commentary segments</h2></div><span className="mono text-[10px] text-[#8f96a0]">{job.segments.length} LINES</span></div>
@@ -331,8 +384,12 @@ function JobDetail() {
           <section className="panel p-5">
             <p className="eyebrow">Session details</p>
             <div className="mt-4 space-y-3">
-              <DetailLine label="Player" value={job.playerName || 'Not specified'} />
+              <DetailLine label="Story focus" value={job.focusMode === 'team' ? 'Whole team' : 'Player spotlight'} />
+              {job.focusMode === 'player' && <DetailLine label="Featured player" value={job.playerName || 'Not specified'} />}
+              {job.focusMode === 'player' && job.playerRole && job.playerRole !== 'unspecified' && <DetailLine label="Player role" value={job.playerRole} />}
+              {job.focusMode === 'player' && job.playerCue && <DetailLine label="Visual cue" value={job.playerCue} />}
               <DetailLine label="Team" value={job.teamName || 'Not specified'} />
+              {job.focusNote && <DetailLine label="Requested focus" value={job.focusNote} />}
               <DetailLine label="Voice" value={job.voiceName} />
               <DetailLine label="Clip length" value={formatDuration(job.durationSeconds)} />
               <DetailLine label="Last updated" value={Number.isNaN(new Date(job.updatedAt).getTime()) ? '—' : new Date(job.updatedAt).toLocaleTimeString()} />

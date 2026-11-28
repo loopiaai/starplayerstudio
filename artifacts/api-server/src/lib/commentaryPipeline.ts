@@ -162,6 +162,9 @@ async function processJob(jobId: string): Promise<void> {
 
     let loaded = await loadJob(jobId);
     if (!loaded) return;
+    const focusMode = loaded.job.focusMode === "team" || !loaded.job.playerName
+      ? "team"
+      : "player";
     await assertJobStillProcessing(jobId);
 
     if (loaded.job.stage === "analysis" || loaded.job.events.length === 0) {
@@ -177,7 +180,14 @@ async function processJob(jobId: string): Promise<void> {
           const progress = 10 + Math.round((completed / Math.max(total, 1)) * 22);
           void updateJob(jobId, { progress });
         },
-        { playerName: loaded.job.playerName, teamName: loaded.job.teamName },
+        {
+          focusMode,
+          playerName: loaded.job.playerName,
+          teamName: loaded.job.teamName,
+          playerRole: loaded.job.playerRole as "goalkeeper" | "defender" | "midfielder" | "forward" | "unspecified" | null,
+          playerCue: loaded.job.playerCue,
+          focusNote: loaded.job.focusNote,
+        },
       );
       if (events.length === 0) {
         throw new Error("NO_VERIFIED_FOOTBALL_ACTION");
@@ -202,8 +212,12 @@ async function processJob(jobId: string): Promise<void> {
           | "epic"
           | "hilarious"
           | "savage",
+        focusMode,
         playerName: loaded.job.playerName,
         teamName: loaded.job.teamName,
+        playerRole: loaded.job.playerRole as "goalkeeper" | "defender" | "midfielder" | "forward" | "unspecified" | null,
+        playerCue: loaded.job.playerCue,
+        focusNote: loaded.job.focusNote,
       });
       if (segments.length === 0) {
         throw new Error("NO_COMMENTARY_SEGMENTS");

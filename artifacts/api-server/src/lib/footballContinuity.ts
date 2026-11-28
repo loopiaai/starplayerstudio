@@ -24,17 +24,20 @@ export function groundFootballEvents(
   events: SportEvent[],
   duration: number,
   subjectConfidence: number,
+  focusMode: "team" | "player" = "player",
 ): SportEvent[] {
   const result: SportEvent[] = [];
   for (const input of [...events].sort((a, b) => a.timestampSeconds - b.timestampSeconds)) {
     if (input.timestampSeconds < 0 || input.timestampSeconds >= duration || input.confidence < 0.55) continue;
-    const attributionConfidence = Math.min(input.attributionConfidence ?? 0, subjectConfidence);
-    const identified = attributionConfidence >= 0.8 && Boolean(input.visualEvidence?.trim());
+    const attributionConfidence = focusMode === "player"
+      ? Math.min(input.attributionConfidence ?? 0, subjectConfidence)
+      : 0;
+    const identified = attributionConfidence >= 0.7 && Boolean(input.visualEvidence?.trim());
     const event: SportEvent = {
       ...input,
       attributionConfidence,
-      actorRole: identified ? input.actorRole ?? "unknown" : "unknown",
-      recipientRole: identified ? input.recipientRole ?? "unknown" : "unknown",
+      actorRole: focusMode === "player" && identified ? input.actorRole ?? "unknown" : "unknown",
+      recipientRole: focusMode === "player" && identified ? input.recipientRole ?? "unknown" : "unknown",
     };
     const duplicate = result.findIndex(existing =>
       existing.kind === event.kind &&

@@ -73,6 +73,10 @@ export const ListCommentaryJobsResponse = zod.object({
   "frameRate": zod.number().nullable(),
   "playerName": zod.string().nullable(),
   "teamName": zod.string().nullable(),
+  "focusMode": zod.enum(['team', 'player']),
+  "playerRole": zod.union([zod.literal('goalkeeper'),zod.literal('defender'),zod.literal('midfielder'),zod.literal('forward'),zod.literal('unspecified'),zod.literal(null)]).nullable(),
+  "playerCue": zod.string().nullable(),
+  "focusNote": zod.string().nullable(),
   "events": zod.array(zod.object({
   "kind": zod.string(),
   "timestampSeconds": zod.number(),
@@ -106,14 +110,22 @@ export const createCommentaryJobBodyPlayerNameMax = 80;
 
 export const createCommentaryJobBodyTeamNameMax = 80;
 
+export const createCommentaryJobBodyPlayerCueMax = 100;
+
+export const createCommentaryJobBodyFocusNoteMax = 240;
+
 
 
 export const CreateCommentaryJobBody = zod.object({
   "uploadId": zod.string().min(1),
   "personality": zod.enum(['professional', 'epic', 'hilarious', 'savage']),
   "voiceId": zod.string().min(1),
-  "playerName": zod.string().min(1).max(createCommentaryJobBodyPlayerNameMax),
+  "focusMode": zod.enum(['team', 'player']),
+  "playerName": zod.string().max(createCommentaryJobBodyPlayerNameMax).optional(),
   "teamName": zod.string().min(1).max(createCommentaryJobBodyTeamNameMax),
+  "playerRole": zod.enum(['goalkeeper', 'defender', 'midfielder', 'forward', 'unspecified']).optional(),
+  "playerCue": zod.string().max(createCommentaryJobBodyPlayerCueMax).optional(),
+  "focusNote": zod.string().max(createCommentaryJobBodyFocusNoteMax).optional(),
   "rightsConfirmed": zod.literal(true)
 })
 
@@ -143,6 +155,10 @@ export const CreateCommentaryJobResponse = zod.object({
   "frameRate": zod.number().nullable(),
   "playerName": zod.string().nullable(),
   "teamName": zod.string().nullable(),
+  "focusMode": zod.enum(['team', 'player']),
+  "playerRole": zod.union([zod.literal('goalkeeper'),zod.literal('defender'),zod.literal('midfielder'),zod.literal('forward'),zod.literal('unspecified'),zod.literal(null)]).nullable(),
+  "playerCue": zod.string().nullable(),
+  "focusNote": zod.string().nullable(),
   "events": zod.array(zod.object({
   "kind": zod.string(),
   "timestampSeconds": zod.number(),
@@ -224,6 +240,10 @@ export const GetCommentaryJobResponse = zod.object({
   "frameRate": zod.number().nullable(),
   "playerName": zod.string().nullable(),
   "teamName": zod.string().nullable(),
+  "focusMode": zod.enum(['team', 'player']),
+  "playerRole": zod.union([zod.literal('goalkeeper'),zod.literal('defender'),zod.literal('midfielder'),zod.literal('forward'),zod.literal('unspecified'),zod.literal(null)]).nullable(),
+  "playerCue": zod.string().nullable(),
+  "focusNote": zod.string().nullable(),
   "events": zod.array(zod.object({
   "kind": zod.string(),
   "timestampSeconds": zod.number(),
@@ -290,6 +310,10 @@ export const RetryCommentaryJobResponse = zod.object({
   "frameRate": zod.number().nullable(),
   "playerName": zod.string().nullable(),
   "teamName": zod.string().nullable(),
+  "focusMode": zod.enum(['team', 'player']),
+  "playerRole": zod.union([zod.literal('goalkeeper'),zod.literal('defender'),zod.literal('midfielder'),zod.literal('forward'),zod.literal('unspecified'),zod.literal(null)]).nullable(),
+  "playerCue": zod.string().nullable(),
+  "focusNote": zod.string().nullable(),
   "events": zod.array(zod.object({
   "kind": zod.string(),
   "timestampSeconds": zod.number(),
@@ -325,13 +349,21 @@ export const regenerateCommentaryJobBodyPlayerNameMax = 80;
 
 export const regenerateCommentaryJobBodyTeamNameMax = 80;
 
+export const regenerateCommentaryJobBodyPlayerCueMax = 100;
+
+export const regenerateCommentaryJobBodyFocusNoteMax = 240;
+
 
 
 export const RegenerateCommentaryJobBody = zod.object({
   "personality": zod.enum(['professional', 'epic', 'hilarious', 'savage']),
   "voiceId": zod.string().min(1),
-  "playerName": zod.string().min(1).max(regenerateCommentaryJobBodyPlayerNameMax),
-  "teamName": zod.string().min(1).max(regenerateCommentaryJobBodyTeamNameMax)
+  "focusMode": zod.enum(['team', 'player']),
+  "playerName": zod.string().max(regenerateCommentaryJobBodyPlayerNameMax).optional(),
+  "teamName": zod.string().min(1).max(regenerateCommentaryJobBodyTeamNameMax),
+  "playerRole": zod.enum(['goalkeeper', 'defender', 'midfielder', 'forward', 'unspecified']).optional(),
+  "playerCue": zod.string().max(regenerateCommentaryJobBodyPlayerCueMax).optional(),
+  "focusNote": zod.string().max(regenerateCommentaryJobBodyFocusNoteMax).optional()
 })
 
 export const regenerateCommentaryJobResponseProgressMin = 0;
@@ -360,6 +392,10 @@ export const RegenerateCommentaryJobResponse = zod.object({
   "frameRate": zod.number().nullable(),
   "playerName": zod.string().nullable(),
   "teamName": zod.string().nullable(),
+  "focusMode": zod.enum(['team', 'player']),
+  "playerRole": zod.union([zod.literal('goalkeeper'),zod.literal('defender'),zod.literal('midfielder'),zod.literal('forward'),zod.literal('unspecified'),zod.literal(null)]).nullable(),
+  "playerCue": zod.string().nullable(),
+  "focusNote": zod.string().nullable(),
   "events": zod.array(zod.object({
   "kind": zod.string(),
   "timestampSeconds": zod.number(),

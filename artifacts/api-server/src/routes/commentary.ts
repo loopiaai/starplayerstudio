@@ -29,6 +29,7 @@ import path from "node:path";
 import {
   listAvailableVoices,
 } from "../lib/commentaryAi";
+import { normalizeStoryFocus } from "../lib/commentaryFocus";
 import { getMatchdayDataRoot } from "../lib/commentaryPipeline";
 import { probeVideo } from "../lib/mediaTools";
 import { verifySignedSource } from "../lib/shotstack";
@@ -233,14 +234,17 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
     body = CreateCommentaryJobBody.parse(request.body);
   } catch {
     response.status(400).json({
-      message: "Enter both the player and team names, choose a voice, and confirm clip rights.",
+      message: "Choose a story focus, enter the required names, choose a voice, and confirm clip rights.",
     });
     return;
   }
-  const playerName = body.playerName.trim();
-  const teamName = body.teamName.trim();
-  if (!playerName || !teamName) {
-    response.status(400).json({ message: "Player and team names are required." });
+  const focus = normalizeStoryFocus(body);
+  if (!focus) {
+    response.status(400).json({
+      message: body.focusMode === "player"
+        ? "Player and team names are required for a player spotlight."
+        : "A team or club name is required for every clip.",
+    });
     return;
   }
   if (!isUuid(body.uploadId)) {
@@ -310,8 +314,7 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
         progress: 0,
         events: [],
         segments: [],
-        playerName,
-        teamName,
+        ...focus,
       })
       .returning();
     if (!job) throw new Error("COMMENTARY_JOB_INSERT_FAILED");
@@ -499,14 +502,17 @@ router.post(
       body = RegenerateCommentaryJobBody.parse(request.body);
     } catch {
       response.status(400).json({
-        message: "Enter both the player and team names, then choose a valid personality and voice.",
+        message: "Choose a story focus, enter the required names, then choose a valid personality and voice.",
       });
       return;
     }
-    const playerName = body.playerName.trim();
-    const teamName = body.teamName.trim();
-    if (!playerName || !teamName) {
-      response.status(400).json({ message: "Player and team names are required." });
+    const focus = normalizeStoryFocus(body);
+    if (!focus) {
+      response.status(400).json({
+        message: body.focusMode === "player"
+          ? "Player and team names are required for a player spotlight."
+          : "A team or club name is required for every clip.",
+      });
       return;
     }
     if (!isUuid(params.jobId)) {
@@ -549,8 +555,7 @@ router.post(
         // Re-analyse with the current continuity logic and this variation's subject.
         events: [],
         segments: [],
-        playerName,
-        teamName,
+        ...focus,
       })
       .returning();
     if (!job) {
@@ -760,6 +765,10 @@ async function serializeJob(
     frameRate: upload.frameRate,
     playerName: job.playerName,
     teamName: job.teamName,
+    focusMode: job.focusMode === "team" || !job.playerName ? "team" : "player",
+    playerRole: job.playerRole,
+    playerCue: job.playerCue,
+    focusNote: job.focusNote,
     events: job.events,
     segments: job.segments,
     errorMessage: job.errorMessage,

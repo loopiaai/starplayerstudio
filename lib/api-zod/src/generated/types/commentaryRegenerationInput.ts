@@ -5,20 +5,25 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CommentaryRegenerationInputFocusMode } from './commentaryRegenerationInputFocusMode';
 import type { CommentaryRegenerationInputPersonality } from './commentaryRegenerationInputPersonality';
+import type { CommentaryRegenerationInputPlayerRole } from './commentaryRegenerationInputPlayerRole';
 
 export interface CommentaryRegenerationInput {
   personality: CommentaryRegenerationInputPersonality;
   /** @minLength 1 */
   voiceId: string;
-  /**
-     * @minLength 1
-     * @maxLength 80
-     */
-  playerName: string;
+  focusMode: CommentaryRegenerationInputFocusMode;
+  /** @maxLength 80 */
+  playerName?: string;
   /**
      * @minLength 1
      * @maxLength 80
      */
   teamName: string;
+  playerRole?: CommentaryRegenerationInputPlayerRole;
+  /** @maxLength 100 */
+  playerCue?: string;
+  /** @maxLength 240 */
+  focusNote?: string;
 }
