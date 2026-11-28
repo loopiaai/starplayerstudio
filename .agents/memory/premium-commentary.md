@@ -15,6 +15,12 @@ The voice selection should be mostly male, with no more than two female voices. 
 
 **How to apply:** Curate rather than expose the entire provider catalogue. Preserve supplied names during line shortening and verify their presence in the final fitted script. A highlight introduction can use supplied names without attributing every unidentified player/action to that person.
 
+The user explicitly approved the Nathaniel football-commentator audition as “really good” and wants to focus on British voices first.
+
+**Why:** This is the first voice direction the user has positively approved after rejecting the generic narration-style voices.
+
+**How to apply:** Use Nathaniel’s general broadcast energy as a quality reference for original, differentiated UK voice auditions. Do not clone or imitate an identifiable commentator without that person’s explicit permission and the necessary rights.
+
 Specialist library voices and custom voice design have different account permissions/entitlements from stock TTS.
 
 **Why:** Stock expressive TTS worked while library TTS returned paid-plan-required and voice design/addition returned missing voice_generation/voices_write permissions.
