@@ -3,7 +3,7 @@ name: Premium commentary expectations
 description: User-defined launch quality, personalisation, voice selection and limits on claims about finished clips.
 ---
 
-The user considers the current output roughly 6/10 and wants genuinely premium football-highlight production that a parent would pay about £2.99 per clip for. A successful render alone is not evidence of launch quality.
+The user rated the earlier output roughly 6/10 and wants genuinely premium football-highlight production that a parent would pay about £2.99 per clip for. A successful render alone is not evidence of launch quality.
 
 **Why:** The user explicitly rejected the stock ElevenLabs voices as storytelling rather than convincing football commentary, even after expressive synthesis was added.
 
@@ -32,6 +32,12 @@ Player and team names must be standard required inputs for every new clip and vo
 **Why:** The user explicitly said the supplied player details should always be standard.
 
 **How to apply:** Require both names in the upload and regenerate forms and at the API boundary. For older clips without names, ask for both before allowing a new variation.
+
+The entered player name identifies the featured performer of the main goal or skill, not necessarily the first player or the passer. Commentary must follow the actual pass, reception and subsequent action.
+
+**Why:** The user approved the voice and background but found that the commentary missed a teammate passing to the named player. Voice quality is no longer the main problem; visual alignment is.
+
+**How to apply:** Interpret the name as the user's designation of the main performer, not visual face recognition. Attribute actions only when that performer can be followed confidently; keep ambiguous actions unnamed rather than assigning every touch to the named player.
 
 Specialist library voices and custom voice design have different account permissions/entitlements from stock TTS.
 

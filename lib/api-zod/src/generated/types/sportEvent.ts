@@ -5,6 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SportEventActorRole } from './sportEventActorRole';
+import type { SportEventRecipientRole } from './sportEventRecipientRole';
 
 export interface SportEvent {
   kind: string;
@@ -15,4 +17,12 @@ export interface SportEvent {
      * @maximum 1
      */
   confidence: number;
+  actorRole?: SportEventActorRole;
+  recipientRole?: SportEventRecipientRole;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  attributionConfidence?: number;
+  visualEvidence?: string;
 }

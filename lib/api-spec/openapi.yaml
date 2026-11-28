@@ -407,6 +407,14 @@ components:
         timestampSeconds: { type: number }
         description: { type: string }
         confidence: { type: number, minimum: 0, maximum: 1 }
+        actorRole:
+          type: string
+          enum: [featured, other, unknown]
+        recipientRole:
+          type: string
+          enum: [featured, other, unknown]
+        attributionConfidence: { type: number, minimum: 0, maximum: 1 }
+        visualEvidence: { type: string }
     CommentarySegment:
       type: object
       required: [startSeconds, targetDurationSeconds, spokenText, delivery]

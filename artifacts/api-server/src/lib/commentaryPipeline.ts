@@ -177,6 +177,7 @@ async function processJob(jobId: string): Promise<void> {
           const progress = 10 + Math.round((completed / Math.max(total, 1)) * 22);
           void updateJob(jobId, { progress });
         },
+        { playerName: loaded.job.playerName, teamName: loaded.job.teamName },
       );
       if (events.length === 0) {
         throw new Error("NO_VERIFIED_FOOTBALL_ACTION");

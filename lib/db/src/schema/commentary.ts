@@ -19,6 +19,10 @@ export type SportEvent = {
   timestampSeconds: number;
   description: string;
   confidence: number;
+  actorRole?: "featured" | "other" | "unknown";
+  recipientRole?: "featured" | "other" | "unknown";
+  attributionConfidence?: number;
+  visualEvidence?: string;
 };
 
 export type CommentarySegment = {

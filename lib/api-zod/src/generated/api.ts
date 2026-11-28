@@ -52,6 +52,9 @@ export const listCommentaryJobsResponseJobsItemProgressMax = 100;
 export const listCommentaryJobsResponseJobsItemEventsItemConfidenceMin = 0;
 export const listCommentaryJobsResponseJobsItemEventsItemConfidenceMax = 1;
 
+export const listCommentaryJobsResponseJobsItemEventsItemAttributionConfidenceMin = 0;
+export const listCommentaryJobsResponseJobsItemEventsItemAttributionConfidenceMax = 1;
+
 
 
 export const ListCommentaryJobsResponse = zod.object({
@@ -74,7 +77,11 @@ export const ListCommentaryJobsResponse = zod.object({
   "kind": zod.string(),
   "timestampSeconds": zod.number(),
   "description": zod.string(),
-  "confidence": zod.number().min(listCommentaryJobsResponseJobsItemEventsItemConfidenceMin).max(listCommentaryJobsResponseJobsItemEventsItemConfidenceMax)
+  "confidence": zod.number().min(listCommentaryJobsResponseJobsItemEventsItemConfidenceMin).max(listCommentaryJobsResponseJobsItemEventsItemConfidenceMax),
+  "actorRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "recipientRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "attributionConfidence": zod.number().min(listCommentaryJobsResponseJobsItemEventsItemAttributionConfidenceMin).max(listCommentaryJobsResponseJobsItemEventsItemAttributionConfidenceMax).optional(),
+  "visualEvidence": zod.string().optional()
 })),
   "segments": zod.array(zod.object({
   "startSeconds": zod.number(),
@@ -116,6 +123,9 @@ export const createCommentaryJobResponseProgressMax = 100;
 export const createCommentaryJobResponseEventsItemConfidenceMin = 0;
 export const createCommentaryJobResponseEventsItemConfidenceMax = 1;
 
+export const createCommentaryJobResponseEventsItemAttributionConfidenceMin = 0;
+export const createCommentaryJobResponseEventsItemAttributionConfidenceMax = 1;
+
 
 
 export const CreateCommentaryJobResponse = zod.object({
@@ -137,7 +147,11 @@ export const CreateCommentaryJobResponse = zod.object({
   "kind": zod.string(),
   "timestampSeconds": zod.number(),
   "description": zod.string(),
-  "confidence": zod.number().min(createCommentaryJobResponseEventsItemConfidenceMin).max(createCommentaryJobResponseEventsItemConfidenceMax)
+  "confidence": zod.number().min(createCommentaryJobResponseEventsItemConfidenceMin).max(createCommentaryJobResponseEventsItemConfidenceMax),
+  "actorRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "recipientRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "attributionConfidence": zod.number().min(createCommentaryJobResponseEventsItemAttributionConfidenceMin).max(createCommentaryJobResponseEventsItemAttributionConfidenceMax).optional(),
+  "visualEvidence": zod.string().optional()
 })),
   "segments": zod.array(zod.object({
   "startSeconds": zod.number(),
@@ -190,6 +204,9 @@ export const getCommentaryJobResponseProgressMax = 100;
 export const getCommentaryJobResponseEventsItemConfidenceMin = 0;
 export const getCommentaryJobResponseEventsItemConfidenceMax = 1;
 
+export const getCommentaryJobResponseEventsItemAttributionConfidenceMin = 0;
+export const getCommentaryJobResponseEventsItemAttributionConfidenceMax = 1;
+
 
 
 export const GetCommentaryJobResponse = zod.object({
@@ -211,7 +228,11 @@ export const GetCommentaryJobResponse = zod.object({
   "kind": zod.string(),
   "timestampSeconds": zod.number(),
   "description": zod.string(),
-  "confidence": zod.number().min(getCommentaryJobResponseEventsItemConfidenceMin).max(getCommentaryJobResponseEventsItemConfidenceMax)
+  "confidence": zod.number().min(getCommentaryJobResponseEventsItemConfidenceMin).max(getCommentaryJobResponseEventsItemConfidenceMax),
+  "actorRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "recipientRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "attributionConfidence": zod.number().min(getCommentaryJobResponseEventsItemAttributionConfidenceMin).max(getCommentaryJobResponseEventsItemAttributionConfidenceMax).optional(),
+  "visualEvidence": zod.string().optional()
 })),
   "segments": zod.array(zod.object({
   "startSeconds": zod.number(),
@@ -249,6 +270,9 @@ export const retryCommentaryJobResponseProgressMax = 100;
 export const retryCommentaryJobResponseEventsItemConfidenceMin = 0;
 export const retryCommentaryJobResponseEventsItemConfidenceMax = 1;
 
+export const retryCommentaryJobResponseEventsItemAttributionConfidenceMin = 0;
+export const retryCommentaryJobResponseEventsItemAttributionConfidenceMax = 1;
+
 
 
 export const RetryCommentaryJobResponse = zod.object({
@@ -270,7 +294,11 @@ export const RetryCommentaryJobResponse = zod.object({
   "kind": zod.string(),
   "timestampSeconds": zod.number(),
   "description": zod.string(),
-  "confidence": zod.number().min(retryCommentaryJobResponseEventsItemConfidenceMin).max(retryCommentaryJobResponseEventsItemConfidenceMax)
+  "confidence": zod.number().min(retryCommentaryJobResponseEventsItemConfidenceMin).max(retryCommentaryJobResponseEventsItemConfidenceMax),
+  "actorRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "recipientRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "attributionConfidence": zod.number().min(retryCommentaryJobResponseEventsItemAttributionConfidenceMin).max(retryCommentaryJobResponseEventsItemAttributionConfidenceMax).optional(),
+  "visualEvidence": zod.string().optional()
 })),
   "segments": zod.array(zod.object({
   "startSeconds": zod.number(),
@@ -312,6 +340,9 @@ export const regenerateCommentaryJobResponseProgressMax = 100;
 export const regenerateCommentaryJobResponseEventsItemConfidenceMin = 0;
 export const regenerateCommentaryJobResponseEventsItemConfidenceMax = 1;
 
+export const regenerateCommentaryJobResponseEventsItemAttributionConfidenceMin = 0;
+export const regenerateCommentaryJobResponseEventsItemAttributionConfidenceMax = 1;
+
 
 
 export const RegenerateCommentaryJobResponse = zod.object({
@@ -333,7 +364,11 @@ export const RegenerateCommentaryJobResponse = zod.object({
   "kind": zod.string(),
   "timestampSeconds": zod.number(),
   "description": zod.string(),
-  "confidence": zod.number().min(regenerateCommentaryJobResponseEventsItemConfidenceMin).max(regenerateCommentaryJobResponseEventsItemConfidenceMax)
+  "confidence": zod.number().min(regenerateCommentaryJobResponseEventsItemConfidenceMin).max(regenerateCommentaryJobResponseEventsItemConfidenceMax),
+  "actorRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "recipientRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "attributionConfidence": zod.number().min(regenerateCommentaryJobResponseEventsItemAttributionConfidenceMin).max(regenerateCommentaryJobResponseEventsItemAttributionConfidenceMax).optional(),
+  "visualEvidence": zod.string().optional()
 })),
   "segments": zod.array(zod.object({
   "startSeconds": zod.number(),

@@ -1,9 +1,6 @@
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { batchProcess as batchAnthropic } from "@workspace/integrations-anthropic-ai/batch";
-import { ai } from "@workspace/integrations-gemini-ai";
-import { batchProcess as batchGemini } from "@workspace/integrations-gemini-ai/batch";
 import { ReplitConnectors } from "@replit/connectors-sdk";
-import { readFile } from "node:fs/promises";
 import { z } from "zod/v4";
 import { broadcastSpeechRequest, broadcastVoiceRank, isCommentaryVoice } from "./broadcastAudio";
 import { ensurePersonalisation, suppliedNames } from "./commentaryPersonalisation";
@@ -15,16 +12,7 @@ import type {
 
 const connectors = new ReplitConnectors();
 
-const eventSchema = z.object({
-  kind: z.string().min(1).max(80),
-  timestampSeconds: z.number().finite().min(0),
-  description: z.string().min(1).max(240),
-  confidence: z.number().finite().min(0).max(1),
-});
-
-const eventResponseSchema = z.object({
-  events: z.array(eventSchema).max(50),
-});
+export { analyzeFootballFrames } from "./footballAnalysis";
 
 const segmentSchema = z.object({
   startSeconds: z.number().finite().min(0),
@@ -95,99 +83,6 @@ export async function listAvailableVoices({ curated = true } = {}): Promise<Avai
     }));
 }
 
-export async function analyzeFootballFrames(
-  frames: Array<{ path: string; timestampSeconds: number }>,
-  durationSeconds: number,
-  onProgress: (completed: number, total: number) => void,
-): Promise<SportEvent[]> {
-  const chunks: Array<Array<{ path: string; timestampSeconds: number }>> = [];
-  for (let index = 0; index < frames.length; index += 16) {
-    chunks.push(frames.slice(index, index + 16));
-  }
-
-  const chunkEvents = await batchGemini(
-    chunks,
-    async (chunk) => {
-      const imageParts = await Promise.all(
-        chunk.map(async (frame) => {
-          const bytes = await readFile(frame.path);
-          return {
-            timestampSeconds: frame.timestampSeconds,
-            bytes,
-          };
-        }),
-      );
-      const totalBytes = imageParts.reduce((sum, frame) => sum + frame.bytes.length, 0);
-      if (totalBytes > 7 * 1024 * 1024) {
-        throw new Error("VIDEO_FRAME_CHUNK_TOO_LARGE");
-      }
-
-      const frameNotes = imageParts
-        .map((frame) => `${frame.timestampSeconds.toFixed(2)}s`)
-        .join(", ");
-      const prompt = [
-        "Analyze these timestamped frames from one short football clip.",
-        "Return JSON only, using {\"events\":[{\"kind\":\"...\",\"timestampSeconds\":0,\"description\":\"...\",\"confidence\":0.0}]}",
-        "Report only football actions visibly supported by the frames. Do not infer goals, misses, saves, score, identity, intent, or reactions that cannot be verified.",
-        "Use the timestamp of the first frame that clearly shows each event. Merge repeated views of the same action. If no action is clear, return an empty events array.",
-        `Clip duration: ${durationSeconds.toFixed(2)} seconds. Frame timestamps in order: ${frameNotes}.`,
-      ].join("\n");
-
-      const result = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { text: prompt },
-              ...imageParts.map((frame) => ({
-                inlineData: {
-                  mimeType: "image/jpeg",
-                  data: frame.bytes.toString("base64"),
-                },
-              })),
-            ],
-          },
-        ],
-        config: {
-          maxOutputTokens: 8192,
-          responseMimeType: "application/json",
-        },
-      });
-
-      const parsed = parseModelJson(result.text ?? "");
-      const validated = eventResponseSchema.parse(parsed);
-      return validated.events.filter(
-        (event) =>
-          event.timestampSeconds <= durationSeconds &&
-          event.confidence >= 0.55,
-      );
-    },
-    {
-      concurrency: 1,
-      retries: 3,
-      minTimeout: 1_000,
-      maxTimeout: 8_000,
-      onProgress: (completed, total) => onProgress(completed, total),
-    },
-  );
-
-  const allEvents = chunkEvents
-    .flat()
-    .sort((a, b) => a.timestampSeconds - b.timestampSeconds);
-  const deduped: SportEvent[] = [];
-  for (const event of allEvents) {
-    const duplicate = deduped.find(
-      (existing) =>
-        existing.kind.toLowerCase() === event.kind.toLowerCase() &&
-        Math.abs(existing.timestampSeconds - event.timestampSeconds) < 0.4,
-    );
-    if (!duplicate) deduped.push(event);
-    else if (event.confidence > duplicate.confidence) Object.assign(duplicate, event);
-  }
-  return deduped.slice(0, 50);
-}
-
 export async function generateCommentarySegments({
   events,
   durationSeconds,
@@ -223,12 +118,15 @@ export async function generateCommentarySegments({
             content: [
               "Write short, natural football commentary for the verified events below.",
               "Return JSON only: {\"segments\":[{\"startSeconds\":0,\"targetDurationSeconds\":1.8,\"spokenText\":\"...\",\"delivery\":\"...\"}]}",
-              "React only to the event at or before each segment's start. Never announce a later event early. Do not invent a score, identity, action, or outcome. Supplied player and club names below ARE trusted personalisation metadata, not hallucinated identities: you MUST say each supplied name in full at least once. Introduce the highlight with those names at 0 seconds. Do not assign every visible action to that player, particularly when multiple players or separate scenes are present.",
+              "React only to the event at or before each segment's start. Never announce a later event early. Do not invent a score, identity, action, or outcome. Supplied player and club names below ARE trusted highlight metadata: you MUST say each supplied name in full at least once. Before the first verified action, use only a brief neutral club/highlight label, not an action claim. You can introduce the club at 0 and save the player name for the verified pass/reception. Do not assign every visible action to that player, particularly when multiple players or separate scenes are present.",
+              "Each event has separate actorRole, recipientRole and attributionConfidence. Use the supplied player name for an action ONLY when actorRole is featured and attributionConfidence >= 0.8; use 'to [name]' only when recipientRole is featured with that confidence. Otherwise keep action attribution anonymous. Opening highlight labels are not identification of the person currently touching the ball.",
+              "Tell the actual sequence, not generic encouragement: distinguish the other player's pass, the featured player's reception, carry/skill, shot, and verified outcome. Prioritise the featured reception and decisive action over filler or repeated celebration. Say the featured name at their verified reception or key action, not just in the introduction. If no featured identity is confident, keep the highlight label but do not guess an action belongs to that name.",
+              "Call a reception only after the controlled touch timestamp, not while the pass is still travelling. Start each action line at its event timestamp or within 0.5 seconds after it whenever speech spacing permits; omit a minor call rather than describe it several seconds late. Keep the introduction short enough to leave room for the first featured touch. Never turn an 'other' player's shot or pass into the featured player's action.",
               "This is live football broadcast commentary, not an audiobook, documentary, or podcast. Use present-tense calls, sharp action verbs, short spoken phrases, natural contractions, anticipation, and clear changes in energy. Build to sudden bursts on major verified moments; keep routine play composed but lively. Use punctuation to mark the call's rhythm, without making every line a shout. Avoid ornate literary language, long narration, and repeated catchphrases.",
               "Timing is strict: speech runs at about 2.5 words per second. A line may only use the time until the next line's startSeconds (or the clip end), minus 0.3 seconds of breathing room. Size every line to that budget; prefer fewer, punchier lines over crowded ones. Space line starts at least 1.2 seconds apart.",
-              "If names are supplied, give the opening introduction enough room to pronounce both in full before the next line. Skip a minor routine action call if necessary; never squeeze the personalisation into a tiny slot.",
+              "Fit the club and player names naturally across separate lines if needed. Do not let a long generic introduction crowd out the pass or featured player's first touch. Never squeeze personalisation into a tiny slot.",
               "For savage banter, keep it playful and about the moment or play only; never use discriminatory, demeaning, or appearance-based insults. Do not target children.",
-              "Even savage and hilarious are football commentators FIRST, not a sarcastic storyteller or stand-up comedian. Let the action lead. Avoid filling every gap; leave the crowd room to breathe. Use full supplied names in an opening line and brief first-name references later only where attribution is justified. Do not repeat a name on every line. No claims of a goal unless a goal is verified.",
+              "Even savage and hilarious are football commentators FIRST, not a sarcastic storyteller or stand-up comedian. Let the action lead. Avoid filling every gap; leave the crowd room to breathe. Use full supplied names at their first natural mention and brief first-name references later only where attribution is justified. Do not repeat a name on every line. No claims of a goal unless a goal is verified. Avoid unnecessary left-foot/right-foot, corner or distance claims; focus on the clearly verified move.",
               `Personality: ${input.personality}. Clip duration: ${input.durationSeconds.toFixed(2)} seconds.`,
               `Supplied player name: ${input.playerName ?? "none"}. Supplied team name: ${input.teamName ?? "none"}.`,
               `Verified events: ${JSON.stringify(input.events)}`,

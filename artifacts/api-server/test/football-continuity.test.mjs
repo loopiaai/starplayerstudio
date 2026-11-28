@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { test, after } from "node:test";
+import { build } from "esbuild";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const temp = await mkdtemp(path.join(tmpdir(), "football-continuity-"));
+after(() => rm(temp, { recursive: true, force: true }));
+await build({
+  entryPoints: [path.resolve(import.meta.dirname, "../src/lib/footballContinuity.ts")],
+  bundle: true, platform: "node", format: "esm", outfile: path.join(temp, "continuity.mjs"),
+});
+const { continuityWindows, overviewFrames, groundFootballEvents } =
+  await import(pathToFileURL(path.join(temp, "continuity.mjs")));
+const frames = Array.from({ length: 120 }, (_, i) => ({ path: `frame-${i}`, timestampSeconds: i / 4 }));
+const reception = {
+  kind: "reception", timestampSeconds: 3, description: "The receiver controls the pass.",
+  confidence: 0.95, actorRole: "featured", recipientRole: "unknown",
+  attributionConfidence: 0.92, visualEvidence: "Same dark kit, continuous run from first touch to shot.",
+};
+
+test("detailed windows overlap and cover the entire extracted sequence", () => {
+  const windows = continuityWindows(frames);
+  assert.equal(windows[0].at(-1).path, windows[1][3].path);
+  assert.equal(windows.at(-1).at(-1).path, frames.at(-1).path);
+  assert.equal(new Set(windows.flat().map(frame => frame.path)).size, frames.length);
+});
+test("whole-clip guide includes beginning and end without unbounded image count", () => {
+  const overview = overviewFrames(frames);
+  assert.equal(overview.length, 24);
+  assert.equal(overview[0], frames[0]);
+  assert.equal(overview.at(-1), frames.at(-1));
+  assert.deepEqual(overviewFrames(frames.slice(0, 4)), frames.slice(0, 4));
+});
+test("a confident featured reception remains attributable", () => {
+  assert.equal(groundFootballEvents([reception], 15, 0.95)[0].actorRole, "featured");
+});
+test("uncertain overview or missing evidence cannot produce named action attribution", () => {
+  assert.equal(groundFootballEvents([reception], 15, 0.7)[0].actorRole, "unknown");
+  assert.equal(groundFootballEvents([{ ...reception, visualEvidence: "" }], 15, 0.95)[0].actorRole, "unknown");
+});
+test("passer and receiver roles stay separate across overlap deduplication", () => {
+  const pass = { ...reception, kind: "pass", timestampSeconds: 1.5, actorRole: "other", recipientRole: "featured" };
+  const result = groundFootballEvents([pass, reception, { ...reception, timestampSeconds: 3.25, confidence: 0.8 }], 15, 0.95);
+  assert.equal(result.length, 2);
+  assert.equal(result[0].actorRole, "other");
+  assert.equal(result[0].recipientRole, "featured");
+  assert.equal(result[1].actorRole, "featured");
+  assert.equal(result[1].timestampSeconds, 3);
+});
+test("out-of-clip and low-confidence actions are removed", () => {
+  assert.deepEqual(groundFootballEvents([{ ...reception, confidence: 0.4 }, { ...reception, timestampSeconds: 15 }], 15, 0.95), []);
+});

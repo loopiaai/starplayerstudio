@@ -29,5 +29,7 @@ export * from './logoutSuccess';
 export * from './mobileTokenExchangeRequest';
 export * from './mobileTokenExchangeSuccess';
 export * from './sportEvent';
+export * from './sportEventActorRole';
+export * from './sportEventRecipientRole';
 export * from './videoUpload';
 export * from './videoUploadInput';

@@ -112,6 +112,24 @@ export const CommentaryJobStage = {
   done: 'done',
 } as const;
 
+export type SportEventActorRole = typeof SportEventActorRole[keyof typeof SportEventActorRole];
+
+
+export const SportEventActorRole = {
+  featured: 'featured',
+  other: 'other',
+  unknown: 'unknown',
+} as const;
+
+export type SportEventRecipientRole = typeof SportEventRecipientRole[keyof typeof SportEventRecipientRole];
+
+
+export const SportEventRecipientRole = {
+  featured: 'featured',
+  other: 'other',
+  unknown: 'unknown',
+} as const;
+
 export interface SportEvent {
   kind: string;
   timestampSeconds: number;
@@ -121,6 +139,14 @@ export interface SportEvent {
      * @maximum 1
      */
   confidence: number;
+  actorRole?: SportEventActorRole;
+  recipientRole?: SportEventRecipientRole;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  attributionConfidence?: number;
+  visualEvidence?: string;
 }
 
 export interface CommentarySegment {

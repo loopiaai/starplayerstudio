@@ -544,9 +544,10 @@ router.post(
         voiceId: voice.voiceId,
         voiceName: voice.name,
         status: "queued",
-        stage: "commentary",
+        stage: "analysis",
         progress: 0,
-        events: source.job.events,
+        // Re-analyse with the current continuity logic and this variation's subject.
+        events: [],
         segments: [],
         playerName,
         teamName,
