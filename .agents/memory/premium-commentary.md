@@ -33,11 +33,11 @@ Player and team names must be standard required inputs for every new clip and vo
 
 **How to apply:** Require both names in the upload and regenerate forms and at the API boundary. For older clips without names, ask for both before allowing a new variation.
 
-The entered player name identifies the featured performer of the main goal or skill, not necessarily the first player or the passer. Commentary must follow the actual pass, reception and subsequent action.
+The selected story focus may be either a whole team sequence or a named player. A named player's key moment can be a dribble, take-on, tackle, assist, or through ball; they do not have to score. The eventual scorer may be someone else.
 
-**Why:** The user approved the voice and background but found that the commentary missed a teammate passing to the named player. Voice quality is no longer the main problem; visual alignment is.
+**Why:** The user explained that a parent may choose their child for a skill or assist in a team goal, where the scorer is not the story's focus.
 
-**How to apply:** Interpret the name as the user's designation of the main performer, not visual face recognition. Attribute actions only when that performer can be followed confidently; keep ambiguous actions unnamed rather than assigning every touch to the named player.
+**How to apply:** Build both macro match-sequence narration and micro tracking of a selected player's verified contributions. Treat the name as the user's focus label, not face recognition, and never force the subject into the scorer role. For whole-team focus, tell the collective build-up and outcome; for player focus, foreground the selected player's actions wherever they occur. Keep ambiguous attributions unnamed.
 
 Specialist library voices and custom voice design have different account permissions/entitlements from stock TTS.
 
