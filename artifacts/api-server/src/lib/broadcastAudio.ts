@@ -4,7 +4,7 @@ import type {
 } from "@workspace/db";
 
 /** Bump whenever speech model, settings, or direction changes. */
-export const BROADCAST_VOICE_VERSION = 4;
+export const BROADCAST_VOICE_VERSION = 5;
 
 export function broadcastSpeechRequest({
   text,
@@ -15,13 +15,12 @@ export function broadcastSpeechRequest({
   personality: CommentaryPersonality;
   delivery: string;
 }) {
-  const peak = /explosive|crescendo|soaring|shout|ecstatic/i.test(delivery);
-  const building = /urgent|rising|anticipat|dramatic|building/i.test(delivery);
+  const peak = /explosive|crescendo|soaring|shout|ecstatic|sudden burst/i.test(delivery);
+  const building = /urgent|rising|anticipat|dramatic|building|excit/i.test(delivery);
   const tags: string[] = [];
-  if (peak || building || personality === "epic") tags.push("[excited]");
+  if (peak || building) tags.push("[excited]");
   if (peak && personality === "epic") tags.push("[shouts]");
-  if (personality === "hilarious") tags.push("[mischievously]");
-  if (personality === "savage") tags.push("[sarcastic]");
+  if (!peak && !building && personality === "hilarious") tags.push("[mischievously]");
 
   return {
     // Expressive V3 supports non-spoken performance tags. Never silently
@@ -35,6 +34,13 @@ export function broadcastSpeechRequest({
       speed: personality === "professional" ? 1.05 : 1.1,
     },
   };
+}
+
+export function isCommentaryVoice(metadata: string, gender: string): boolean {
+  // Product shortlist, not the provider's entire narration catalogue.
+  return gender === "male" &&
+    /sport|commentator|commentary|energetic|hyped|broadcast|dominant|fierce/i.test(metadata) &&
+    !/comfort|storytell|audiobook|laid.back|sooth/i.test(metadata);
 }
 
 /** Provider metadata prioritizes energetic voices without hiding other choices. */

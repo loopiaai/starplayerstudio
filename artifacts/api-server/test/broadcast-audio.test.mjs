@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import { test, after } from "node:test";
+import { build } from "esbuild";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { execFileSync } from "node:child_process";
+
+const temp = await mkdtemp(path.join(tmpdir(), "matchday-audio-"));
+after(() => rm(temp, { recursive: true, force: true }));
+const root = path.resolve(import.meta.dirname, "..");
+await build({
+  entryPoints: ["broadcastAudio", "commentaryPersonalisation", "mediaTools"].map(
+    (name) => path.join(root, "src/lib", name + ".ts"),
+  ),
+  bundle: true, platform: "node", format: "esm", outdir: temp, packages: "external",
+});
+const { isCommentaryVoice, broadcastSpeechRequest, planCrowdReactions } =
+  await import(pathToFileURL(path.join(temp, "broadcastAudio.js")));
+const { ensurePersonalisation, mentionsName, suppliedNames } =
+  await import(pathToFileURL(path.join(temp, "commentaryPersonalisation.js")));
+const { mixNarrationIntoVideo, probeVideo } =
+  await import(pathToFileURL(path.join(temp, "mediaTools.js")));
+
+test("shortlist excludes narration voices and uses the requested male selection", () => {
+  assert.equal(isCommentaryVoice("Brian Deep Resonant Comforting narrations", "male"), false);
+  assert.equal(isCommentaryVoice("Nathaniel Live Football Commentator", "male"), true);
+  assert.equal(isCommentaryVoice("Charlie energetic hyped", "male"), true);
+  assert.equal(isCommentaryVoice("Laura enthusiastic", "female"), false);
+  assert.equal(isCommentaryVoice("George Warm Captivating Storyteller", "male"), false);
+});
+test("names match whole phrases, case-insensitively, not substrings", () => {
+  assert(mentionsName("MANDY! Southall Rangers.", "mandy"));
+  assert(mentionsName("Southall—Rangers", "southall rangers"));
+  assert(!mentionsName("Amanda", "Mandy"));
+  assert(!mentionsName("Mandyson", "Mandy"));
+  assert.deepEqual(suppliedNames("  Mandy ", null), ["Mandy"]);
+});
+test("missing names receive an introduction without attributing an unverified action", () => {
+  const segments = [
+    { startSeconds: 1, spokenText: "Clearance upfield!", targetDurationSeconds: 3, delivery: "quick" },
+    { startSeconds: 6, spokenText: "Past the defender!", targetDurationSeconds: 2, delivery: "excited" },
+  ];
+  const result = ensurePersonalisation(segments, ["Mandy", "Southall Rangers"]);
+  assert.equal(result[0].startSeconds, 0);
+  assert.equal(result[0].spokenText, "Mandy. Southall Rangers. Here we go!");
+  assert.deepEqual(result[1], segments[1]);
+  assert.equal(segments[0].spokenText, "Clearance upfield!");
+});
+test("already personalised scripts and absent names are left alone", () => {
+  const segments = [{ spokenText: "Mandy, Southall Rangers. Here we go!", startSeconds: 0 }];
+  assert.equal(ensurePersonalisation(segments, ["Mandy", "Southall Rangers"]), segments);
+  assert.equal(ensurePersonalisation(segments, []), segments);
+});
+test("savage action calls are excited rather than flat sarcastic narration", () => {
+  const request = broadcastSpeechRequest({
+    text: "A rabona!", personality: "savage", delivery: "sudden burst, excited",
+  });
+  assert.equal(request.model_id, "eleven_v3");
+  assert(!request.text.includes("[sarcastic]"));
+});
+test("crowd reactions never interpret description text as a goal", () => {
+  const event = (kind, timestampSeconds, confidence = 0.9) =>
+    ({ kind, timestampSeconds, confidence, description: "towards goal" });
+  assert.deepEqual(planCrowdReactions([
+    event("dribble", 1), event("shot", 5), event("save", 6),
+    event("goal", 10, 0.2), event("shot", 14),
+  ], 20), [5, 14]);
+});
+
+function ffmpeg(args) {
+  return execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args]);
+}
+for (const hasAudio of [true, false]) {
+  test(`crowd remains audible beyond the 20-second loop; source audio=${hasAudio}`, async () => {
+    const source = path.join(temp, `source-${hasAudio}.mp4`);
+    const voice = path.join(temp, "voice.wav");
+    const output = path.join(temp, `mix-${hasAudio}.mp4`);
+    ffmpeg(["-f", "lavfi", "-i", "color=s=96x96:r=25:d=23",
+      ...(hasAudio ? ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"] : []),
+      "-t", "23", "-c:v", "libx264", "-pix_fmt", "yuv420p", source]);
+    ffmpeg(["-f", "lavfi", "-i", "sine=f=600:d=2", voice]);
+    await mixNarrationIntoVideo({
+      videoPath: source, audioTracks: [{ path: voice, startSeconds: 8 }],
+      outputPath: output, durationSeconds: 23, hasAudio,
+      ambiencePath: path.join(root, "assets/audio/stadium-crowd-loop.mp3"),
+      reactionTracks: [{ path: path.join(root, "assets/audio/crowd-reaction.mp3"), startSeconds: 14 }],
+    });
+    const meta = await probeVideo(output);
+    assert(meta.hasAudio);
+    assert(Math.abs(meta.durationSeconds - 23) < 0.1);
+    for (const start of [0.5, 5, 8.5, 12, 19.5, 21.5]) {
+      const pcm = ffmpeg(["-ss", String(start), "-i", output, "-t", "0.5",
+        "-vn", "-ac", "1", "-ar", "8000", "-f", "f32le", "pipe:1"]);
+      let squares = 0;
+      for (let offset = 0; offset < pcm.length; offset += 4) squares += pcm.readFloatLE(offset) ** 2;
+      const db = 10 * Math.log10(squares / (pcm.length / 4));
+      assert(db > -40, `audio disappeared at ${start}s: ${db}dB`);
+    }
+  });
+}

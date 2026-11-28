@@ -223,13 +223,17 @@ export async function mixNarrationIntoVideo({
     `${voiceLabels.join("")}amix=inputs=${voiceLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},highpass=f=90,equalizer=f=3000:t=q:w=1:g=2,acompressor=threshold=0.12:ratio=2.2:attack=8:release=140:makeup=1.35,asplit=2[voice][voicekey]`,
   );
   filters.push(
-    `[${ambienceInput}:a]atrim=duration=${durationSeconds},volume=0.16[ambience]`,
+    `[${ambienceInput}:a]aresample=44100,loudnorm=I=-24:TP=-3:LRA=5,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},asplit=2[crowdfloor][crowdkey]`,
   );
   filters.push(
-    `[ambience][voicekey]sidechaincompress=threshold=0.045:ratio=5:attack=18:release=320:makeup=1[duckedambience]`,
+    "[crowdkey][voicekey]sidechaincompress=threshold=0.12:ratio=2:attack=25:release=450[duckedcrowd]",
   );
+  // Half the bed bypasses ducking, so continuous commentary cannot make
+  // the stadium disappear. The other half makes space for the voice.
+  filters.push("[crowdfloor]volume=0.5[crowdbase]");
+  filters.push("[duckedcrowd]volume=0.5[crowdduck]");
 
-  const mixInputs = ["[original]", "[duckedambience]", "[voice]"];
+  const mixInputs = ["[original]", "[crowdbase]", "[crowdduck]", "[voice]"];
   reactionTracks.forEach((track, index) => {
     const inputIndex = firstReactionInput + index;
     const delayMs = Math.max(0, Math.round(track.startSeconds * 1000));
@@ -240,7 +244,7 @@ export async function mixNarrationIntoVideo({
     mixInputs.push(`[${label}]`);
   });
   filters.push(
-    `${mixInputs.join("")}amix=inputs=${mixInputs.length}:duration=longest:dropout_transition=0:normalize=0,alimiter=limit=0.95[mixed]`,
+    `${mixInputs.join("")}amix=inputs=${mixInputs.length}:duration=longest:dropout_transition=0:normalize=0,loudnorm=I=-14:TP=-1:LRA=9,aresample=48000[mixed]`,
   );
 
   args.push(

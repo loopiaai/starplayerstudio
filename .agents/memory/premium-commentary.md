@@ -1,0 +1,22 @@
+---
+name: Premium commentary expectations
+description: User-defined launch quality, personalisation, voice selection and limits on claims about finished clips.
+---
+
+The user considers the current output roughly 6/10 and wants genuinely premium football-highlight production that a parent would pay about £2.99 per clip for. A successful render alone is not evidence of launch quality.
+
+**Why:** The user explicitly rejected the stock ElevenLabs voices as storytelling rather than convincing football commentary, even after expressive synthesis was added.
+
+**How to apply:** Validate performance with a representative football audition and user approval. Do not claim a voice is commentary-quality from its metadata alone, or promise a “10/10” result or mass adoption. Sound, event-led editing and personalisation all matter.
+
+The voice selection should be mostly male, with no more than two female voices. The crowd should remain audible throughout the clip, and supplied player/club names must actually be spoken.
+
+**Why:** These were explicit product requirements, not optional decoration.
+
+**How to apply:** Curate rather than expose the entire provider catalogue. Preserve supplied names during line shortening and verify their presence in the final fitted script. A highlight introduction can use supplied names without attributing every unidentified player/action to that person.
+
+Specialist library voices and custom voice design have different account permissions/entitlements from stock TTS.
+
+**Why:** Stock expressive TTS worked while library TTS returned paid-plan-required and voice design/addition returned missing voice_generation/voices_write permissions.
+
+**How to apply:** Test the needed operation using the current connection; do not assume stock synthesis proves specialist access. These entitlements may change, so do not treat an old permission failure as permanent.

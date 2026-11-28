@@ -10,6 +10,7 @@ import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/pr
 import path from "node:path";
 import { logger } from "./logger";
 import { BROADCAST_VOICE_VERSION, planCrowdReactions } from "./broadcastAudio";
+import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import {
   analyzeFootballFrames,
   generateCommentarySegments,
@@ -218,7 +219,9 @@ async function processJob(jobId: string): Promise<void> {
     if (loaded.job.stage === "voice" || !(await fileExists(mixedVideoPath))) {
       await assertJobStillProcessing(jobId);
       await setStage(jobId, "voice", Math.max(42, loaded.job.progress));
-      const voice = (await listAvailableVoices()).find(
+      // A historical choice must remain renderable even when removed from
+      // the shortlist for new jobs.
+      const voice = (await listAvailableVoices({ curated: false })).find(
         (item) => item.voiceId === loaded.job.voiceId,
       );
       if (!voice) throw new Error("ELEVENLABS_VOICE_NOT_AVAILABLE");
@@ -234,6 +237,7 @@ async function processJob(jobId: string): Promise<void> {
           | "hilarious"
           | "savage",
         clipDuration: loaded.upload.durationSeconds,
+        requiredNames: suppliedNames(loaded.job.playerName, loaded.job.teamName),
       });
 
       await mixNarrationIntoVideo({
@@ -334,6 +338,7 @@ async function makeAudioTracks({
   voiceId,
   personality,
   clipDuration,
+  requiredNames,
 }: {
   jobId: string;
   workDir: string;
@@ -341,6 +346,7 @@ async function makeAudioTracks({
   voiceId: string;
   personality: "professional" | "epic" | "hilarious" | "savage";
   clipDuration: number;
+  requiredNames: string[];
 }): Promise<Array<{ path: string; startSeconds: number; segment: CommentarySegment }>> {
   const slots = planVoiceSlots(segments, clipDuration);
   const fitted: FittedLine[] = [];
@@ -354,6 +360,7 @@ async function makeAudioTracks({
       slot,
       voiceId,
       personality,
+      protectedNames: requiredNames.filter((name) => mentionsName(slot.segment.spokenText, name)),
     });
     if (line.ok) fitted.push(line.value);
     else omitted.push({ index: slot.index, reason: line.reason });
@@ -369,6 +376,9 @@ async function makeAudioTracks({
     );
   }
   if (fitted.length === 0) throw new Error("VOICE_NO_LINES_FIT");
+  if (requiredNames.some((name) => !fitted.some((line) => mentionsName(line.segment.spokenText, name)))) {
+    throw new Error("PERSONALISATION_DID_NOT_FIT");
+  }
 
   return fitted.map(({ path: trackPath, segment }) => ({
     path: trackPath,
@@ -389,12 +399,14 @@ async function fitLineToSlot({
   slot,
   voiceId,
   personality,
+  protectedNames,
 }: {
   jobId: string;
   workDir: string;
   slot: VoiceSlot;
   voiceId: string;
   personality: "professional" | "epic" | "hilarious" | "savage";
+  protectedNames: string[];
 }): Promise<{ ok: true; value: FittedLine } | { ok: false; reason: string }> {
   const { segment, slotSeconds, index } = slot;
   if (slotSeconds < MIN_SLOT_SECONDS) {
@@ -483,10 +495,14 @@ async function fitLineToSlot({
     if (maxWords < 1) break;
     try {
       const shorter = (
-        await shortenCommentarySegment({ text, maxWords, personality })
+        await shortenCommentarySegment({ text, maxWords, personality, protectedNames })
       ).trim();
       if (!shorter || countWords(shorter) >= countWords(text)) break;
-      text = shorter;
+      // The model may still ignore preservation instructions; never silently
+      // ship a paid personalised clip without its names.
+      text = protectedNames.every((name) => mentionsName(shorter, name))
+        ? shorter
+        : protectedNames.join(". ") + ".";
     } catch (error) {
       logger.warn(
         { jobId, lineIndex: index, errorName: errorName(error) },
@@ -740,6 +756,9 @@ function safeFailureMessage(error: unknown): string {
   }
   if (code === "VOICE_NO_LINES_FIT") {
     return "None of the commentary lines fit this clip's timing. Try a longer clip or create a new variation.";
+  }
+  if (code === "PERSONALISATION_DID_NOT_FIT") {
+    return "The supplied player or club name could not fit clearly into the commentary. Create a new variation or use a shorter display name.";
   }
   if (code.startsWith("VOICE_") || code.startsWith("COMMENTARY_")) {
     return "The commentary could not fit the available speaking time. Retry to generate a new version.";

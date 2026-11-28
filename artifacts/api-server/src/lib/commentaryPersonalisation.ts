@@ -1,0 +1,31 @@
+import type { CommentarySegment } from "@workspace/db";
+
+export function suppliedNames(playerName: string | null, teamName: string | null): string[] {
+  return [playerName, teamName].map((name) => name?.trim() ?? "").filter(Boolean);
+}
+
+export function mentionsName(text: string, name: string): boolean {
+  const normalise = (value: string) =>
+    value.normalize("NFKC").toLocaleLowerCase("en-GB").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return ` ${normalise(text)} `.includes(` ${normalise(name)} `);
+}
+
+/**
+ * An introduction labels the requested highlight, not an unidentified player
+ * in the footage. This is also safe for compilations containing several players.
+ */
+export function ensurePersonalisation(
+  segments: CommentarySegment[],
+  names: string[],
+): CommentarySegment[] {
+  if (!names.length || !segments.length) return segments;
+  if (names.every((name) => segments.some((segment) => mentionsName(segment.spokenText, name)))) {
+    return segments;
+  }
+  return [{
+    ...segments[0],
+    startSeconds: 0,
+    spokenText: `${names.join(". ")}. Here we go!`,
+    delivery: "bright, confident live match introduction, brisk and anticipatory",
+  }, ...segments.slice(1)];
+}
