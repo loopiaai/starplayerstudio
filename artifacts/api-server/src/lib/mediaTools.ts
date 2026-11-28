@@ -114,6 +114,51 @@ export async function extractFrames(
   });
 }
 
+export async function probeAudioDuration(filePath: string): Promise<number> {
+  const { stdout } = await execFileAsync(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration",
+      "-of",
+      "default=noprint_wrappers=1:nokey=1",
+      filePath,
+    ],
+    { timeout: 20_000, maxBuffer: 1024 * 1024 },
+  );
+  const duration = Number(stdout.trim());
+  return Number.isFinite(duration) ? duration : 0;
+}
+
+/** Speeds speech up without changing pitch (ffmpeg atempo). */
+export async function changeAudioTempo(
+  inputPath: string,
+  outputPath: string,
+  factor: number,
+): Promise<void> {
+  await execFileAsync(
+    "ffmpeg",
+    [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-y",
+      "-i",
+      inputPath,
+      "-filter:a",
+      `atempo=${factor.toFixed(4)}`,
+      "-c:a",
+      "libmp3lame",
+      "-b:a",
+      "128k",
+      outputPath,
+    ],
+    { timeout: 60_000, maxBuffer: 4 * 1024 * 1024 },
+  );
+}
+
 export async function mixNarrationIntoVideo({
   videoPath,
   audioTracks,

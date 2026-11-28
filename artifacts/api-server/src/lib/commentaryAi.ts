@@ -207,7 +207,7 @@ export async function generateCommentarySegments({
               "Write short, natural football commentary for the verified events below.",
               "Return JSON only: {\"segments\":[{\"startSeconds\":0,\"targetDurationSeconds\":1.8,\"spokenText\":\"...\",\"delivery\":\"...\"}]}",
               "React only to the event at or before each segment's start. Never announce a later event early. Do not add a score, player identity, action, or outcome that is absent from the verified event list.",
-              "Keep each line concise enough to finish before the next segment begins. Leave natural gaps. Avoid catchphrase repetition.",
+              "Timing is strict: speech runs at about 2.5 words per second. A line may only use the time until the next line's startSeconds (or the clip end), minus 0.3 seconds of breathing room. Size every line to that budget; prefer fewer, punchier lines over crowded ones. Space line starts at least 1.2 seconds apart. Avoid catchphrase repetition.",
               "For savage banter, keep it playful and about the moment or play only; never use discriminatory, demeaning, or appearance-based insults. Do not target children.",
               `Personality: ${input.personality}. Clip duration: ${input.durationSeconds.toFixed(2)} seconds.`,
               `Supplied player name: ${input.playerName ?? "none"}. Supplied team name: ${input.teamName ?? "none"}.`,
@@ -230,22 +230,32 @@ export async function generateCommentarySegments({
     },
   );
 
-  const ordered = response.sort((a, b) => a.startSeconds - b.startSeconds);
+  // Sanitize rather than reject: drop lines outside the clip or stacked on
+  // the same instant. Real speaking windows are enforced at the voice stage.
+  const ordered = response
+    .filter(
+      (segment) =>
+        segment.spokenText.trim().length > 0 &&
+        segment.startSeconds >= 0 &&
+        segment.startSeconds < durationSeconds - 0.4,
+    )
+    .sort((a, b) => a.startSeconds - b.startSeconds)
+    .filter(
+      (segment, index, all) =>
+        index === 0 || segment.startSeconds - all[index - 1].startSeconds >= 0.5,
+    );
+  if (ordered.length === 0) throw new Error("COMMENTARY_TIMING_INVALID");
+
   return ordered.map((segment, index) => {
     const nextStart = ordered[index + 1]?.startSeconds ?? durationSeconds;
-    if (
-      segment.startSeconds >= durationSeconds ||
-      segment.startSeconds >= nextStart ||
-      segment.startSeconds + segment.targetDurationSeconds > durationSeconds + 0.15
-    ) {
-      throw new Error("COMMENTARY_TIMING_INVALID");
-    }
     return {
       ...segment,
-      targetDurationSeconds: Math.min(
-        segment.targetDurationSeconds,
-        Math.max(0.3, nextStart - segment.startSeconds - 0.12),
-        Math.max(0.3, durationSeconds - segment.startSeconds),
+      targetDurationSeconds: Math.max(
+        0.3,
+        Math.min(
+          segment.targetDurationSeconds,
+          nextStart - segment.startSeconds - 0.15,
+        ),
       ),
     };
   });
@@ -296,28 +306,41 @@ export async function generateSpeech({
 }): Promise<Buffer> {
   const style =
     personality === "epic" ? 0.55 : personality === "professional" ? 0.15 : 0.35;
-  const response = await connectors.proxy(
-    "elevenlabs",
-    `/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        text,
-        model_id: "eleven_multilingual_v2",
-        voice_settings: {
-          stability: 0.42,
-          similarity_boost: 0.78,
-          style,
-          use_speaker_boost: true,
-          speed: 1.04,
-        },
-      }),
+  const body = JSON.stringify({
+    text,
+    model_id: "eleven_multilingual_v2",
+    voice_settings: {
+      stability: 0.42,
+      similarity_boost: 0.78,
+      style,
+      use_speaker_boost: true,
+      speed: 1.04,
     },
-  );
+  });
 
-  if (!response.ok) {
-    throw new Error(`ELEVENLABS_HTTP_${response.status}`);
+  // Retry rate limits and transient upstream failures with backoff; fail fast
+  // on auth/permission/validation errors, which retries cannot fix.
+  let response: Response | undefined;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    response = await connectors.proxy(
+      "elevenlabs",
+      `/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      },
+    );
+    const retryable = response.status === 429 || response.status >= 500;
+    if (response.ok || !retryable || attempt === 3) break;
+    await response.arrayBuffer().catch(() => undefined);
+    await new Promise((resolve) =>
+      setTimeout(resolve, 1_000 * 2 ** attempt + Math.random() * 400),
+    );
+  }
+
+  if (!response || !response.ok) {
+    throw new Error(`ELEVENLABS_HTTP_${response?.status ?? 0}`);
   }
 
   const bytes = Buffer.from(await response.arrayBuffer());

@@ -1,1 +1,2 @@
 - [Phase 1 storage boundary](phase-one-storage.md) — local media storage is an internal-testing fallback, not production durability.
+- [Voice timing & Shotstack ingest](voice-timing-and-render.md) — slot = gap to next line; speed-up/shorten/drop, never fail; Shotstack gets video via Ingest upload.

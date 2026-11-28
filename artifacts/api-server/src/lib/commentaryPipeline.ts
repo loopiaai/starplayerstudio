@@ -6,9 +6,8 @@ import {
   type CommentarySegment,
 } from "@workspace/db";
 import { and, eq, lt } from "drizzle-orm";
-import { access, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { batchProcess } from "@workspace/integrations-gemini-ai/batch";
 import { logger } from "./logger";
 import {
   analyzeFootballFrames,
@@ -18,14 +17,26 @@ import {
   shortenCommentarySegment,
 } from "./commentaryAi";
 import {
+  changeAudioTempo,
   extractFrames,
   mixNarrationIntoVideo,
+  probeAudioDuration,
   probeVideo,
 } from "./mediaTools";
 import {
-  createSignedSourceUrl,
+  MAX_TEMPO_FACTOR,
+  MIN_SLOT_SECONDS,
+  countWords,
+  planVoiceSlots,
+  shortenedWordBudget,
+  tempoFactorToFit,
+  type VoiceSlot,
+} from "./voiceTiming";
+import {
+  deleteShotstackSource,
   downloadShotstackOutput,
   renderWithShotstack,
+  uploadSourceToShotstack,
 } from "./shotstack";
 
 const ROOT = path.resolve(process.cwd(), ".data", "matchday-ai");
@@ -105,7 +116,11 @@ async function pollForJob(): Promise<void> {
     void processJob(jobId)
       .catch(async (error: unknown) => {
         logger.error(
-          { jobId, errorName: errorName(error) },
+          {
+            jobId,
+            errorName: errorName(error),
+            errorCode: error instanceof Error ? error.message.slice(0, 200) : null,
+          },
           "Commentary job failed",
         );
         if (error instanceof Error && error.message === "SHOTSTACK_RENDER_FAILED") {
@@ -239,24 +254,35 @@ async function processJob(jobId: string): Promise<void> {
     if (loaded.job.stage === "render" || loaded.job.stage === "delivery") {
       await assertJobStillProcessing(jobId);
       await setStage(jobId, "render", 72);
-      const sourceUrl = createSignedSourceUrl(loaded.upload.id, jobId, "mixed");
-      const remoteOutputUrl = await renderWithShotstack({
-        sourceUrl,
-        durationSeconds: loaded.upload.durationSeconds,
-        width: loaded.upload.width,
-        height: loaded.upload.height,
-        frameRate: loaded.upload.frameRate,
-        playerName: loaded.job.playerName,
-        teamName: loaded.job.teamName,
-        existingRenderId: loaded.job.shotstackRenderId,
-        onRenderId: async (shotstackRenderId) => {
-          await updateJob(jobId, { shotstackRenderId });
-        },
-        onPoll: async () => {
+      // Re-uploading is only needed when there is no render in flight to resume.
+      let ingested: { sourceId: string; sourceUrl: string } | null = null;
+      if (!loaded.job.shotstackRenderId) {
+        ingested = await uploadSourceToShotstack(mixedVideoPath, async () => {
           await assertJobStillProcessing(jobId);
-          await updateJob(jobId, { progress: 76 });
-        },
-      });
+        });
+      }
+      let remoteOutputUrl: string;
+      try {
+        remoteOutputUrl = await renderWithShotstack({
+          sourceUrl: ingested?.sourceUrl ?? "",
+          durationSeconds: loaded.upload.durationSeconds,
+          width: loaded.upload.width,
+          height: loaded.upload.height,
+          frameRate: loaded.upload.frameRate,
+          playerName: loaded.job.playerName,
+          teamName: loaded.job.teamName,
+          existingRenderId: loaded.job.shotstackRenderId,
+          onRenderId: async (shotstackRenderId) => {
+            await updateJob(jobId, { shotstackRenderId });
+          },
+          onPoll: async () => {
+            await assertJobStillProcessing(jobId);
+            await updateJob(jobId, { progress: 76 });
+          },
+        });
+      } finally {
+        if (ingested) await deleteShotstackSource(ingested.sourceId);
+      }
 
       await assertJobStillProcessing(jobId);
       await setStage(jobId, "delivery", 93);
@@ -280,6 +306,15 @@ async function processJob(jobId: string): Promise<void> {
   }
 }
 
+const VOICE_CACHE_VERSION = 2;
+const MAX_SHORTEN_ATTEMPTS = 2;
+
+type FittedLine = {
+  path: string;
+  duration: number;
+  segment: CommentarySegment;
+};
+
 async function makeAudioTracks({
   jobId,
   workDir,
@@ -295,123 +330,186 @@ async function makeAudioTracks({
   personality: "professional" | "epic" | "hilarious" | "savage";
   clipDuration: number;
 }): Promise<Array<{ path: string; startSeconds: number; segment: CommentarySegment }>> {
-  const inputs = segments.map((segment, index) => ({ segment, index }));
-  const generated = await batchProcess(
-    inputs,
-    async ({ segment, index }) => {
-      await assertJobStillProcessing(jobId);
-      const outputPath = path.join(workDir, `speech-${index}.mp3`);
-      const metadataPath = path.join(workDir, `speech-${index}.json`);
-      if (await fileExists(outputPath) && (await fileExists(metadataPath))) {
-        const duration = await probeAudioDuration(outputPath);
-        const metadata = JSON.parse(
-          await readFile(metadataPath, "utf8"),
-        ) as { voiceId?: string; spokenText?: string };
-        if (
-          metadata.voiceId === voiceId &&
-          typeof metadata.spokenText === "string" &&
-          duration > 0 &&
-          duration <= segment.targetDurationSeconds + 0.12
-        ) {
-          return {
-            path: outputPath,
-            duration,
-            segment: {
-              ...segment,
-              spokenText: metadata.spokenText,
-              targetDurationSeconds: duration,
-            },
-          };
-        }
-      }
+  const slots = planVoiceSlots(segments, clipDuration);
+  const fitted: FittedLine[] = [];
+  const omitted: Array<{ index: number; reason: string }> = [];
 
-      const bytes = await generateSpeech({
-        voiceId,
-        text: segment.spokenText,
-        personality,
-      });
-      await writeFile(outputPath, bytes);
-      let duration = await probeAudioDuration(outputPath);
-      let actualSegment = segment;
-
-      if (duration > segment.targetDurationSeconds + 0.12) {
-        const maxWords = Math.max(
-          2,
-          Math.floor(segment.targetDurationSeconds * 2.05),
-        );
-        const shorterText = await shortenCommentarySegment({
-          text: segment.spokenText,
-          maxWords,
-          personality,
-        });
-        if (!shorterText) throw new Error("COMMENTARY_SHORTENING_FAILED");
-        const shortenedBytes = await generateSpeech({
-          voiceId,
-          text: shorterText,
-          personality,
-        });
-        await writeFile(outputPath, shortenedBytes);
-        duration = await probeAudioDuration(outputPath);
-        actualSegment = { ...segment, spokenText: shorterText };
-      }
-
-      if (duration > segment.targetDurationSeconds + 0.12) {
-        throw new Error("VOICE_SEGMENT_EXCEEDS_AVAILABLE_TIME");
-      }
-      await writeFile(
-        metadataPath,
-        JSON.stringify({ voiceId, spokenText: actualSegment.spokenText }),
-      );
-      return {
-        path: outputPath,
-        duration,
-        segment: {
-          ...actualSegment,
-          targetDurationSeconds: duration,
-        },
-      };
-    },
-    {
-      concurrency: 1,
-      retries: 2,
-      minTimeout: 1_000,
-      maxTimeout: 6_000,
-      onProgress: (completed, total) => {
-        const progress = 45 + Math.round((completed / Math.max(total, 1)) * 20);
-        void updateJob(jobId, { progress });
-      },
-    },
-  );
-
-  const sorted = generated.sort(
-    (a, b) => a.segment.startSeconds - b.segment.startSeconds,
-  );
-  for (let index = 0; index < sorted.length; index += 1) {
-    const current = sorted[index];
-    const next = sorted[index + 1];
-    const gap = (next?.segment.startSeconds ?? clipDuration) - current.segment.startSeconds;
-    if (current.duration > gap + 0.12) {
-      throw new Error("VOICE_SEGMENT_OVERLAP");
-    }
+  for (const slot of slots) {
+    await assertJobStillProcessing(jobId);
+    const line = await fitLineToSlot({
+      jobId,
+      workDir,
+      slot,
+      voiceId,
+      personality,
+    });
+    if (line.ok) fitted.push(line.value);
+    else omitted.push({ index: slot.index, reason: line.reason });
+    await updateJob(jobId, {
+      progress: 45 + Math.round(((slot.index + 1) / Math.max(slots.length, 1)) * 20),
+    });
   }
 
-  return sorted.map(({ path: trackPath, segment }) => ({
+  if (omitted.length > 0) {
+    logger.warn(
+      { jobId, omitted, kept: fitted.length, total: slots.length },
+      "Commentary lines omitted because they could not fit their timing slot",
+    );
+  }
+  if (fitted.length === 0) throw new Error("VOICE_NO_LINES_FIT");
+
+  return fitted.map(({ path: trackPath, segment }) => ({
     path: trackPath,
     startSeconds: segment.startSeconds,
     segment,
   }));
 }
 
-async function probeAudioDuration(filePath: string): Promise<number> {
-  const { execFile } = await import("node:child_process");
-  const { promisify } = await import("node:util");
-  const run = promisify(execFile);
-  const { stdout } = await run(
-    "ffprobe",
-    ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", filePath],
-    { timeout: 20_000, maxBuffer: 1024 * 1024 },
-  );
-  return Number(stdout.trim());
+/**
+ * Fits one line into its real speaking window. Ladder:
+ * 1. synthesize as written; 2. gentle speed-up (≤18%);
+ * 3. rewrite shorter using the voice's measured pace, then repeat;
+ * 4. omit the line rather than failing the whole clip.
+ */
+async function fitLineToSlot({
+  jobId,
+  workDir,
+  slot,
+  voiceId,
+  personality,
+}: {
+  jobId: string;
+  workDir: string;
+  slot: VoiceSlot;
+  voiceId: string;
+  personality: "professional" | "epic" | "hilarious" | "savage";
+}): Promise<{ ok: true; value: FittedLine } | { ok: false; reason: string }> {
+  const { segment, slotSeconds, index } = slot;
+  if (slotSeconds < MIN_SLOT_SECONDS) {
+    return { ok: false, reason: "slot_too_short" };
+  }
+
+  const outputPath = path.join(workDir, `speech-${index}.mp3`);
+  const metadataPath = path.join(workDir, `speech-${index}.json`);
+  const rawPath = path.join(workDir, `speech-${index}-raw.mp3`);
+
+  const cached = await readCachedLine(outputPath, metadataPath, {
+    voiceId,
+    sourceText: segment.spokenText,
+    slotSeconds,
+  });
+  if (cached) {
+    return {
+      ok: true,
+      value: {
+        path: outputPath,
+        duration: cached.duration,
+        segment: {
+          ...segment,
+          spokenText: cached.spokenText,
+          targetDurationSeconds: round2(cached.duration),
+        },
+      },
+    };
+  }
+
+  let text = segment.spokenText.trim();
+  for (let attempt = 0; attempt <= MAX_SHORTEN_ATTEMPTS; attempt += 1) {
+    await assertJobStillProcessing(jobId);
+    await writeFile(rawPath, await generateSpeech({ voiceId, text, personality }));
+    const rawDuration = await probeAudioDuration(rawPath);
+    if (!(rawDuration > 0)) throw new Error("ELEVENLABS_EMPTY_AUDIO");
+
+    const tempo = tempoFactorToFit(rawDuration, slotSeconds);
+    if (tempo !== null) {
+      if (tempo === 1) {
+        await rename(rawPath, outputPath);
+      } else {
+        await changeAudioTempo(rawPath, outputPath, tempo);
+        await rm(rawPath, { force: true });
+      }
+      const duration = await probeAudioDuration(outputPath);
+      if (duration > 0 && duration <= slotSeconds + 0.05) {
+        await writeFile(
+          metadataPath,
+          JSON.stringify({
+            version: VOICE_CACHE_VERSION,
+            voiceId,
+            sourceText: segment.spokenText,
+            spokenText: text,
+          }),
+        );
+        return {
+          ok: true,
+          value: {
+            path: outputPath,
+            duration,
+            segment: {
+              ...segment,
+              spokenText: text,
+              targetDurationSeconds: round2(duration),
+            },
+          },
+        };
+      }
+    }
+
+    if (attempt === MAX_SHORTEN_ATTEMPTS) break;
+    const maxWords = shortenedWordBudget(text, rawDuration, slotSeconds * MAX_TEMPO_FACTOR);
+    if (maxWords < 1) break;
+    try {
+      const shorter = (
+        await shortenCommentarySegment({ text, maxWords, personality })
+      ).trim();
+      if (!shorter || countWords(shorter) >= countWords(text)) break;
+      text = shorter;
+    } catch (error) {
+      logger.warn(
+        { jobId, lineIndex: index, errorName: errorName(error) },
+        "Could not shorten commentary line; omitting it",
+      );
+      break;
+    }
+  }
+
+  await rm(rawPath, { force: true }).catch(() => undefined);
+  await rm(outputPath, { force: true }).catch(() => undefined);
+  return { ok: false, reason: "too_long_after_shortening" };
+}
+
+async function readCachedLine(
+  outputPath: string,
+  metadataPath: string,
+  expected: { voiceId: string; sourceText: string; slotSeconds: number },
+): Promise<{ duration: number; spokenText: string } | null> {
+  if (!(await fileExists(outputPath)) || !(await fileExists(metadataPath))) {
+    return null;
+  }
+  try {
+    const metadata = JSON.parse(await readFile(metadataPath, "utf8")) as {
+      version?: number;
+      voiceId?: string;
+      sourceText?: string;
+      spokenText?: string;
+    };
+    if (
+      metadata.version !== VOICE_CACHE_VERSION ||
+      metadata.voiceId !== expected.voiceId ||
+      metadata.sourceText !== expected.sourceText ||
+      typeof metadata.spokenText !== "string"
+    ) {
+      return null;
+    }
+    const duration = await probeAudioDuration(outputPath);
+    if (duration <= 0 || duration > expected.slotSeconds + 0.05) return null;
+    return { duration, spokenText: metadata.spokenText };
+  } catch {
+    return null;
+  }
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 async function loadJob(jobId: string) {
@@ -605,6 +703,9 @@ function safeFailureMessage(error: unknown): string {
   }
   if (code.startsWith("SHOTSTACK_HTTP_") || code.startsWith("SHOTSTACK_")) {
     return "Shotstack could not render this video. Check its account access and retry.";
+  }
+  if (code === "VOICE_NO_LINES_FIT") {
+    return "None of the commentary lines fit this clip's timing. Try a longer clip or create a new variation.";
   }
   if (code.startsWith("VOICE_") || code.startsWith("COMMENTARY_")) {
     return "The commentary could not fit the available speaking time. Retry to generate a new version.";

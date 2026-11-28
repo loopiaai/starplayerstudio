@@ -1,10 +1,11 @@
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import path from "node:path";
+import { logger } from "./logger";
 
 const connectors = new ReplitConnectors();
 
@@ -72,6 +73,104 @@ export function verifySignedSource({
     .digest();
   const supplied = Buffer.from(signature, "hex");
   return supplied.length === expected.length && timingSafeEqual(expected, supplied);
+}
+
+type IngestEnvelope = {
+  data?: {
+    id?: string;
+    attributes?: {
+      id?: string;
+      url?: string;
+      status?: string;
+      source?: string;
+      error?: string;
+    };
+  };
+};
+
+/**
+ * Pushes a local file into Shotstack's ingest storage so the renderer never
+ * has to reach back into this app. This works whether the app runs on a
+ * private Preview URL, a private deployment, or a public one.
+ */
+export async function uploadSourceToShotstack(
+  filePath: string,
+  onPoll: () => Promise<void>,
+): Promise<{ sourceId: string; sourceUrl: string }> {
+  const uploadResponse = await requestShotstack("/ingest/v1/upload", {
+    method: "POST",
+  });
+  if (!uploadResponse.ok) {
+    const detail = await uploadResponse.text().catch(() => "");
+    logger.error(
+      { status: uploadResponse.status, shotstackError: detail.slice(0, 500) },
+      "Shotstack refused the ingest upload request",
+    );
+    throw new Error(`SHOTSTACK_HTTP_${uploadResponse.status}`);
+  }
+  const upload = (await uploadResponse.json()) as IngestEnvelope;
+  const sourceId = upload.data?.attributes?.id ?? upload.data?.id;
+  const signedUrl = upload.data?.attributes?.url;
+  if (!sourceId || !signedUrl) throw new Error("SHOTSTACK_INGEST_URL_MISSING");
+
+  const bytes = await readFile(filePath);
+  let putStatus = 0;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const put = await fetch(signedUrl, {
+      method: "PUT",
+      body: bytes,
+      signal: AbortSignal.timeout(5 * 60 * 1000),
+    });
+    putStatus = put.status;
+    await put.arrayBuffer().catch(() => undefined);
+    if (put.ok) break;
+    if (put.status < 500 && put.status !== 429) break;
+    await new Promise((resolve) => setTimeout(resolve, 1_500 * 2 ** attempt));
+  }
+  if (putStatus < 200 || putStatus >= 300) {
+    throw new Error(`SHOTSTACK_INGEST_UPLOAD_HTTP_${putStatus}`);
+  }
+
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < 5 * 60 * 1000) {
+    const response = await requestShotstack(
+      `/ingest/v1/sources/${encodeURIComponent(sourceId)}`,
+      { method: "GET" },
+    );
+    if (!response.ok) throw new Error(`SHOTSTACK_HTTP_${response.status}`);
+    const source = (await response.json()) as IngestEnvelope;
+    const status = source.data?.attributes?.status;
+    const sourceUrl = source.data?.attributes?.source;
+    if (status === "ready" && sourceUrl) return { sourceId, sourceUrl };
+    if (status === "failed" || status === "deleted") {
+      logger.error(
+        { sourceId, status, shotstackError: source.data?.attributes?.error ?? null },
+        "Shotstack could not ingest the mixed video",
+      );
+      throw new Error("SHOTSTACK_INGEST_FAILED");
+    }
+    await onPoll();
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+  throw new Error("SHOTSTACK_INGEST_TIMEOUT");
+}
+
+/** Best-effort removal of the ingested copy once rendering is finished. */
+export async function deleteShotstackSource(sourceId: string): Promise<void> {
+  try {
+    const response = await requestShotstack(
+      `/ingest/v1/sources/${encodeURIComponent(sourceId)}`,
+      { method: "DELETE" },
+    );
+    if (!response.ok && response.status !== 404) {
+      logger.warn({ sourceId, status: response.status }, "Could not delete Shotstack source");
+    }
+  } catch (error) {
+    logger.warn(
+      { sourceId, errorName: error instanceof Error ? error.name : "UnknownError" },
+      "Could not delete Shotstack source",
+    );
+  }
 }
 
 export async function renderWithShotstack({
@@ -179,7 +278,14 @@ export async function renderWithShotstack({
       method: "POST",
       body: JSON.stringify(request),
     });
-    if (!response.ok) throw new Error(`SHOTSTACK_HTTP_${response.status}`);
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      logger.error(
+        { status: response.status, shotstackError: detail.slice(0, 500) },
+        "Shotstack rejected the render request",
+      );
+      throw new Error(`SHOTSTACK_HTTP_${response.status}`);
+    }
 
     const envelope = (await response.json()) as ShotstackEnvelope<RenderResponse>;
     if (envelope.success === false) throw new Error("SHOTSTACK_RENDER_REJECTED");
@@ -200,7 +306,13 @@ export async function renderWithShotstack({
     if (envelope.success === false) throw new Error("SHOTSTACK_RENDER_STATUS_FAILED");
     const result = envelope.response;
     if (result?.status === "done" && result.url) return result.url;
-    if (result?.status === "failed") throw new Error("SHOTSTACK_RENDER_FAILED");
+    if (result?.status === "failed") {
+      logger.error(
+        { renderId, shotstackError: result.error?.slice(0, 500) ?? null },
+        "Shotstack render failed",
+      );
+      throw new Error("SHOTSTACK_RENDER_FAILED");
+    }
 
     await onPoll();
     await new Promise((resolve) => setTimeout(resolve, 4_000));
@@ -217,7 +329,7 @@ async function requestShotstack(
   if (!apiKey) {
     const headers = Object.fromEntries(new Headers(init.headers).entries());
     return connectors.proxy("shotstack", apiPath, {
-      method: init.method as "GET" | "POST",
+      method: init.method as "GET" | "POST" | "DELETE",
       headers,
       ...(typeof init.body === "string" ? { body: init.body } : {}),
     });

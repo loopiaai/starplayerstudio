@@ -141,7 +141,7 @@ router.get(
 
     response.setHeader("Cache-Control", "private, no-store, max-age=0");
     response.setHeader("Content-Type", "video/mp4");
-    response.sendFile(path.resolve(mediaPath));
+    sendPrivateMedia(request, response, mediaPath);
   },
 );
 
@@ -391,7 +391,7 @@ router.get(
         : "inline",
     );
     response.type("video/mp4");
-    response.sendFile(path.resolve(job.resultPath));
+    sendPrivateMedia(request, response, job.resultPath);
   },
 );
 
@@ -750,6 +750,21 @@ async function serializeJob(
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
   };
+}
+
+// Media lives under the hidden `.data/` folder. Express's sendFile ignores
+// dot-directories by default and answers 404, so allow them explicitly; the
+// path is always server-derived, never taken from the request.
+function sendPrivateMedia(
+  request: Request,
+  response: Response,
+  mediaPath: string,
+): void {
+  response.sendFile(path.resolve(mediaPath), { dotfiles: "allow" }, (error) => {
+    if (!error) return;
+    request.log.error({ errorName: getErrorName(error) }, "Could not stream private media");
+    if (!response.headersSent) response.status(404).end();
+  });
 }
 
 function normalizeOptionalLabel(value?: string): string | null {
