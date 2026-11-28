@@ -93,7 +93,7 @@ function Home() {
   const chooseFile = (next?: File) => {
     setError('');
     if (!next) return;
-    if (!next.type.startsWith('video/')) { setError('Choose a video file to continue.'); return; }
+    if (!/\.(mp4|mov|m4v)$/i.test(next.name) || !['video/mp4', 'video/quicktime', 'video/x-m4v'].includes(next.type.toLowerCase())) { setError('Choose an MP4 or MOV video file.'); return; }
     setFile(next);
   };
   const startJob = async () => {
@@ -138,11 +138,11 @@ function Home() {
           </div>
           <div className="space-y-6 p-5 sm:p-7">
             <div>
-              <div className="mb-2 flex items-center justify-between"><label className="eyebrow">01 / Match clip</label><span className="mono text-[10px] text-[#747b86]">MP4 · MOV · WEBM</span></div>
+              <div className="mb-2 flex items-center justify-between"><label className="eyebrow">01 / Match clip</label><span className="mono text-[10px] text-[#747b86]">MP4 · MOV · M4V</span></div>
               <button type="button" data-testid="button-choose-video" onClick={() => fileRef.current?.click()} onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); chooseFile(e.dataTransfer.files[0]); }} className={`dropzone ${drag ? 'drag' : ''} flex min-h-[145px] w-full flex-col items-center justify-center rounded-xl px-5 py-6 text-center`}>
                 {file ? <><FileVideo2 size={25} className="text-[#c9e229]" /><span className="mt-3 max-w-full truncate text-sm font-bold">{file.name}</span><span className="mono mt-1 text-[10px] text-[#888e99]">{(file.size / 1024 / 1024).toFixed(1)} MB · Select to replace</span></> : <><UploadCloud size={25} className="text-[#c9e229]" /><span className="mt-3 text-sm font-bold">Drop a clip into the booth</span><span className="mt-1 text-xs text-[#858b96]">or browse files · short-form video</span></>}
               </button>
-              <input ref={fileRef} className="hidden" type="file" accept="video/*" data-testid="input-video" onChange={e => chooseFile(e.target.files?.[0])} />
+              <input ref={fileRef} className="hidden" type="file" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime,video/x-m4v" data-testid="input-video" onChange={e => chooseFile(e.target.files?.[0])} />
             </div>
             <div>
               <label className="eyebrow mb-3 block">02 / Commentary personality</label>
@@ -166,13 +166,13 @@ function Home() {
             </details>
             <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#30343d] bg-[#12151a] p-3.5">
               <input data-testid="checkbox-rights" type="checkbox" checked={rights} onChange={e => setRights(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#c9e229]" />
-              <span><span className="block text-xs font-bold">I have authorization to use this clip.</span><span className="mt-1 block text-[10px] leading-4 text-[#858b96]">Private test use only. Do not upload footage without the necessary rights.</span></span>
+              <span><span className="block text-xs font-bold">I have rights to this clip and voice.</span><span className="mt-1 block text-[10px] leading-4 text-[#858b96]">Do not upload unlicensed footage or imitate a public figure without permission.</span></span>
             </label>
             {error && <InlineError message={error} />}
             <button data-testid="button-start-processing" onClick={startJob} disabled={pending || !file || !selectedVoice || !rights || voicesQuery.isError} className="btn-primary flex h-[54px] w-full items-center justify-center gap-2 rounded-lg px-5 text-sm uppercase tracking-wide">
               {pending ? <><LoaderCircle size={18} className="animate-spin" />{upload.isPending ? 'Securing clip…' : 'Starting pipeline…'}</> : <><Zap size={17} fill="currentColor" /> Run commentary pipeline</>}
             </button>
-            <p className="text-center text-[10px] text-[#727985]">Clips are sent to the connected AI and rendering providers. Local test files expire after 7 days and are not durable storage.</p>
+            <p className="text-center text-[10px] leading-4 text-[#727985]">Clips are sent to the connected AI and rendering providers. Shotstack returns a temporary public link (up to 24 hours); this server downloads it immediately and never shows that URL. Local test files expire after 7 days and are not durable storage.</p>
           </div>
         </section>
         <section className="panel overflow-hidden">

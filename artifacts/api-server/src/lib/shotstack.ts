@@ -138,6 +138,8 @@ export async function renderWithShotstack({
                       color: "#0B0F0D",
                       opacity: 0.82,
                       borderRadius: 4,
+                      wrap: true,
+                      padding: 12,
                     },
                     align: { horizontal: "left", vertical: "middle" },
                   },
@@ -158,6 +160,7 @@ export async function renderWithShotstack({
     const request = {
       timeline: {
         background: "#000000",
+        cache: false,
         tracks,
       },
       output: {
@@ -172,15 +175,10 @@ export async function renderWithShotstack({
       },
     };
 
-    const response = await connectors.proxy(
-      "shotstack",
-      "/edit/v1/render",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      },
-    );
+    const response = await requestShotstack("/edit/v1/render", {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
     if (!response.ok) throw new Error(`SHOTSTACK_HTTP_${response.status}`);
 
     const envelope = (await response.json()) as ShotstackEnvelope<RenderResponse>;
@@ -192,8 +190,7 @@ export async function renderWithShotstack({
 
   const startedAt = Date.now();
   while (Date.now() - startedAt < 15 * 60 * 1000) {
-    const response = await connectors.proxy(
-      "shotstack",
+    const response = await requestShotstack(
       `/edit/v1/render/${encodeURIComponent(renderId)}?data=false`,
       { method: "GET" },
     );
@@ -210,6 +207,32 @@ export async function renderWithShotstack({
   }
 
   throw new Error("SHOTSTACK_RENDER_TIMEOUT");
+}
+
+async function requestShotstack(
+  apiPath: string,
+  init: RequestInit,
+): Promise<Response> {
+  const apiKey = process.env.SHOTSTACK_API_KEY;
+  if (!apiKey) {
+    const headers = Object.fromEntries(new Headers(init.headers).entries());
+    return connectors.proxy("shotstack", apiPath, {
+      method: init.method as "GET" | "POST",
+      headers,
+      ...(typeof init.body === "string" ? { body: init.body } : {}),
+    });
+  }
+
+  const headers = new Headers(init.headers);
+  headers.set("x-api-key", apiKey);
+  headers.set("Accept", "application/json");
+  if (init.body) headers.set("Content-Type", "application/json");
+  return fetch(new URL(apiPath, "https://api.shotstack.io"), {
+    ...init,
+    headers,
+    redirect: "error",
+    signal: AbortSignal.timeout(60_000),
+  });
 }
 
 export async function downloadShotstackOutput(

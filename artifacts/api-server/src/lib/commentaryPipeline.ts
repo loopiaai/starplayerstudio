@@ -37,37 +37,45 @@ const MIN_CONFIDENCE = 0.55;
 let pollTimer: NodeJS.Timeout | undefined;
 let pollInFlight = false;
 let cleanupTimer: NodeJS.Timeout | undefined;
+let workerStarting = false;
 
 export function getMatchdayDataRoot(): string {
   return ROOT;
 }
 
 export function startCommentaryWorker(): void {
-  if (pollTimer) return;
+  if (workerStarting || pollTimer) return;
+  workerStarting = true;
 
-  void cleanupExpiredData().catch((error: unknown) => {
-    logger.error({ errorName: errorName(error) }, "Failed to clean expired commentary files");
-  });
+  void (async () => {
+    try {
+      await recoverExpiredJobs();
+      await cleanupExpiredData();
+    } catch (error) {
+      logger.error(
+        { errorName: errorName(error) },
+        "Commentary worker startup recovery failed",
+      );
+    }
 
-  pollTimer = setInterval(() => {
-    void pollForJob();
-  }, WORKER_POLL_MS);
-  cleanupTimer = setInterval(() => {
-    void cleanupExpiredData().catch((error: unknown) => {
-      logger.error({ errorName: errorName(error) }, "Commentary file cleanup failed");
-    });
-  }, 12 * 60 * 60 * 1000);
-
-  pollTimer.unref();
-  cleanupTimer.unref();
-  logger.info("Commentary job worker started");
+    pollTimer = setInterval(() => {
+      void pollForJob();
+    }, WORKER_POLL_MS);
+    cleanupTimer = setInterval(() => {
+      void cleanupExpiredData().catch((error: unknown) => {
+        logger.error({ errorName: errorName(error) }, "Commentary file cleanup failed");
+      });
+    }, 12 * 60 * 60 * 1000);
+    pollTimer.unref();
+    cleanupTimer.unref();
+    logger.info("Commentary job worker started");
+  })();
 }
 
 async function pollForJob(): Promise<void> {
   if (pollInFlight) return;
   pollInFlight = true;
   try {
-    await recoverExpiredJobs();
     const claimed = await pool.query<{ id: string }>(
       `WITH candidate AS (
         SELECT id
