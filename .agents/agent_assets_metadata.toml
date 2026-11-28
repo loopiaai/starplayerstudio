@@ -72,3 +72,129 @@ mtime_ms = 1795903830335
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/305a8b34-766c-4628-9cf7-a082ca06cd45/c17b3af0-5830-42c3-8987-66eb6d42cff4"
 storage_version_token = "1795903862984074"
 content_type = "audio/mpeg"
+
+[[outputs]]
+id = "3Wo6qsCNY8qBWfX9xFMT8"
+uri = "file://generated-artifacts/commentator-auditions/lyrical-1.mp3"
+type = "audio"
+title = "Lyrical caller — take 1"
+description = "Original synthetic UK football-commentary audition using the same script. Not an imitation or clone of a real commentator."
+logical_id = "2520f176-4cb8-466d-8577-b860482f3f50"
+content_hash = "sha256:15ad7b346d86e082a61fb68f1fdcf28ff0cc2990748d24c3fd2bce884ac3e35e"
+size = 452066
+mtime_ms = 1795904289199
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/2520f176-4cb8-466d-8577-b860482f3f50/b50f28d7-6bb4-44ea-b16d-cf8e3ffb5fb9"
+storage_version_token = "1795904333366612"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "WvBIYolX3CEPTI8zNgaMV"
+uri = "file://generated-artifacts/commentator-auditions/lyrical-2.mp3"
+type = "audio"
+title = "Lyrical caller — take 2"
+description = "Original synthetic UK football-commentary audition using the same script. Not an imitation or clone of a real commentator."
+logical_id = "e69addfe-fda9-43f0-8a93-a0c7d26a0598"
+content_hash = "sha256:ab25ccdb21a0614c5369994bae02fe08412be5904c035153cdc134b251562a9c"
+size = 442662
+mtime_ms = 1795904289207
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/e69addfe-fda9-43f0-8a93-a0c7d26a0598/36745d48-6578-420b-9288-943ce437aee1"
+storage_version_token = "1795904335278407"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "4Zc9VHjw_A6VySCbS1BfO"
+uri = "file://generated-artifacts/commentator-auditions/lyrical-3.mp3"
+type = "audio"
+title = "Lyrical caller — take 3"
+description = "Original synthetic UK football-commentary audition using the same script. Not an imitation or clone of a real commentator."
+logical_id = "b1905d2e-a1ed-45cb-8d1b-110366624214"
+content_hash = "sha256:8fa0b67eb6ebf3cd296ab77549fa156fa57e7d4dc436fa08635c7869d819025f"
+size = 455828
+mtime_ms = 1795904289207
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/b1905d2e-a1ed-45cb-8d1b-110366624214/b2bb1d7c-1e4e-4dbc-89b8-a5379590f92f"
+storage_version_token = "1795904336543316"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "KHcv48jU0v6q-HS2LaDsr"
+uri = "file://generated-artifacts/commentator-auditions/tactical-1.mp3"
+type = "audio"
+title = "Tactical analyst — take 1"
+description = "Original synthetic UK football-commentary audition using the same script. Not an imitation or clone of a real commentator."
+logical_id = "73cc36ee-4002-43b6-8b76-e975cc9c9603"
+content_hash = "sha256:a60761610243af49a895cbccbea7aa10b2e97634feedb7c0444a16408d54c777"
+size = 388746
+mtime_ms = 1795904297691
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/73cc36ee-4002-43b6-8b76-e975cc9c9603/8460af2f-1cca-4c96-af4f-af7e6fff01a9"
+storage_version_token = "1795904337817255"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "dGxYqkm_ANjkGNU_oZKnT"
+uri = "file://generated-artifacts/commentator-auditions/tactical-2.mp3"
+type = "audio"
+title = "Tactical analyst — take 2"
+description = "Original synthetic UK football-commentary audition using the same script. Not an imitation or clone of a real commentator."
+logical_id = "e7743ae4-437b-4e66-a97b-1a9ceba719dd"
+content_hash = "sha256:84d4beaacdc26de6bca8c0b015d493f43ee1437432f8d8f71dcbb4369f915afa"
+size = 419466
+mtime_ms = 1795904297691
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/e7743ae4-437b-4e66-a97b-1a9ceba719dd/dbb49dba-dd20-4f20-82a4-0d3c7a29d5af"
+storage_version_token = "1795904339105840"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "PqVyz1EHR3oxOH61DNQMQ"
+uri = "file://generated-artifacts/commentator-auditions/tactical-3.mp3"
+type = "audio"
+title = "Tactical analyst — take 3"
+description = "Original synthetic UK football-commentary audition using the same script. Not an imitation or clone of a real commentator."
+logical_id = "8a594ae5-edbb-4e4d-b987-1cb07ea49094"
+content_hash = "sha256:44c8fe7a692541f8708363de1534066464b35aa428e66f302d9616f183a39087"
+size = 398150
+mtime_ms = 1795904297691
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/8a594ae5-edbb-4e4d-b987-1cb07ea49094/8b0fa535-39b1-425c-8b61-aaea18a15734"
+storage_version_token = "1795904340402037"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "Usuev2j3M3OykfPEqAyji"
+uri = "file://generated-artifacts/commentator-auditions/explosive-1.mp3"
+type = "audio"
+title = "Explosive live caller — take 1"
+description = "Original synthetic UK football-commentary audition using the same script. Not an imitation or clone of a real commentator."
+logical_id = "72148438-8256-4ec2-b376-fb835fdfbfb6"
+content_hash = "sha256:49e9008798d8640123bd7bccc3c3dbe9813105646e9b08008a487da5b2541ea7"
+size = 452066
+mtime_ms = 1795904307027
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/72148438-8256-4ec2-b376-fb835fdfbfb6/408e7d1b-42c5-4491-8200-ad046a6e5717"
+storage_version_token = "1795904341676321"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "qkdc5HANNYG_rYVtoge_u"
+uri = "file://generated-artifacts/commentator-auditions/explosive-2.mp3"
+type = "audio"
+title = "Explosive live caller — take 2"
+description = "Original synthetic UK football-commentary audition using the same script. Not an imitation or clone of a real commentator."
+logical_id = "712d7b81-023e-4f55-947d-7e05010034e6"
+content_hash = "sha256:49482258b245e94511944ca9c85f5ef4eb229ab7d6029e82b3f5b7adf17bf1e2"
+size = 404419
+mtime_ms = 1795904307027
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/712d7b81-023e-4f55-947d-7e05010034e6/a5416b5e-a836-42b4-9ccc-467cb4b42d70"
+storage_version_token = "1795904342961384"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "LHH6WUusbWUh4pJxI2qRN"
+uri = "file://generated-artifacts/commentator-auditions/explosive-3.mp3"
+type = "audio"
+title = "Explosive live caller — take 3"
+description = "Original synthetic UK football-commentary audition using the same script. Not an imitation or clone of a real commentator."
+logical_id = "8f39fe0e-7387-4076-84ca-c1a927d76d1f"
+content_hash = "sha256:79e43fc8ac1162dc7a59c5be619b6fc4d1bf3f28dd6767021445697182786caf"
+size = 452066
+mtime_ms = 1795904307031
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/8f39fe0e-7387-4076-84ca-c1a927d76d1f/feb7ed68-4452-4a7c-a311-647204ca5021"
+storage_version_token = "1795904344201740"
+content_type = "audio/mpeg"
