@@ -1,0 +1,355 @@
+Build a production-ready, mobile-first AI sports commentary platform.
+
+PRODUCT VISION
+
+Transform ordinary sporting moments into professional, entertaining, highly shareable sports broadcasts.
+
+Users upload short sporting videos. AI watches the footage, understands the action, generates synchronised commentary, produces realistic commentator audio, adds broadcast-style effects and returns a downloadable video.
+
+The experience should make everyday athletes feel like professional sports stars.
+
+Initially support football only, but architect the platform to support other sports later.
+
+CORE USER EXPERIENCE
+
+1. User visits the website.
+2. Uploads a video between 10 and 30 seconds.
+3. Optionally enters player names and team names.
+4. Selects commentary personality:
+   - Professional
+   - Epic
+   - Hilarious
+   - Savage Banter
+5. Clicks "Commentate My Clip".
+6. Watches the processing progress.
+7. Receives a professionally produced video.
+8. Downloads or shares the video.
+
+No mandatory registration before the first experience.
+
+TECHNOLOGY STACK
+
+- React and TypeScript frontend
+- Tailwind CSS
+- Node.js backend
+- PostgreSQL database
+- Google Gemini API for video understanding
+- Anthropic Claude API for commentary generation
+- ElevenLabs API for speech generation
+- Shotstack API for video rendering
+- Cloudflare R2 for video storage
+- Stripe for payments
+
+Keep all API keys securely stored in Replit Secrets.
+
+AI VIDEO PROCESSING PIPELINE
+
+Build a modular, asynchronous processing pipeline.
+
+STAGE 1: VIDEO INGESTION
+
+- Accept MP4, MOV and common mobile video formats.
+- Validate video duration, size and format.
+- Extract duration, resolution and frame rate.
+- Preserve original video quality wherever possible.
+- Store uploaded footage securely.
+
+STAGE 2: VIDEO INTELLIGENCE
+
+Use Gemini to analyse the entire video and generate structured JSON containing:
+
+- Sporting events
+- Event timestamps
+- Player actions
+- Shot attempts
+- Goals and misses
+- Saves
+- Reactions
+- Important moments
+- Event confidence scores
+
+Use sufficiently granular frame sampling for fast-moving sporting action.
+
+Never invent actions that cannot be verified.
+
+Do not identify players by name unless the user has supplied enough information.
+
+STAGE 3: COMMENTARY INTELLIGENCE
+
+Use Claude to transform the structured sporting events into natural commentary.
+
+Commentary must:
+
+- React to the actual footage.
+- Build anticipation naturally.
+- Reach peak excitement at important moments.
+- Respect available speaking time.
+- Include realistic pauses.
+- Match the selected personality.
+- Avoid repetitive phrases.
+- Avoid sounding like generic AI narration.
+
+Return structured commentary segments with start times, target durations, spoken text and emotional delivery instructions.
+
+Commentary must never reveal an upcoming event before it happens.
+
+STAGE 4: VOICE GENERATION
+
+Use ElevenLabs to generate realistic commentator audio.
+
+Provide distinctive original commentator voices, including:
+
+- British professional commentator
+- Excitable American commentator
+- Dramatic international commentator
+- Humorous British commentator
+
+Do not imitate identifiable real-world commentators or celebrities without authorisation.
+
+Generate audio in individual segments so timing can be controlled accurately.
+
+Measure the actual duration of each generated audio segment.
+
+If a segment exceeds its available time, regenerate a shorter version.
+
+STAGE 5: AUDIO MIXING
+
+Create a professional sports broadcast soundscape using commercially licensed or royalty-free sound effects.
+
+Include:
+
+- Stadium atmosphere
+- Crowd anticipation
+- Crowd reactions
+- Goal celebrations
+- Original video audio
+
+Automatically adjust audio levels so commentary remains clear.
+
+Crowd reactions must align with actual sporting events.
+
+Avoid excessive background noise.
+
+STAGE 6: VIDEO PRODUCTION
+
+Use Shotstack to assemble the final video.
+
+Support:
+
+- Professional broadcast graphics
+- Optional player and team names
+- Scoreboard graphics when accurate scores are available
+- Clean transitions
+- Optional instant replay
+- Optional slow motion
+- Subtle platform branding
+- High-quality video export
+
+Do not display fabricated scores or statistics.
+
+Preserve the original video aspect ratio.
+
+Support portrait and landscape exports.
+
+STAGE 7: DELIVERY
+
+- Display a video preview.
+- Provide MP4 download.
+- Provide mobile-native sharing where supported.
+- Allow users to create another video.
+- Allow commentary regeneration.
+- Show processing errors clearly and allow safe retries.
+
+DESIGN DIRECTION
+
+Create a premium sports entertainment brand.
+
+Visual inspiration:
+
+- Modern international sports broadcasting
+- Dark backgrounds
+- Bold athletic typography
+- Electric accent colours
+- Cinematic video previews
+- Minimal interface
+- Large mobile-friendly controls
+
+Do not copy existing broadcaster logos, assets or branding.
+
+The experience must feel exciting, fast and professional.
+
+LANDING PAGE
+
+Headline:
+
+"Your Moment. Legendary Commentary."
+
+Supporting text:
+
+"Turn your sporting moments into unforgettable broadcasts with AI."
+
+Primary CTA:
+
+"Commentate My Clip"
+
+Include:
+
+- Before-and-after video demonstration
+- Simple three-step explanation
+- Commentary personality examples
+- Clear pricing
+- Mobile-first layout
+
+Do not use fake testimonials or fabricated usage statistics.
+
+MONETISATION
+
+Implement configurable pricing:
+
+- First preview free
+- £2.99 for a finished premium video
+- £9.99 monthly subscription with a configurable video allowance
+
+Free previews should have a watermark and limited download functionality.
+
+Paid videos should be high quality and watermark-free if selected.
+
+Use Stripe Checkout and verified webhooks.
+
+Do not activate subscriptions or credits until payment confirmation is received.
+
+Avoid unlimited processing until real processing costs have been measured.
+
+VIRAL DISTRIBUTION
+
+Build sharing directly into the experience.
+
+- Optional branded video outro
+- Public share links with user consent
+- Optimised TikTok, Instagram and WhatsApp exports
+- "Create your own" CTA on public video pages
+- Referral tracking
+- Share analytics
+
+All videos must remain private by default.
+
+ADMIN DASHBOARD
+
+Create a secure admin dashboard displaying:
+
+- Total users
+- Uploaded videos
+- Successfully generated videos
+- Processing failures
+- Average generation time
+- Revenue
+- Conversion rates
+- API utilisation
+- Actual processing cost per video
+- Gross margin per video
+- Commentary personality usage
+- Sharing activity
+
+Allow administrators to configure pricing, upload limits and processing allowances.
+
+RELIABILITY
+
+Implement:
+
+- Background processing jobs
+- Persistent job status
+- Automatic retries with limits
+- API rate-limit handling
+- Duplicate job prevention
+- Payment idempotency
+- Processing timeouts
+- Daily expenditure limits
+- Secure signed video URLs
+- Structured error logging
+
+Do not process videos synchronously inside web requests.
+
+Ensure service restarts do not lose processing jobs.
+
+PRIVACY AND SECURITY
+
+- Validate all uploaded files.
+- Restrict file sizes and durations.
+- Never expose API credentials.
+- Require user confirmation that they have permission to upload footage.
+- Allow users to delete their videos and accounts.
+- Implement configurable automatic deletion of uploaded footage.
+- Obtain appropriate consent before making any video public.
+- Include privacy policy and terms of service.
+- Apply safeguards for footage involving children.
+- Prevent abusive or discriminatory personalised commentary.
+
+COST CONTROL
+
+Track the actual cost of every processing stage.
+
+Implement hard expenditure limits and prevent users from generating excessive free videos.
+
+Design for positive gross margins.
+
+Do not assume API pricing. Obtain current pricing and calculate real unit economics before activating commercial payments.
+
+TESTING
+
+Test the complete pipeline against a diverse collection of authorised football clips:
+
+- Spectacular goals
+- Missed penalties
+- Goalkeeper saves
+- Long-range shots
+- Dribbling
+- Funny mistakes
+- Slow-paced footage
+- Multiple consecutive events
+
+Measure:
+
+- Event detection accuracy
+- Commentary accuracy
+- Commentary timing
+- Audio quality
+- Rendering reliability
+- Processing duration
+- Cost per completed video
+
+BUILD ORDER
+
+PHASE 1:
+Build a simple internal testing interface and the complete video-to-commentary engine.
+
+Prove that a real uploaded football video can successfully become an entertaining, synchronised sports broadcast.
+
+PHASE 2:
+Refine commentary quality, timing, voice delivery and video rendering.
+
+PHASE 3:
+Build the polished customer-facing website.
+
+PHASE 4:
+Implement authentication, payments, subscriptions and administration.
+
+PHASE 5:
+Implement sharing, analytics and commercial readiness.
+
+IMPORTANT INSTRUCTIONS
+
+Do not simulate successful API integrations.
+
+Do not use placeholder commentary as the final implementation.
+
+Do not build decorative features before the core video pipeline works.
+
+Use modular service adapters so AI, voice and rendering providers can be replaced without rebuilding the application.
+
+Identify any technical limitations honestly.
+
+Request the required API credentials when necessary.
+
+Prioritise an exceptional finished video over every other feature.
+
+Begin with Phase 1.
