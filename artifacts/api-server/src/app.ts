@@ -6,6 +6,7 @@ import { CLERK_PROXY_PATH, clerkProxyMiddleware, getClerkProxyHost } from "./mid
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { WebhookHandlers } from "./lib/webhookHandlers";
 
 const app: Express = express();
 const allowedHosts = new Set(
@@ -35,6 +36,29 @@ app.use(
       },
     },
   }),
+);
+app.post(
+  "/api/stripe/webhook",
+  express.raw({ type: "application/json" }),
+  async (request, response): Promise<void> => {
+    const signature = request.headers["stripe-signature"];
+    if (!signature) {
+      response.status(400).json({ error: "Missing Stripe signature." });
+      return;
+    }
+
+    try {
+      const value = Array.isArray(signature) ? signature[0] : signature;
+      await WebhookHandlers.processWebhook(request.body as Buffer, value);
+      response.status(200).json({ received: true });
+    } catch (error) {
+      request.log.error(
+        { errorName: error instanceof Error ? error.name : "UnknownError" },
+        "Stripe webhook verification or synchronization failed",
+      );
+      response.status(400).json({ error: "Stripe webhook could not be verified." });
+    }
+  },
 );
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 app.use(

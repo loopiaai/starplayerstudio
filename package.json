@@ -10,7 +10,9 @@
   },
   "private": true,
   "dependencies": {
-    "@replit/connectors-sdk": "^0.7.0"
+    "@replit/connectors-sdk": "^0.7.0",
+    "stripe": "^23.2.0",
+    "stripe-replit-sync": "^1.0.0"
   },
   "devDependencies": {
     "prettier": "^3.9.10",

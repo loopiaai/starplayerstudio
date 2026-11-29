@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   index,
   integer,
+  boolean,
   jsonb,
   pgTable,
   real,
@@ -108,6 +109,10 @@ export const commentaryJobsTable = pgTable(
     status: text("status").notNull().default("queued"),
     stage: text("stage").notNull().default("queued"),
     progress: integer("progress").notNull().default(0),
+    stripeCheckoutSessionId: text("stripe_checkout_session_id"),
+    stripeCheckoutLivemode: boolean("stripe_checkout_livemode"),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
     events: jsonb("events")
       .$type<SportEvent[]>()
       .notNull()
@@ -149,6 +154,9 @@ export const commentaryJobsTable = pgTable(
       table.createdAt,
     ),
     index("commentary_jobs_upload_idx").on(table.uploadId),
+    uniqueIndex("commentary_jobs_stripe_checkout_session_idx")
+      .on(table.stripeCheckoutSessionId)
+      .where(sql`${table.stripeCheckoutSessionId} IS NOT NULL`),
     uniqueIndex("commentary_jobs_one_original_upload_idx")
       .on(table.uploadId)
       .where(sql`${table.parentJobId} IS NULL`),

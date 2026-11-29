@@ -90,7 +90,7 @@ paths:
     post:
       operationId: createCommentaryJob
       tags: [commentary]
-      summary: Queue a commentary job
+      summary: Create a commentary job and start payment checkout
       requestBody:
         required: true
         content:
@@ -99,11 +99,40 @@ paths:
               $ref: "#/components/schemas/CommentaryJobInput"
       responses:
         "201":
-          description: Job queued
+          description: Checkout session created for the selected clip
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CommentaryJob"
+                $ref: "#/components/schemas/CommentaryCheckout"
+        "400":
+          description: Invalid clip or commentary settings
+        "502":
+          description: Checkout could not be created
+  /commentary-jobs/{jobId}/checkout:
+    post:
+      operationId: createCommentaryCheckout
+      tags: [commentary]
+      summary: Retry payment for a clip waiting for checkout
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Checkout session created or reused
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentaryCheckout"
+        "404":
+          description: Clip not found
+        "409":
+          description: Clip is not waiting for payment
+        "502":
+          description: Checkout could not be created
   /commentary-jobs/summary:
     get:
       operationId: getCommentarySummary
@@ -308,10 +337,10 @@ components:
         voiceName: { type: string }
         status:
           type: string
-          enum: [uploaded, queued, processing, completed, failed]
+          enum: [uploaded, awaiting_payment, queued, processing, completed, failed]
         stage:
           type: string
-          enum: [upload, queued, analysis, commentary, voice, render, delivery, done]
+          enum: [upload, payment, queued, analysis, commentary, voice, render, delivery, done]
         progress: { type: integer, minimum: 0, maximum: 100 }
         durationSeconds: { type: ["number", "null"] }
         width: { type: ["integer", "null"] }
@@ -333,6 +362,12 @@ components:
         resultVideoUrl: { type: ["string", "null"] }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    CommentaryCheckout:
+      type: object
+      required: [job, checkoutUrl]
+      properties:
+        job: { $ref: "#/components/schemas/CommentaryJob" }
+        checkoutUrl: { type: ["string", "null"], format: uri }
     CommentaryJobList:
       type: object
       required: [jobs]

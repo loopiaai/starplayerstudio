@@ -9,6 +9,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { logger } from "./logger";
+import { queueVerifiedPaidCommentaryJobs } from "./commentaryPayments";
 import { cleanupExpiredMedia, migrateLegacyMedia } from "./commentaryMediaLifecycle";
 import { mediaExpired } from "./commentaryRetention";
 import {
@@ -62,6 +63,7 @@ let pollInFlight = false;
 let cleanupTimer: NodeJS.Timeout | undefined;
 let workerStarting = false;
 let nextRecoveryAt = 0;
+let nextPaymentReconcileAt = 0;
 
 export function getMatchdayDataRoot(): string {
   return ROOT;
@@ -106,6 +108,10 @@ async function pollForJob(): Promise<void> {
     if (Date.now() >= nextRecoveryAt) {
       await recoverExpiredJobs();
       nextRecoveryAt = Date.now() + 30_000;
+    }
+    if (Date.now() >= nextPaymentReconcileAt) {
+      await queueVerifiedPaidCommentaryJobs();
+      nextPaymentReconcileAt = Date.now() + 5_000;
     }
     const claimed = await pool.query<{ id: string }>(
       `WITH candidate AS (

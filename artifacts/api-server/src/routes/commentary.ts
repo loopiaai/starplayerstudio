@@ -1,6 +1,7 @@
 import {
   CompleteCommentaryUploadParams,
   CompleteCommentaryUploadResponse,
+  CreateCommentaryCheckoutResponse,
   CreateCommentaryJobBody,
   CreateCommentaryJobResponse,
   DeleteCommentaryJobParams,
@@ -46,6 +47,8 @@ import {
   uploadLocalFileToPrivateStorage,
 } from "../lib/commentaryStorage";
 import { voiceCatalogue } from "../lib/voiceCatalogue";
+import { createOrReuseCommentaryCheckout } from "../lib/commentaryPayments";
+import { getUncachableStripeClient } from "../lib/stripeClient";
 
 const router = Router();
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
@@ -408,11 +411,24 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
     )
     .limit(1);
   if (existing) {
-    response.json(
-      CreateCommentaryJobResponse.parse(
-        await serializeJob(existing.job, existing.upload),
-      ),
-    );
+    if (existing.job.status === "awaiting_payment") {
+      try {
+        response.json(CreateCommentaryJobResponse.parse(
+          await createCheckoutResult(existing.job, existing.upload, request),
+        ));
+      } catch (error) {
+        request.log.error(
+          { errorName: getErrorName(error) },
+          "Could not create Stripe Checkout for commentary job",
+        );
+        response.status(502).json({ message: checkoutErrorMessage(error) });
+      }
+      return;
+    }
+    response.json(CreateCommentaryJobResponse.parse({
+      job: await serializeJob(existing.job, existing.upload),
+      checkoutUrl: null,
+    }));
     return;
   }
 
@@ -439,8 +455,8 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
         language: body.language,
         voiceId: voice.voiceId,
         voiceName: voice.name,
-        status: "queued",
-        stage: "queued",
+        status: "awaiting_payment",
+        stage: "payment",
         progress: 0,
         events: [],
         segments: [],
@@ -449,7 +465,9 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
       .returning();
     if (!job) throw new Error("COMMENTARY_JOB_INSERT_FAILED");
     response.status(201).json(
-      CreateCommentaryJobResponse.parse(await serializeJob(job, upload)),
+      CreateCommentaryJobResponse.parse(
+        await createCheckoutResult(job, upload, request),
+      ),
     );
   } catch (error) {
     if (getDbErrorCode(error) === "23505") {
@@ -469,23 +487,71 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
         )
         .limit(1);
       if (job) {
-        response.json(
-          CreateCommentaryJobResponse.parse(
-            await serializeJob(job.job, job.upload),
-          ),
-        );
+        if (job.job.status === "awaiting_payment") {
+          try {
+            response.json(CreateCommentaryJobResponse.parse(
+              await createCheckoutResult(job.job, job.upload, request),
+            ));
+          } catch (checkoutError) {
+            request.log.error(
+              { errorName: getErrorName(checkoutError) },
+              "Could not create Stripe Checkout for commentary job",
+            );
+            response.status(502).json({ message: checkoutErrorMessage(checkoutError) });
+          }
+        } else {
+          response.json(CreateCommentaryJobResponse.parse({
+            job: await serializeJob(job.job, job.upload),
+            checkoutUrl: null,
+          }));
+        }
         return;
       }
     }
     request.log.error(
       { errorName: getErrorName(error) },
-      "Could not queue commentary job",
+      "Could not prepare commentary checkout",
     );
     response.status(502).json({
-      message: "Could not queue this commentary job. Check voice access and retry.",
+      message: checkoutErrorMessage(error),
     });
   }
 });
+
+router.post(
+  "/commentary-jobs/:jobId/checkout",
+  requireAuth,
+  async (request, response) => {
+    const params = GetCommentaryJobParams.safeParse(request.params);
+    if (!params.success || !isUuid(params.data.jobId)) {
+      response.status(404).json({ message: "Clip not found." });
+      return;
+    }
+    const owned = await getOwnedJob(params.data.jobId, authenticatedOwner(request));
+    if (!owned) {
+      response.status(404).json({ message: "The original clip has expired or was not found." });
+      return;
+    }
+    if (owned.job.status !== "awaiting_payment") {
+      response.status(409).json({ message: "This clip is no longer waiting for payment." });
+      return;
+    }
+
+    try {
+      response.json(
+        CreateCommentaryCheckoutResponse.parse(
+          await createCheckoutResult(owned.job, owned.upload, request),
+        ),
+      );
+    } catch (error) {
+      request.log.error(
+        { errorName: getErrorName(error) },
+        "Could not create Stripe Checkout for commentary job",
+      );
+      response.status(502).json({ message: checkoutErrorMessage(error) });
+    }
+  },
+);
 
 router.get(
   "/commentary-jobs/:jobId/video",
@@ -615,6 +681,12 @@ router.post(
       response.status(409).json({ message: "Only failed jobs can be retried." });
       return;
     }
+    if (!job.paidAt) {
+      response.status(409).json({
+        message: "Payment is required before this clip can be generated.",
+      });
+      return;
+    }
     if (job.processingAttempts >= 3) {
       response.status(409).json({
         message: "This clip has reached its retry limit. Start a new clip to try again.",
@@ -696,6 +768,24 @@ router.delete(
     }
 
     try {
+      if (
+        row.job.status === "awaiting_payment" &&
+        row.job.stripeCheckoutSessionId
+      ) {
+        const stripe = await getUncachableStripeClient();
+        const session = await stripe.checkout.sessions.retrieve(
+          row.job.stripeCheckoutSessionId,
+        );
+        if (session.status === "complete" && session.payment_status === "paid") {
+          response.status(409).json({
+            message: "Payment is being confirmed. Refresh before deleting this clip.",
+          });
+          return;
+        }
+        if (session.status === "open") {
+          await stripe.checkout.sessions.expire(session.id);
+        }
+      }
       const result = await deleteOwnedJobMedia(
         row.job.id, authenticatedOwner(request), getMatchdayDataRoot(),
       );
@@ -793,6 +883,101 @@ async function serializeJob(
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
   };
+}
+
+async function createCheckoutResult(
+  job: typeof commentaryJobsTable.$inferSelect,
+  upload: typeof commentaryUploadsTable.$inferSelect,
+  request: Request,
+) {
+  const origin = trustedCheckoutOrigin(request);
+  const checkout = await createOrReuseCommentaryCheckout(
+    {
+      id: job.id,
+      ownerId: job.ownerId,
+      uploadId: job.uploadId,
+      stripeCheckoutSessionId: job.stripeCheckoutSessionId,
+    },
+    origin,
+  );
+
+  let latestJob = job;
+  if (
+    job.stripeCheckoutSessionId !== checkout.session.id ||
+    job.stripeCheckoutLivemode !== checkout.session.livemode
+  ) {
+    const [updated] = await db
+      .update(commentaryJobsTable)
+      .set({
+        stripeCheckoutSessionId: checkout.session.id,
+        stripeCheckoutLivemode: checkout.session.livemode,
+        updatedAt: new Date(),
+      })
+      .where(and(
+        eq(commentaryJobsTable.id, job.id),
+        eq(commentaryJobsTable.ownerId, job.ownerId),
+        eq(commentaryJobsTable.status, "awaiting_payment"),
+      ))
+      .returning();
+    if (updated) {
+      latestJob = updated;
+    } else {
+      const [current] = await db
+        .select()
+        .from(commentaryJobsTable)
+        .where(and(
+          eq(commentaryJobsTable.id, job.id),
+          eq(commentaryJobsTable.ownerId, job.ownerId),
+        ))
+        .limit(1);
+      if (!current) {
+        if (checkout.session.status === "open") {
+          await (await getUncachableStripeClient()).checkout.sessions
+            .expire(checkout.session.id)
+            .catch(() => undefined);
+        }
+        throw new Error("COMMENTARY_JOB_NO_LONGER_EXISTS");
+      }
+      latestJob = current;
+    }
+  }
+
+  return {
+    job: await serializeJob(latestJob, upload),
+    checkoutUrl: checkout.checkoutUrl,
+  };
+}
+
+function trustedCheckoutOrigin(request: Request): string {
+  const header = request.get("origin");
+  if (!header) throw new Error("CHECKOUT_ORIGIN_MISSING");
+  let origin: URL;
+  try {
+    origin = new URL(header);
+  } catch {
+    throw new Error("CHECKOUT_ORIGIN_INVALID");
+  }
+  if (origin.protocol !== "https:") {
+    throw new Error("CHECKOUT_ORIGIN_UNTRUSTED");
+  }
+
+  const allowedHosts = [
+    process.env.REPLIT_DEV_DOMAIN,
+    ...(process.env.REPLIT_DOMAINS ?? "").split(","),
+  ]
+    .map((value) => value?.trim().replace(/^https?:\/\//, "").toLowerCase())
+    .filter((value): value is string => Boolean(value));
+  if (!allowedHosts.includes(origin.host.toLowerCase())) {
+    throw new Error("CHECKOUT_ORIGIN_UNTRUSTED");
+  }
+  return origin.origin;
+}
+
+function checkoutErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message === "STRIPE_COMMENTARY_PRICE_UNAVAILABLE") {
+    return "Secure checkout is not ready yet. Please try again shortly.";
+  }
+  return "We couldn’t open secure checkout. Your clip is saved; please try again.";
 }
 
 // Media lives under the hidden `.data/` folder. Express's sendFile ignores
