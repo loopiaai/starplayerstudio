@@ -11,6 +11,12 @@ The user wants viewers to hear the commentary and crowd ambience; do not add cap
 
 The finished video must be easy to save into the phone's Photos/Camera Roll from the mobile web workflow; a generic download into Files/Downloads is not the desired primary path.
 
+Commentary quality should prioritize clear, exciting narration of the actual play throughout short clips. The user expects a straightforward 7–15 second sequence (for example, keeper pass, through ball, run on goal, finish) to be narrated naturally within the available time, with less dead air than the early versions. Do not add silence merely to make room for ambience; keep the crowd audible under and around the speech.
+
+**Why:** The user said the first videos already produced strong commentary, and that silence—not the ability to understand or narrate the play—was the main weakness.
+
+**How to apply:** Preserve the proven short-clip storytelling and commentary density when changing voices, models, or timing. Compare real outputs before claiming a quality improvement or regression; safety checks and passing automated tests are not audio-quality approval.
+
 Keep the individual creation stages visible beneath the progress bar. The user explicitly said they did not ask for their removal: seeing the stages adds to the creation experience and shows value.
 
 **Why:** The user distinguished creation-stage feedback, which they want, from spotted-events and spoken-transcript panels, which they rejected.
