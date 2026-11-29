@@ -270,7 +270,7 @@ function Home() {
         <div className="panel space-y-4 p-4 sm:p-6">
           <label className="flex cursor-pointer items-start gap-3">
             <input data-testid="checkbox-rights" type="checkbox" checked={rights} onChange={e => setRights(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[#d4f24a]" />
-            <span><span className="block text-sm font-bold">I’m 18+ and have permission to upload this clip</span><span className="mt-1 block text-xs leading-5 text-[#9fb0a4]">I’m the adult using this account; children may appear in the clip but may not use the account. I filmed it or have permission from whoever did, and anyone identifiable (or their parent or guardian) is happy for it to be used. I won’t imitate a real person’s voice without permission.</span></span>
+            <span className="block text-sm font-bold">I own this clip or have permission to upload it.</span>
           </label>
           <details className="disclosure rounded-xl px-4 py-3 text-xs leading-5 text-[#9fb0a4]" data-testid="details-data-handling">
             <summary className="cursor-pointer select-none font-semibold text-[#cfe0d3]">How your clip is handled</summary>
