@@ -102,6 +102,23 @@ test("provider failures propagate instead of silently substituting another voice
   await assert.rejects(run({ fit: async () => { throw new Error("ELEVENLABS_HTTP_429"); } }), /ELEVENLABS_HTTP_429/);
 });
 
+test("omitted build-up uses a wider measured window without moving the action or goal", async () => {
+  const result = await run({
+    requiredNames: [], clipDuration: 10,
+    segments: [line(0, "The keeper finds the defender!"), line(0.8, "A touch!"), goal(5)],
+    fit: async slot => {
+      if (slot.segment.spokenText === "A touch!") return rejected;
+      const duration = slot.segment.delivery.startsWith("CONFIRMED_GOAL_CALL") ? 2 : 2.5;
+      return duration <= slot.slotSeconds ? success(slot, duration) : rejected;
+    },
+  });
+  assert(result.lines.some(item => item.segment.startSeconds === 0 &&
+    item.segment.spokenText === "The keeper finds the defender!"));
+  assert(result.lines.some(item => item.segment.startSeconds === 5 &&
+    item.segment.delivery.startsWith("CONFIRMED_GOAL_CALL")));
+  verify(result.lines, 10, []);
+});
+
 test("names cannot be claimed by an invalid cache or a fallback omitting them", async () => {
   await assert.rejects(run({
     fit: async slot => success(slot, 0.3, "Anonymous commentary"),

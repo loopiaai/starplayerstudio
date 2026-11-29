@@ -8,6 +8,12 @@ export const END_PADDING_SECONDS = 0.05;
 export const MIN_SLOT_SECONDS = 0.5;
 /** Fastest playback speed-up applied to a line before it sounds unnatural. */
 export const MAX_TEMPO_FACTOR = 1.18;
+/** Prefer rewriting over noticeably accelerating the approved voice. */
+export const NATURAL_TEMPO_FACTOR = 1.08;
+
+export function acceptVoiceTempo(factor: number | null, finalAttempt: boolean): boolean {
+  return factor !== null && factor <= (finalAttempt ? MAX_TEMPO_FACTOR : NATURAL_TEMPO_FACTOR);
+}
 
 export type VoiceSlot = {
   index: number;

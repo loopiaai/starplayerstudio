@@ -3,6 +3,18 @@ name: Premium commentary expectations
 description: User-defined launch quality, personalisation, voice selection and limits on claims about finished clips.
 ---
 
+The paid product is premium live commentary with dramatic, voice-appropriate goal celebrations and continuous background crowd sound for shareable 10–30 second family football clips. The intended customers include fathers and uncles uploading weekend clips for social media and WhatsApp. The user explicitly rejected instructions that unnecessarily reduce narration or reserve silent stretches for the crowd.
+
+**Why:** The user said that this experience—not merely producing a video—is why adults will pay and return. They described the early commentary as strong, with excessive silence as its main weakness.
+
+**How to apply:** Tell the connected, evidenced play with an emotional build and finish. Keep the crowd under the commentary rather than trading narration for crowd-only air. Preserve factual goal/identity checks and distinct approved voice identities; do not turn the request for more excitement into invented events or identical shouting from every voice.
+
+Audio verification must confirm speech and crowd separately, including that a goal roar reduces under speech and returns afterward. An output that simply contains sound is not sufficient.
+
+**Why:** A continuous crowd bed can mask missing speech in a generic no-silence check. Audio filter changes can affect separate streams differently even when rendering succeeds.
+
+**How to apply:** Use component-specific audio measurements for mixer regressions and real-clip listening for creative sign-off. Do not present synthetic timing or mixing checks as proof of a compelling commentator performance.
+
 The user rated the earlier output roughly 6/10 and wants genuinely premium football-highlight production that a parent would pay about £2.99 per clip for. A successful render alone is not evidence of launch quality.
 
 **Why:** The user explicitly rejected the stock ElevenLabs voices as storytelling rather than convincing football commentary, even after expressive synthesis was added.

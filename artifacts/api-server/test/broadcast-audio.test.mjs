@@ -110,3 +110,42 @@ for (const hasAudio of [true, false]) {
     }
   });
 }
+
+test("a sustained goal roar ducks beneath commentary and returns after the call", async () => {
+  const source = path.join(temp, "duck-source.mp4");
+  const voice = path.join(temp, "duck-voice.wav");
+  const crowd = path.join(temp, "duck-bed.wav");
+  const reaction = path.join(temp, "duck-roar.wav");
+  const output = path.join(temp, "duck-output.mp4");
+  ffmpeg(["-f", "lavfi", "-i", "color=s=96x96:r=25:d=7",
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", source]);
+  ffmpeg(["-f", "lavfi", "-i", "sine=f=600:d=2", voice]);
+  ffmpeg(["-f", "lavfi", "-i", "sine=f=100:d=7", crowd]);
+  ffmpeg(["-f", "lavfi", "-i", "sine=f=1000:d=4", reaction]);
+  await mixNarrationIntoVideo({
+    videoPath: source, audioTracks: [{ path: voice, startSeconds: 2.5 }],
+    outputPath: output, durationSeconds: 7, hasAudio: false, ambiencePath: crowd,
+    reactionTracks: [{ path: reaction, startSeconds: 0, gain: 0.8, durationSeconds: 6.5 }],
+  });
+  // Separate the roar's 1 kHz tone from the voice (600 Hz) and bed (100 Hz).
+  const toneLevel = (start, frequency = 1000) => {
+    const pcm = ffmpeg(["-ss", String(start), "-i", output, "-t", "0.3",
+      "-vn", "-ac", "1", "-ar", "8000", "-f", "f32le", "pipe:1"]);
+    let sin = 0, cos = 0;
+    const samples = pcm.length / 4;
+    for (let index = 0; index < samples; index++) {
+      const angle = 2 * Math.PI * frequency * index / 8000;
+      const value = pcm.readFloatLE(index * 4);
+      sin += value * Math.sin(angle);
+      cos += value * Math.cos(angle);
+    }
+    return 2 * Math.hypot(sin, cos) / samples;
+  };
+  const before = toneLevel(1);
+  const during = toneLevel(3);
+  const after = toneLevel(5.5);
+  const commentaryLevel = toneLevel(3, 600);
+  assert(commentaryLevel > 0.01, `the actual commentary disappeared from the mix: ${commentaryLevel}`);
+  assert(during < before * 0.9, `roar masked the voice: ${during} vs ${before}`);
+  assert(after > during * 1.1, `roar did not recover after speech: ${after} vs ${during}`);
+});

@@ -19,6 +19,13 @@ export function goalCry(text: string, language: CommentaryLanguage): string | un
   return text.match(goalWord[language])?.[0];
 }
 
+/** Both a held cry and rhythmic repeated cries are valid stadium delivery. */
+export function hasCelebratoryGoalCall(text: string, language: CommentaryLanguage): boolean {
+  if (sustainedGoal[language].test(text)) return true;
+  const repeated = new RegExp(goalWord[language].source, "gi");
+  return (text.match(repeated)?.length ?? 0) >= 2;
+}
+
 /** Reserve real airtime for a verified goal, never infer one from description text. */
 export function ensureVerifiedGoalCalls({
   segments, events, durationSeconds, language, voiceId,
@@ -48,9 +55,9 @@ export function ensureVerifiedGoalCalls({
     const nextAction = events.filter(other =>
       other.confidence >= 0.7 &&
       other.timestampSeconds > goalTime + 0.5 &&
-      !/^(celebration|reaction|goal|goal scored)$/i.test(other.kind))
+      !/^(celebration|reaction)$/i.test(other.kind))
       .reduce((end, other) => Math.min(end, other.timestampSeconds), durationSeconds);
-    const end = Math.min(durationSeconds - 0.05, nextAction - 0.15, goalTime + 3.4);
+    const end = Math.min(durationSeconds - 0.05, nextAction - 0.15, goalTime + 6);
     const available = Math.max(0.3, end - goalTime);
     const nearby = result.find(segment =>
       segment.startSeconds >= goalTime - 0.25 &&
@@ -58,14 +65,21 @@ export function ensureVerifiedGoalCalls({
     // Retain the generated, voice-specific call when it meets the performance
     // requirement. The localized fallback is only for flat or missing goal calls.
     const hasCall = nearby && goalWord[language].test(nearby.spokenText) &&
-      (!highEnergy || sustainedGoal[language].test(nearby.spokenText));
-    const text = hasCall ? nearby.spokenText : verifiedGoalCall(language, profile.goalCallStyle, available);
+      (!highEnergy || hasCelebratoryGoalCall(nearby.spokenText, language));
+    const call = hasCall ? nearby.spokenText : verifiedGoalCall(language, profile.goalCallStyle, available);
+    // Preserve the model's follow-through and personalisation as part of the
+    // same connected take, rather than deleting speech to reserve empty air.
+    // A later goal is a hard boundary, never part of this goal's celebration.
+    const followThrough = result.filter(segment => segment !== nearby &&
+      segment.startSeconds >= goalTime && segment.startSeconds < end + 0.15);
+    const text = [call, ...(!hasCall && nearby ? [nearby.spokenText] : []),
+      ...followThrough.map(segment => segment.spokenText)].join(" ");
     result = result.filter(segment =>
       segment !== nearby &&
       (segment.startSeconds < goalTime - 0.25 || segment.startSeconds >= end + 0.15));
     result.push({
       startSeconds: goalTime,
-      targetDurationSeconds: Math.max(0.3, Math.min(available, 3)),
+      targetDurationSeconds: Math.max(0.3, Math.min(available, 5.5)),
       spokenText: text,
       delivery: `CONFIRMED_GOAL_CALL; ${profile.goalCallStyle}; ${highEnergy ? "ecstatic sustained shout" : "clear emphatic finish call"}`,
     });

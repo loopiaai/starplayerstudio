@@ -176,9 +176,22 @@ export async function mixNarrationIntoVideo({
   durationSeconds: number;
   hasAudio: boolean;
   ambiencePath: string;
-  reactionTracks: Array<{ path: string; startSeconds: number }>;
+  reactionTracks: Array<{ path: string; startSeconds: number; gain?: number; durationSeconds?: number }>;
 }): Promise<void> {
   if (audioTracks.length === 0) throw new Error("VOICE_NO_LINES_FIT");
+  // Measure short takes before mixing, then apply a static gain. Running a
+  // look-ahead loudnorm independently on short delayed branches can lose
+  // speech in a multi-input graph. Keep final programme loudnorm downstream.
+  const voiceGainsDb: number[] = [];
+  for (const track of audioTracks) {
+    const { stderr } = await execFileAsync("ffmpeg", [
+      "-hide_banner", "-nostats", "-i", track.path, "-vn",
+      "-af", "volumedetect", "-f", "null", "-",
+    ], { timeout: 20_000, maxBuffer: 512 * 1024 });
+    const match = stderr.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/);
+    if (!match) throw new Error("VOICE_LEVEL_MEASUREMENT_FAILED");
+    voiceGainsDb.push(Math.max(-12, Math.min(12, -18 - Number(match[1]))));
+  }
   const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", videoPath];
   if (!hasAudio) {
     args.push(
@@ -196,7 +209,9 @@ export async function mixNarrationIntoVideo({
   args.push("-stream_loop", "-1", "-i", ambiencePath);
   const firstReactionInput = ambienceInput + 1;
   for (const reaction of reactionTracks) {
-    args.push("-i", reaction.path);
+    // A short source roar may need to sustain through a longer celebration.
+    // Each cue is explicitly trimmed/faded below, so looping cannot outlive it.
+    args.push("-stream_loop", "-1", "-i", reaction.path);
   }
   for (const track of audioTracks) {
     args.push("-i", track.path);
@@ -216,16 +231,16 @@ export async function mixNarrationIntoVideo({
     const delayMs = Math.max(0, Math.round(track.startSeconds * 1000));
     const label = `voice${index}`;
     filters.push(
-      `[${inputIndex}:a]adelay=${delayMs}|${delayMs},volume=1.0[${label}]`,
+      `[${inputIndex}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume=${voiceGainsDb[index].toFixed(2)}dB,adelay=${delayMs}|${delayMs}[${label}]`,
     );
     voiceLabels.push(`[${label}]`);
   });
 
   filters.push(
-    `${voiceLabels.join("")}amix=inputs=${voiceLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},highpass=f=90,equalizer=f=3000:t=q:w=1:g=2,acompressor=threshold=0.12:ratio=2.2:attack=8:release=140:makeup=1.35,asplit=2[voice][voicekey]`,
+    `${voiceLabels.join("")}amix=inputs=${voiceLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},highpass=f=90,equalizer=f=3000:t=q:w=1:g=2,acompressor=threshold=0.12:ratio=2.2:attack=8:release=140:makeup=1.35,${reactionTracks.length ? "asplit=3[voice][voicekey][reactionkey]" : "asplit=2[voice][voicekey]"}`,
   );
   filters.push(
-    `[${ambienceInput}:a]aresample=44100,loudnorm=I=-24:TP=-3:LRA=5,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},asplit=2[crowdfloor][crowdkey]`,
+    `[${ambienceInput}:a]loudnorm=I=-22:TP=-3:LRA=5,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},asplit=2[crowdfloor][crowdkey]`,
   );
   filters.push(
     "[crowdkey][voicekey]sidechaincompress=threshold=0.12:ratio=2:attack=25:release=450[duckedcrowd]",
@@ -236,15 +251,24 @@ export async function mixNarrationIntoVideo({
   filters.push("[duckedcrowd]volume=0.5[crowdduck]");
 
   const mixInputs = ["[original]", "[crowdbase]", "[crowdduck]", "[voice]"];
+  const reactionLabels: string[] = [];
   reactionTracks.forEach((track, index) => {
     const inputIndex = firstReactionInput + index;
     const delayMs = Math.max(0, Math.round(track.startSeconds * 1000));
     const label = `reaction${index}`;
+    const duration = Math.max(0.1, Math.min(track.durationSeconds ?? 3, durationSeconds - track.startSeconds));
+    const fade = Math.min(0.5, duration / 3);
+    const gain = Math.max(0, Math.min(track.gain ?? 0.58, 1));
     filters.push(
-      `[${inputIndex}:a]adelay=${delayMs}|${delayMs},volume=0.58[${label}]`,
+      `[${inputIndex}:a]atrim=duration=${duration},loudnorm=I=-18:TP=-3:LRA=6,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,afade=t=in:d=${Math.min(0.06, duration / 4)},afade=t=out:st=${Math.max(0, duration - fade)}:d=${fade},volume=${gain},adelay=${delayMs}|${delayMs}[${label}]`,
     );
-    mixInputs.push(`[${label}]`);
+    reactionLabels.push(`[${label}]`);
   });
+  if (reactionLabels.length) {
+    filters.push(`${reactionLabels.join("")}amix=inputs=${reactionLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds}[reactions]`);
+    filters.push("[reactions][reactionkey]sidechaincompress=threshold=0.06:ratio=4:attack=8:release=220[duckedreactions]");
+    mixInputs.push("[duckedreactions]");
+  }
   filters.push(
     `${mixInputs.join("")}amix=inputs=${mixInputs.length}:duration=longest:dropout_transition=0:normalize=0,loudnorm=I=-14:TP=-1:LRA=9,aresample=48000[mixed]`,
   );

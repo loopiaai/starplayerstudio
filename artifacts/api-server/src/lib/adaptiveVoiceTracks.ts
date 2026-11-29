@@ -83,6 +83,29 @@ export async function fitAdaptiveVoiceTracks({
     await onProgress?.(slot.index + 1, slots.length);
   }
 
+  // A planned neighbour may itself have been omitted. Reuse the real free
+  // window before discarding the build-up: keep the original action timestamp,
+  // never overlap a kept line, and never speak across the next goal anchor.
+  for (const slot of slots.filter(slot => !isGoal(slot.segment))) {
+    if (!omitted.some(item => item.index === slot.index)) continue;
+    const start = slot.segment.startSeconds;
+    if (lines.some(line => line.segment.startSeconds <= start &&
+      line.segment.startSeconds + line.duration + LINE_GAP_SECONDS > start)) continue;
+    const nextKept = lines.filter(line => line.segment.startSeconds > start)
+      .reduce((end, line) => Math.min(end, line.segment.startSeconds - LINE_GAP_SECONDS),
+        clipDuration - END_PADDING_SECONDS);
+    const nextGoal = slots.filter(other => isGoal(other.segment) && other.segment.startSeconds > start)
+      .reduce((end, other) => Math.min(end, other.segment.startSeconds - LINE_GAP_SECONDS), nextKept);
+    const seconds = nextGoal - start;
+    if (seconds <= slot.slotSeconds + 0.25) continue;
+    const result = await checkedFit({ ...slot, slotSeconds: seconds },
+      names.filter(name => mentionsName(slot.segment.spokenText, name)));
+    if (!result.ok) continue;
+    lines.push(result.value);
+    omitted.splice(omitted.findIndex(item => item.index === slot.index), 1);
+    recovered++;
+  }
+
   // A long or late goal must not silently disappear after timing adaptation.
   for (const slot of slots.filter(slot => isGoal(slot.segment))) {
     if (lines.some(line => isGoal(line.segment) && line.segment.startSeconds === slot.segment.startSeconds)) continue;

@@ -5,7 +5,7 @@ import type {
 import type { GoalCallStyle } from "./voiceCatalogue";
 
 /** Bump whenever speech model, settings, or direction changes. */
-export const BROADCAST_VOICE_VERSION = 7;
+export const BROADCAST_VOICE_VERSION = 8;
 
 export function broadcastSpeechRequest({
   text,
@@ -24,7 +24,7 @@ export function broadcastSpeechRequest({
 }) {
   const verifiedGoalCall = /CONFIRMED_GOAL_CALL/i.test(delivery);
   const peak = verifiedGoalCall || /explosive|crescendo|soaring|shout|ecstatic|sudden burst/i.test(delivery);
-  const building = /urgent|rising|anticipat|dramatic|building|excit/i.test(delivery);
+  const building = /urgent|rising|anticipat|dramatic|building|excit|play.by.play|flowing/i.test(delivery);
   const tags: string[] = [];
   if (peak || building) tags.push("[excited]");
   const highEnergyGoalStyle = ["explosive", "rapid", "gritty", "dramatic"].includes(goalCallStyle);
@@ -73,20 +73,39 @@ export function planCrowdReactions(
   events: SportEvent[],
   clipDuration: number,
 ): number[] {
-  const times = events
-    .filter((event) => {
-      const kind = event.kind.toLowerCase().replace(/[_-]/g, " ").trim();
-      return event.confidence >= 0.7 &&
-        Number.isFinite(event.timestampSeconds) &&
-        event.timestampSeconds >= 0 &&
-        event.timestampSeconds < clipDuration - 0.4 &&
-        /^(goal|goal scored|shot|shot on target|shot on goal|save|goalkeeper save|shot saved|shot blocked|bicycle kick|overhead kick)$/.test(kind);
-    })
-    .map((event) => event.timestampSeconds)
-    .sort((a, b) => a - b);
-  const spaced: number[] = [];
-  for (const time of times) {
-    if (time - (spaced.at(-1) ?? -Infinity) >= 4) spaced.push(time);
+  return planCrowdReactionCues(events, clipDuration).map(cue => cue.startSeconds);
+}
+
+export type CrowdReactionCue = {
+  startSeconds: number;
+  kind: "goal" | "action";
+  gain: number;
+  durationSeconds: number;
+};
+
+/**
+ * Goal roars take priority over a nearby shot/save sting. A spacing filter
+ * must never mute the decisive goal just because its shot fired first.
+ */
+export function planCrowdReactionCues(events: SportEvent[], clipDuration: number): CrowdReactionCue[] {
+  const candidates = events.filter(event => event.confidence >= 0.7 &&
+    Number.isFinite(event.timestampSeconds) && event.timestampSeconds >= 0 &&
+    event.timestampSeconds < clipDuration - 0.1)
+    .map(event => ({ event, kind: event.kind.toLowerCase().replace(/[_-]/g, " ").trim() }))
+    .filter(({ kind }) => /^(goal|goal scored|shot|shot on target|shot on goal|save|goalkeeper save|shot saved|shot blocked|bicycle kick|overhead kick)$/.test(kind))
+    .sort((a, b) => a.event.timestampSeconds - b.event.timestampSeconds);
+  const goals = candidates.filter(({ kind }) => /^(goal|goal scored)$/.test(kind))
+    .filter((item, index, all) => index === 0 ||
+      item.event.timestampSeconds - all[index - 1].event.timestampSeconds > 2);
+  const result: CrowdReactionCue[] = goals.map(({ event }) => ({
+    startSeconds: event.timestampSeconds, kind: "goal", gain: 0.8,
+    durationSeconds: Math.min(6, clipDuration - event.timestampSeconds),
+  }));
+  for (const { event, kind } of candidates) {
+    if (/^(goal|goal scored)$/.test(kind)) continue;
+    if (result.some(cue => Math.abs(cue.startSeconds - event.timestampSeconds) < 3)) continue;
+    result.push({ startSeconds: event.timestampSeconds, kind: "action", gain: 0.4,
+      durationSeconds: Math.min(2.2, clipDuration - event.timestampSeconds) });
   }
-  return spaced;
+  return result.sort((a, b) => a.startSeconds - b.startSeconds);
 }

@@ -6,7 +6,7 @@ import {
   type CommentarySegment,
 } from "@workspace/db";
 import { and, eq, inArray, lt } from "drizzle-orm";
-import { access, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { logger } from "./logger";
 import { queueVerifiedPaidCommentaryJobs, refreshPendingCommentaryPayments } from "./commentaryPayments";
@@ -18,7 +18,7 @@ import {
   privateObjectExists,
   uploadLocalFileToPrivateStorage,
 } from "./commentaryStorage";
-import { BROADCAST_VOICE_VERSION, planCrowdReactions } from "./broadcastAudio";
+import { BROADCAST_VOICE_VERSION, planCrowdReactionCues } from "./broadcastAudio";
 import { goalCry } from "./goalPerformance";
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import { fitAdaptiveVoiceTracks } from "./adaptiveVoiceTracks";
@@ -39,6 +39,7 @@ import {
 } from "./mediaTools";
 import {
   MAX_TEMPO_FACTOR,
+  acceptVoiceTempo,
   MIN_SLOT_SECONDS,
   countWords,
   shortenedWordBudget,
@@ -349,7 +350,9 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         sourcePath,
         path.join(workDir, "frames"),
       );
-      let events = await analyzeFootballFrames(
+      let events: typeof loaded.job.events;
+      try {
+        events = await analyzeFootballFrames(
         frames,
         loaded.upload.durationSeconds,
         (completed, total) => {
@@ -363,7 +366,16 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
           playerCue: loaded.job.playerCue,
           focusNote: loaded.job.focusNote,
         },
+        undefined,
+        signal,
       );
+      } catch (error) {
+        if (signal.aborted || !loaded.upload.footballCheck?.passed ||
+          !loaded.upload.footballCheck.events.length) throw error;
+        events = loaded.upload.footballCheck.events;
+        logger.warn({ jobId, errorName: errorName(error) },
+          "Detailed analysis unavailable; using verified pre-payment observations");
+      }
       if (events.length === 0) {
         // The customer paid after a successful pre-payment check. Narrate the
         // moments that check actually saw rather than refusing the clip.
@@ -453,12 +465,12 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         durationSeconds: loaded.upload.durationSeconds,
         hasAudio: (await probeVideo(sourcePath)).hasAudio,
         ambiencePath: serverAudioAssetPath("stadiumCrowdLoop"),
-        reactionTracks: planCrowdReactions(
+        reactionTracks: planCrowdReactionCues(
           loaded.job.events,
           loaded.upload.durationSeconds,
-        ).map((startSeconds) => ({
+        ).map((cue) => ({
+            ...cue,
             path: serverAudioAssetPath("crowdReaction"),
-            startSeconds,
           })),
       });
       await updateJob(jobId, {
@@ -605,10 +617,24 @@ export async function makeAudioTracks({
     },
   });
 
+  // Measured production diagnostics, never marketed as a listening score.
+  const speechSeconds = fitted.reduce((total, line) => total + line.duration, 0);
+  let cursor = 0;
+  let longestGapSeconds = 0;
+  for (const line of fitted) {
+    longestGapSeconds = Math.max(longestGapSeconds, line.segment.startSeconds - cursor);
+    cursor = line.segment.startSeconds + line.duration;
+  }
+  longestGapSeconds = Math.max(longestGapSeconds, clipDuration - cursor);
+  logger.info({ jobId, speechRatio: Number((speechSeconds / clipDuration).toFixed(3)),
+    longestGapSeconds: Number(longestGapSeconds.toFixed(2)), omitted: omitted.length, recovered,
+    goalCalls: fitted.filter(line => line.segment.delivery.startsWith("CONFIRMED_GOAL_CALL")).length },
+  "Measured commentary coverage");
+
   if (omitted.length > 0 || degraded.length > 0) {
     logger.warn(
       { jobId, omitted, degraded, kept: fitted.length, total: segments.length, recovered },
-      "Voice timing adapted; essential names and goal calls verified",
+      "Voice timing adapted; spoken names verified, goal omissions listed in degradation",
     );
   }
 
@@ -621,11 +647,12 @@ export async function makeAudioTracks({
 
 /**
  * Fits one line into its real speaking window. Ladder:
- * 1. synthesize as written; 2. gentle speed-up (≤18%);
+ * 1. synthesize as written; 2. gentle speed-up (≤8%);
  * 3. rewrite shorter using the voice's measured pace, then repeat;
- * 4. omit the line rather than failing the whole clip.
+ * 4. at the final recovery only, allow up to 18% speed-up;
+ * 5. omit the line rather than failing the whole clip.
  */
-async function fitLineToSlot({
+export async function fitLineToSlot({
   language,
   jobId,
   workDir,
@@ -652,6 +679,7 @@ async function fitLineToSlot({
   const outputPath = path.join(workDir, `speech-${index}.mp3`);
   const metadataPath = path.join(workDir, `speech-${index}.json`);
   const rawPath = path.join(workDir, `speech-${index}-raw.mp3`);
+  const reservePath = path.join(workDir, `speech-${index}-reserve.mp3`);
 
   const cached = await readCachedLine(outputPath, metadataPath, {
     language,
@@ -688,6 +716,26 @@ async function fitLineToSlot({
   } catch { /* No valid timing omission was cached. */ }
 
   let text = segment.spokenText.trim();
+  let lastResort: { text: string; tempo: number } | null = null;
+  const finishTake = async (spokenText: string, tempo: number): Promise<FittedLine | null> => {
+    if (tempo === 1) {
+      await rename(rawPath, outputPath);
+    } else {
+      await changeAudioTempo(rawPath, outputPath, tempo);
+      await rm(rawPath, { force: true });
+    }
+    const duration = await probeAudioDuration(outputPath);
+    if (!(duration > 0 && duration <= slotSeconds)) return null;
+    await writeFile(metadataPath, JSON.stringify({
+      version: VOICE_CACHE_VERSION, language, voiceId, personality,
+      delivery: segment.delivery, sourceText: segment.spokenText, spokenText,
+    }));
+    await rm(reservePath, { force: true }).catch(() => undefined);
+    return {
+      path: outputPath, duration,
+      segment: { ...segment, spokenText, targetDurationSeconds: round2(duration) },
+    };
+  };
   for (let attempt = 0; attempt <= MAX_SHORTEN_ATTEMPTS; attempt += 1) {
     await checkActive();
     await writeFile(
@@ -705,39 +753,16 @@ async function fitLineToSlot({
 
     const tempo = tempoFactorToFit(rawDuration, slotSeconds);
     if (tempo !== null) {
-      if (tempo === 1) {
-        await rename(rawPath, outputPath);
-      } else {
-        await changeAudioTempo(rawPath, outputPath, tempo);
-        await rm(rawPath, { force: true });
-      }
-      const duration = await probeAudioDuration(outputPath);
-      if (duration > 0 && duration <= slotSeconds) {
-        await writeFile(
-          metadataPath,
-          JSON.stringify({
-            version: VOICE_CACHE_VERSION,
-            language,
-            voiceId,
-            personality,
-            delivery: segment.delivery,
-            sourceText: segment.spokenText,
-            spokenText: text,
-          }),
-        );
-        return {
-          ok: true,
-          value: {
-            path: outputPath,
-            duration,
-            segment: {
-              ...segment,
-              spokenText: text,
-              targetDurationSeconds: round2(duration),
-            },
-          },
-        };
-      }
+      // Keep a viable take before attempting rewrites. A one-word call, a
+      // names-only line or an unavailable rewriter must not skip the final
+      // recovery option or require another billable synthesis.
+      await copyFile(rawPath, reservePath);
+      lastResort = { text, tempo };
+    }
+    if (acceptVoiceTempo(tempo, attempt === MAX_SHORTEN_ATTEMPTS ||
+      segment.delivery.startsWith("CONFIRMED_GOAL_CALL")) && tempo !== null) {
+      const value = await finishTake(text, tempo);
+      if (value) return { ok: true, value };
     }
 
     if (attempt === MAX_SHORTEN_ATTEMPTS) break;
@@ -778,6 +803,13 @@ async function fitLineToSlot({
     }
   }
 
+  if (lastResort) {
+    await checkActive();
+    await copyFile(reservePath, rawPath);
+    const value = await finishTake(lastResort.text, lastResort.tempo);
+    if (value) return { ok: true, value };
+  }
+  await rm(reservePath, { force: true }).catch(() => undefined);
   await rm(rawPath, { force: true }).catch(() => undefined);
   await rm(outputPath, { force: true }).catch(() => undefined);
   await writeFile(metadataPath, JSON.stringify({
