@@ -14,7 +14,7 @@ import {
   useDeleteCommentaryJob, useRetryCommentaryJob, useRegenerateCommentaryJob,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Activity, ArrowDownToLine, ArrowLeft, ArrowUpRight, Check, ChevronDown, Clapperboard, FileVideo2, Headphones, LoaderCircle, Mic, Pause, Play, RefreshCw, Sparkles, Star, Trash2, UploadCloud, Users } from 'lucide-react';
+import { Activity, ArrowDownToLine, ArrowLeft, ArrowUpRight, Check, ChevronDown, Clapperboard, FileVideo2, Headphones, LoaderCircle, Mic, Pause, Play, RefreshCw, Share, Sparkles, Star, Trash2, UploadCloud, Users } from 'lucide-react';
 
 const queryClient = new QueryClient();
 
@@ -325,6 +325,52 @@ function StatusTag({ status }: { status: string }) {
   return <span className={`rounded px-2 py-1 text-[9px] font-bold uppercase tracking-[.09em] ${cls}`}>{status}</span>;
 }
 
+function supportsVideoFileShare() {
+  if (typeof window === 'undefined' || !window.isSecureContext || typeof File === 'undefined') return false;
+  if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return false;
+  try {
+    return navigator.canShare({ files: [new File(['video'], 'clip.mp4', { type: 'video/mp4' })] });
+  } catch {
+    return false;
+  }
+}
+
+function getVideoDownloadUrl(videoUrl: string) {
+  const url = new URL(videoUrl, window.location.href);
+  url.searchParams.set('download', '1');
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+function getCommentaryFileName(fileName: string) {
+  const base = fileName
+    .replace(/\.[^.]+$/, '')
+    .normalize('NFKD')
+    .replace(/[^a-z0-9_-]+/gi, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return `${base || 'star-player'}-commentary.mp4`;
+}
+
+function getDownloadGuidance() {
+  const userAgent = navigator.userAgent;
+  if (/iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && navigator.maxTouchPoints > 1)) {
+    return 'After downloading, open the video in Files, tap Share, then choose Save Video.';
+  }
+  if (/Android/i.test(userAgent)) {
+    return 'After downloading, open the video and choose a save or gallery option if available.';
+  }
+  return 'This browser cannot share video files. Download the MP4 to save it on your device.';
+}
+
+function getPhoneSaveLabel() {
+  const userAgent = navigator.userAgent;
+  if (/iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && navigator.maxTouchPoints > 1)) {
+    return 'Save to Photos';
+  }
+  if (/Android/i.test(userAgent)) return 'Save to phone';
+  return 'Share video';
+}
+
 function JobDetail() {
   const { jobId = '' } = useParams<{ jobId: string }>();
   const qc = useQueryClient();
@@ -345,11 +391,62 @@ function JobDetail() {
   const [playerCue, setPlayerCue] = useState('');
   const [focusNote, setFocusNote] = useState('');
   const [error, setError] = useState('');
+  const [fileShareSupported] = useState(supportsVideoFileShare);
+  const [savingVideo, setSavingVideo] = useState(false);
+  const [preparedVideo, setPreparedVideo] = useState<File | null>(null);
+  const [needsShareTap, setNeedsShareTap] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('');
   const job = jobQuery.data;
   const voices = (voicesQuery.data?.voices ?? []).filter(voice => voice.languages.includes(language));
   const selectedVoice = voices.some(voice => voice.voiceId === voiceId) ? voiceId : voices[0]?.voiceId || '';
   const selectedVoiceObj = voices.find(voice => voice.voiceId === selectedVoice);
   const busy = del.isPending || retry.isPending || regenerate.isPending;
+  const saveToPhone = async () => {
+    if (!job?.resultVideoUrl || !fileShareSupported || savingVideo) return;
+    setSavingVideo(true);
+    setSaveStatus(preparedVideo ? 'Opening your phone’s share options…' : 'Preparing your video…');
+    try {
+      let file = preparedVideo;
+      if (!file) {
+        const response = await fetch(job.resultVideoUrl, { credentials: 'same-origin' });
+        if (!response.ok) throw new Error('VIDEO_DOWNLOAD_FAILED');
+        const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+        if (!contentType?.startsWith('video/')) throw new Error('INVALID_VIDEO_RESPONSE');
+        const video = await response.blob();
+        if (!video.size) throw new Error('EMPTY_VIDEO');
+        file = new File([video], getCommentaryFileName(job.fileName), {
+          type: contentType === 'application/octet-stream' ? 'video/mp4' : contentType,
+        });
+        setPreparedVideo(file);
+      }
+
+      if (!navigator.canShare?.({ files: [file] })) {
+        setNeedsShareTap(false);
+        setSaveStatus('This browser cannot share video files. Use Download video below.');
+        return;
+      }
+
+      await navigator.share({ files: [file], title: 'Star Player AI video' });
+      setNeedsShareTap(false);
+      setSaveStatus('Share sheet closed. If you chose Save Video, it should be in Photos.');
+    } catch (shareError) {
+      const name = shareError && typeof shareError === 'object' && 'name' in shareError
+        ? String((shareError as { name?: unknown }).name ?? '')
+        : '';
+      if (name === 'AbortError') {
+        setNeedsShareTap(false);
+        setSaveStatus('Share cancelled. Your video is ready if you want to try again.');
+      } else if (name === 'NotAllowedError' || name === 'TypeError') {
+        setNeedsShareTap(true);
+        setSaveStatus('Your video is ready. Tap Continue to open your phone’s share options.');
+      } else {
+        setNeedsShareTap(false);
+        setSaveStatus('Could not prepare the share. Use Download video below, or try again.');
+      }
+    } finally {
+      setSavingVideo(false);
+    }
+  };
   const refreshLists = async () => Promise.all([
     qc.invalidateQueries({ queryKey: getListCommentaryJobsQueryKey({ limit: 20 }) }),
     qc.invalidateQueries({ queryKey: getGetCommentarySummaryQueryKey() }),
@@ -443,7 +540,18 @@ function JobDetail() {
           <div className="grid grid-cols-3 divide-x divide-[#22362b] border-t border-[#22362b]">
             <Meta label="Duration" value={formatDuration(job.durationSeconds)} /><Meta label="Resolution" value={job.width && job.height ? `${job.width}×${job.height}` : '—'} /><Meta label="Frame rate" value={job.frameRate ? `${job.frameRate} fps` : '—'} />
           </div>
-          {job.resultVideoUrl && <a href={job.resultVideoUrl} download className="btn-secondary flex h-12 items-center justify-center gap-2 border-t border-[#22362b] text-sm font-bold"><ArrowDownToLine size={17} /> Download video</a>}
+          {job.status === 'completed' && job.resultVideoUrl && <div className="border-t border-[#22362b] p-4">
+            {fileShareSupported && <>
+              <button type="button" data-testid="button-save-to-phone" onClick={saveToPhone} disabled={savingVideo} className="btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold disabled:cursor-wait disabled:opacity-70">
+                {savingVideo ? <LoaderCircle size={17} className="animate-spin" /> : <Share size={17} />}
+                {savingVideo ? (preparedVideo ? 'Opening share options…' : 'Preparing video…') : needsShareTap ? 'Continue to save' : getPhoneSaveLabel()}
+              </button>
+              <p className="mt-2 text-center text-xs leading-5 text-[#93a598]">Choose Save Video on iPhone or a save/gallery option on Android.</p>
+              {saveStatus && <p role="status" aria-live="polite" className="mt-2 text-center text-xs leading-5 text-[#cfe0d3]">{saveStatus}</p>}
+            </>}
+            {!fileShareSupported && <p className="mb-3 text-center text-xs leading-5 text-[#93a598]">{getDownloadGuidance()}</p>}
+            <a href={getVideoDownloadUrl(job.resultVideoUrl)} download className={`btn-secondary flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-bold ${fileShareSupported ? 'mt-3' : ''}`}><ArrowDownToLine size={17} /> {fileShareSupported ? 'Download instead' : 'Download video'}</a>
+          </div>}
         </section>
         {voicesQuery.isError && <InlineError message={`Voices unavailable: ${friendlyError(voicesQuery.error)}`} />}
       </div>
