@@ -12,8 +12,6 @@ tags:
     description: Health operations
   - name: commentary
     description: Football clip analysis and commentary jobs
-  - name: Auth
-    description: Browser and mobile authentication endpoints
 paths:
   /healthz:
     get:
@@ -239,82 +237,6 @@ paths:
                 $ref: "#/components/schemas/CommentaryJob"
         "404":
           description: Source job not found
-  /auth/user:
-    get:
-      operationId: getCurrentAuthUser
-      tags: [Auth]
-      summary: Get the currently authenticated user
-      responses:
-        "200":
-          description: Auth status
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthUserEnvelope"
-  /login:
-    get:
-      operationId: beginBrowserLogin
-      tags: [Auth]
-      summary: Start browser sign-in
-      parameters:
-        - name: returnTo
-          in: query
-          required: false
-          schema: { type: string }
-      responses:
-        "302":
-          description: Redirect to sign-in
-  /callback:
-    get:
-      operationId: handleBrowserLoginCallback
-      tags: [Auth]
-      summary: Complete browser sign-in
-      responses:
-        "302":
-          description: Redirect after sign-in
-  /logout:
-    get:
-      operationId: logoutBrowserSession
-      tags: [Auth]
-      summary: Clear the browser session
-      parameters:
-        - name: returnTo
-          in: query
-          required: false
-          schema: { type: string }
-      responses:
-        "302":
-          description: Redirect after sign-out
-  /mobile-auth/token-exchange:
-    post:
-      operationId: exchangeMobileAuthorizationCode
-      tags: [Auth]
-      summary: Exchange a mobile authorization code
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/MobileTokenExchangeRequest"
-      responses:
-        "200":
-          description: Session created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MobileTokenExchangeSuccess"
-  /mobile-auth/logout:
-    post:
-      operationId: logoutMobileSession
-      tags: [Auth]
-      summary: Delete a mobile session
-      responses:
-        "200":
-          description: Logout processed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LogoutSuccess"
 components:
   schemas:
     HealthStatus:
@@ -515,40 +437,4 @@ components:
         targetDurationSeconds: { type: number }
         spokenText: { type: string }
         delivery: { type: string }
-    AuthUser:
-      type: object
-      required: [id, email, firstName, lastName, profileImageUrl]
-      properties:
-        id: { type: string }
-        email: { type: ["string", "null"], format: email }
-        firstName: { type: ["string", "null"] }
-        lastName: { type: ["string", "null"] }
-        profileImageUrl: { type: ["string", "null"] }
-    AuthUserEnvelope:
-      type: object
-      required: [user]
-      properties:
-        user:
-          oneOf:
-            - $ref: "#/components/schemas/AuthUser"
-            - type: "null"
-    MobileTokenExchangeRequest:
-      type: object
-      required: [code, code_verifier, redirect_uri, state]
-      properties:
-        code: { type: string, minLength: 1 }
-        code_verifier: { type: string, minLength: 1 }
-        redirect_uri: { type: string, minLength: 1, format: uri }
-        state: { type: string, minLength: 1 }
-        nonce: { type: string, minLength: 1 }
-    MobileTokenExchangeSuccess:
-      type: object
-      required: [token]
-      properties:
-        token: { type: string }
-    LogoutSuccess:
-      type: object
-      required: [success]
-      properties:
-        success: { type: boolean, const: true }
 

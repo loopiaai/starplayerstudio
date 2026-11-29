@@ -15,6 +15,7 @@ _Replace the heading above with the project's name, and this line with one sente
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - API: Express 5
+- Authentication: Replit-managed Clerk, with cookie-only web sessions and branded `/sign-in` and `/sign-up` pages.
 - DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
@@ -25,6 +26,10 @@ _Replace the heading above with the project's name, and this line with one sente
 _Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
 
 ## Architecture decisions
+
+- Clerk owns identity and sessions. The local users table owns application data; keep it, the legacy sessions table, and all ownership foreign keys intact.
+- Preserve migrated account ownership by resolving the original ID bridge from verified `sessionClaims.userId`, never Clerk's native `auth.userId`. Provision new local rows on the first protected request, without copying nullable identity fields.
+- Browser API requests use the generated client or its shared `customFetch`; never attach bearer tokens on web. Sign-out uses Clerk's client SDK and returns home.
 
 _Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
 

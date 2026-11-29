@@ -6,9 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export * from './authUser';
-export * from './authUserEnvelope';
-export * from './beginBrowserLoginParams';
 export * from './commentaryJob';
 export * from './commentaryJobFocusMode';
 export * from './commentaryJobInput';
@@ -39,10 +36,6 @@ export * from './commentaryVoiceList';
 export * from './commentaryVoicePreviewUrls';
 export * from './healthStatus';
 export * from './listCommentaryJobsParams';
-export * from './logoutBrowserSessionParams';
-export * from './logoutSuccess';
-export * from './mobileTokenExchangeRequest';
-export * from './mobileTokenExchangeSuccess';
 export * from './sportEvent';
 export * from './sportEventActorRole';
 export * from './sportEventRecipientRole';

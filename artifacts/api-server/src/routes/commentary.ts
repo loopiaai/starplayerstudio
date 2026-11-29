@@ -27,7 +27,8 @@ import {
   db,
 } from "@workspace/db";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
-import { Router, type NextFunction, type Request, type Response } from "express";
+import { Router, type Request, type Response } from "express";
+import { requireAuth } from "../middlewares/requireAuth";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -797,18 +798,6 @@ router.delete(
   },
 );
 
-function requireAuth(
-  request: Request,
-  response: Response,
-  next: NextFunction,
-): void {
-  if (!request.isAuthenticated()) {
-    response.status(401).json({ message: "Sign in to access the private testing studio." });
-    return;
-  }
-  next();
-}
-
 async function discardUploadIntent(id: string, objectPath: string): Promise<void> {
   // Keep the record until its signed PUT URL has expired: a client may still
   // recreate the staged object, so cleanup must retain the path for that window.
@@ -923,8 +912,8 @@ function isUuid(value: unknown): value is string {
 }
 
 function authenticatedOwner(request: Request): string {
-  if (!request.isAuthenticated()) throw new Error("AUTH_REQUIRED");
-  return request.user.id;
+  if (!request.dbUser) throw new Error("AUTH_REQUIRED");
+  return request.dbUser.id;
 }
 
 function getErrorName(error: unknown): string {

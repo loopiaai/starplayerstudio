@@ -6,13 +6,15 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { LanguageSelect, languageLabel, type CommentaryLanguage } from '@/components/commentary-language';
 import { CreationStages } from '@/components/creation-stages';
 import NotFound from '@/pages/not-found';
-import { Route, Switch, useLocation, useParams, Link, Router as WouterRouter } from 'wouter';
-import { useAuth } from '@workspace/replit-auth-web';
+import { Route, Switch, Redirect, useLocation, useParams, Link, Router as WouterRouter } from 'wouter';
+import { useAuth, useUser, useClerk } from '@clerk/react';
+import { StudioClerkProvider, SignInPage, SignUpPage, basePath } from '@/components/clerk-auth';
 import {
   useRequestCommentaryUpload, useCompleteCommentaryUpload, useListCommentaryJobs, getListCommentaryJobsQueryKey,
   useCreateCommentaryJob, getGetCommentarySummaryQueryKey,
   useListCommentaryVoices, useGetCommentaryJob, getGetCommentaryJobQueryKey,
   useDeleteCommentaryJob, useRetryCommentaryJob, useRegenerateCommentaryJob, useRenameCommentaryJob,
+  customFetch, useGetCommentarySummary, ApiError,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Activity, ArrowDownToLine, ArrowLeft, ArrowUpRight, Check, ChevronDown, Clapperboard, FileVideo2, Headphones, LoaderCircle, Mic, Pause, Pencil, Play, RefreshCw, Share, Sparkles, Star, Trash2, UploadCloud, Users } from 'lucide-react';
@@ -40,13 +42,13 @@ type FocusMode = typeof focusModes[number]['id'];
 type PlayerRole = typeof playerRoles[number]['id'];
 
 function AuthGate() {
-  const { login } = useAuth();
+  const [, navigate] = useLocation();
   return <main className="shell min-h-[100dvh] grid place-items-center p-6">
     <div className="panel fade-up max-w-md p-8 text-center">
       <Brand />
       <h1 className="display mt-10 text-5xl font-extrabold leading-[.9]">Your clip.<br /><span className="text-[#d4f24a]">Big-match commentary.</span></h1>
       <p className="mt-4 text-sm leading-6 text-[#b4c2b8]">AI-powered football commentary turns your clip into a big-match moment starring the player or team you care about. Sign in to get started.</p>
-      <button data-testid="button-login" onClick={login} className="btn-primary mt-7 flex h-12 w-full items-center justify-center gap-2 rounded-xl px-5"><ArrowUpRight size={17} /> Sign in to continue</button>
+      <button data-testid="button-login" onClick={() => navigate('/sign-in')} className="btn-primary mt-7 flex h-12 w-full items-center justify-center gap-2 rounded-xl px-5"><ArrowUpRight size={17} /> Sign in to continue</button>
     </div>
   </main>;
 }
@@ -59,13 +61,14 @@ function Brand() {
 }
 
 function Header() {
-  const { user, logout } = useAuth();
-  const label = user?.firstName ? `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}` : user?.email || '';
+  const { user } = useUser();
+  const { signOut } = useClerk();
+  const label = user?.firstName ? `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}` : user?.primaryEmailAddress?.emailAddress || '';
   return <header className="topbar sticky top-0 z-20 flex items-center justify-between px-4 sm:px-8">
     <Brand />
     <div className="flex items-center gap-3">
       {label && <span className="hidden max-w-40 truncate text-xs text-[#a5b6aa] sm:block">{label}</span>}
-      <button data-testid="button-logout" onClick={logout} className="btn-secondary min-h-10 rounded-lg px-3 text-xs font-bold">Sign out</button>
+      <button data-testid="button-logout" onClick={() => signOut({ redirectUrl: basePath || '/' })} className="btn-secondary min-h-10 rounded-lg px-3 text-xs font-bold">Sign out</button>
     </div>
   </header>;
 }
@@ -179,12 +182,12 @@ function Home() {
       });
       setUploadingBytes(true);
       try {
-        const put = await fetch(session.uploadURL, {
+        await customFetch(session.uploadURL, {
           method: 'PUT',
+          credentials: 'omit',
           headers: { 'Content-Type': file.type.toLowerCase() },
           body: file,
         });
-        if (!put.ok) throw new Error('The video upload did not finish. Please try again.');
       } finally {
         setUploadingBytes(false);
       }
@@ -284,7 +287,7 @@ function Home() {
         </div>
       </section>
 
-      <section className="mt-14" aria-labelledby="previous-heading">
+      <section className="mt-14" aria-labelledby="previous-heading" data-testid={jobsQuery.isSuccess ? 'clips-loaded' : undefined}>
         <div className="mb-4 flex items-end justify-between">
           <h2 id="previous-heading" className="display text-3xl font-bold">Your previous clips</h2>
           {jobs.length > 0 && <span className="text-xs text-[#83968a]">{jobs.length} {jobs.length === 1 ? 'clip' : 'clips'}</span>}
@@ -428,11 +431,9 @@ function JobDetail() {
     try {
       let file = preparedVideo;
       if (!file) {
-        const response = await fetch(job.resultVideoUrl, { credentials: 'same-origin' });
-        if (!response.ok) throw new Error('VIDEO_DOWNLOAD_FAILED');
-        const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+        const video = await customFetch<Blob>(job.resultVideoUrl, { credentials: 'same-origin', responseType: 'blob' });
+        const contentType = video.type.split(';')[0].trim().toLowerCase();
         if (!contentType?.startsWith('video/')) throw new Error('INVALID_VIDEO_RESPONSE');
-        const video = await response.blob();
         if (!video.size) throw new Error('EMPTY_VIDEO');
         file = new File([video], getCommentaryFileName(job.displayName), {
           type: contentType === 'application/octet-stream' ? 'video/mp4' : contentType,
@@ -515,7 +516,7 @@ function JobDetail() {
             <div className="flex gap-2"><button data-testid="button-save-clip-name" disabled={!clipName.trim() || rename.isPending} className="btn-primary min-h-11 rounded-lg px-4 text-xs font-bold">{rename.isPending ? 'Saving…' : 'Save name'}</button><button type="button" disabled={rename.isPending} onClick={() => { setEditingName(false); setNameError(''); }} className="btn-secondary min-h-11 rounded-lg px-4 text-xs font-bold">Cancel</button></div>
             {nameError && <InlineError message={nameError} />}
           </form> : <>
-            <h1 className="display mt-1 break-words text-[clamp(2.1rem,6vw,4rem)] font-extrabold leading-[1]">{job.displayName}</h1>
+            <h1 data-testid="job-loaded-name" className="display mt-1 break-words text-[clamp(2.1rem,6vw,4rem)] font-extrabold leading-[1]">{job.displayName}</h1>
             <button type="button" data-testid="button-rename-clip" disabled={busy} onClick={() => { setClipName(job.displayName); setNameError(''); setEditingName(true); }} className="mt-2 inline-flex min-h-11 items-center gap-2 text-xs font-bold text-[#d4f24a]"><Pencil size={14} /> Edit clip name</button>
           </>}
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[#93a598]"><span>{personalityLabel(job.personality)} style</span><span className="h-1 w-1 rounded-full bg-[#3d5546]" /><span>{job.voiceName}</span><span className="h-1 w-1 rounded-full bg-[#3d5546]" /><span>{Number.isNaN(created.getTime()) ? '—' : created.toLocaleString()}</span></div></div>
@@ -601,21 +602,36 @@ function JobDetail() {
   </div>;
 }
 function Meta({ label, value }: { label: string; value: string }) { return <div className="px-3 py-3 text-center"><p className="eyebrow text-[8px]">{label}</p><p className="mono mt-1 text-[11px]">{value}</p></div>; }
-function Router() {
-  const { isLoading, isAuthenticated } = useAuth();
-  if (isLoading) return <main className="shell min-h-[100dvh] p-5"><div className="mx-auto max-w-6xl"><div className="h-[70px] animate-pulse border-b border-[#22362b]" /><div className="mt-10 h-24 w-2/3 animate-pulse rounded bg-[#16261c]" /><div className="mt-8 grid gap-4 sm:grid-cols-4"><div className="h-24 animate-pulse rounded-xl bg-[#132219]" /><div className="h-24 animate-pulse rounded-xl bg-[#132219]" /><div className="h-24 animate-pulse rounded-xl bg-[#132219]" /><div className="h-24 animate-pulse rounded-xl bg-[#132219]" /></div></div></main>;
-  if (!isAuthenticated) return <AuthGate />;
+function AuthenticatedStudio() {
+  const summary = useGetCommentarySummary({ query: { retry: false } });
+  if (summary.isPending) return <main className="shell min-h-[100dvh] p-8" role="status">Loading your studio…</main>;
+  if (summary.isError) return <div className="shell min-h-[100dvh]"><Header /><main className="panel mx-auto mt-12 max-w-md p-8" role="alert">
+    <h1 className="text-xl font-bold">{summary.error instanceof ApiError && [401, 403].includes(summary.error.status) ? 'Studio access unavailable' : 'Could not load your studio'}</h1>
+    <p className="mt-3">{friendlyError(summary.error)}</p>
+    <button className="btn-secondary mt-4 rounded-lg p-3" onClick={() => summary.refetch()}>Try again</button>
+  </main></div>;
   return (
     // Keep a shared shell (sidebar, navbar) outside the boundary so it
     // survives a page crash.
     <RoutedErrorBoundary>
       <Switch>
-        <Route path="/" component={Home} />
+        <Route path="/" ><Redirect to="/studio" /></Route>
+        <Route path="/studio" component={Home} />
         <Route path="/jobs/:jobId" component={JobDetail} />
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>
   );
+}
+
+function StudioRoutes() {
+  const { isLoaded, isSignedIn } = useAuth();
+  if (!isLoaded) return <main className="shell min-h-[100dvh] p-8" role="status">Loading…</main>;
+  return <Switch>
+    <Route path="/sign-in/*?" component={SignInPage} />
+    <Route path="/sign-up/*?" component={SignUpPage} />
+    <Route>{isSignedIn ? <AuthenticatedStudio /> : <AuthGate />}</Route>
+  </Switch>;
 }
 
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
@@ -627,8 +643,8 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-          <Router />
+        <WouterRouter base={basePath}>
+          <StudioClerkProvider><StudioRoutes /></StudioClerkProvider>
         </WouterRouter>
         <Toaster />
       </TooltipProvider>
