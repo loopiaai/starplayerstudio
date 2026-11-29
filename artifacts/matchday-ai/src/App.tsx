@@ -273,13 +273,8 @@ function Home() {
             <span className="block text-sm font-bold">I own this clip or have permission to upload it.</span>
           </label>
           <details className="disclosure rounded-xl px-4 py-3 text-xs leading-5 text-[#9fb0a4]" data-testid="details-data-handling">
-            <summary className="cursor-pointer select-none font-semibold text-[#cfe0d3]">How your clip is handled</summary>
-            <ul className="mt-2 list-disc space-y-1 pl-4">
-              <li>Your clip is sent to third-party AI services to analyse the play, write the commentary and create the voice.</li>
-              <li>The final video is made by a rendering service that keeps a temporary public link for up to 24 hours. We download the result straight away and never show you that link.</li>
-              <li>Your original and finished clips are stored privately and are available only to your signed-in account. They expire 7 days after the original upload; a new variation does not extend that period. Expired files are removed during automatic cleanup. Save anything you want to keep.</li>
-              <li>You can delete a clip at any time. Copies held by the outside services follow their own retention rules.</li>
-            </ul>
+            <summary className="cursor-pointer select-none font-semibold text-[#cfe0d3]">Your clip and privacy</summary>
+            <p className="mt-2">We use AI and video partners to create your commentary video. Your original and finished clips stay private in your account and are deleted after 7 days; you can delete them sooner. During rendering, our video partner may create a temporary public link for up to 24 hours. Partner copies follow their own retention rules.</p>
           </details>
           {error && <InlineError message={error} />}
           <button data-testid="button-start-processing" onClick={startJob} disabled={pending || checkingClip || !file || !namesReady || !selectedVoice || !rights || voicesQuery.isError} className="btn-primary flex h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-base">
