@@ -285,6 +285,7 @@ async function processJob(jobId: string): Promise<void> {
           | "savage",
         clipDuration: loaded.upload.durationSeconds,
         requiredNames: suppliedNames(loaded.job.playerName, loaded.job.teamName),
+        primaryPlayerName: focusMode === "player" ? loaded.job.playerName : null,
         events: loaded.job.events,
       });
 
@@ -403,6 +404,7 @@ export async function makeAudioTracks({
   personality,
   clipDuration,
   requiredNames,
+  primaryPlayerName = null,
   events = [],
   checkActive = () => assertJobStillProcessing(jobId),
   onProgress = (completed: number, total: number) => updateJob(jobId, {
@@ -417,12 +419,13 @@ export async function makeAudioTracks({
   personality: "professional" | "epic" | "hilarious" | "savage";
   clipDuration: number;
   requiredNames: string[];
+  primaryPlayerName?: string | null;
   events?: import("@workspace/db").SportEvent[];
   checkActive?: () => Promise<void>;
   onProgress?: (completed: number, total: number) => Promise<void>;
 }): Promise<Array<{ path: string; startSeconds: number; segment: CommentarySegment }>> {
   const { lines: fitted, omitted, recovered } = await fitAdaptiveVoiceTracks({
-    segments, clipDuration, requiredNames, language, voiceId, events, onProgress,
+    segments, clipDuration, requiredNames, primaryPlayerName, language, voiceId, events, onProgress,
     fit: async (slot, protectedNames) => {
       await checkActive();
       return fitLineToSlot({ language, jobId, workDir, slot, voiceId, personality, protectedNames, checkActive });

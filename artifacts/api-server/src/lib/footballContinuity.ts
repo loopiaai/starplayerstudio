@@ -23,16 +23,17 @@ export function overviewFrames(frames: VideoFrame[]): VideoFrame[] {
 export function groundFootballEvents(
   events: SportEvent[],
   duration: number,
-  subjectConfidence: number,
   focusMode: "team" | "player" = "player",
 ): SportEvent[] {
   const result: SportEvent[] = [];
   for (const input of [...events].sort((a, b) => a.timestampSeconds - b.timestampSeconds)) {
     if (input.timestampSeconds < 0 || input.timestampSeconds >= duration || input.confidence < 0.55) continue;
     const attributionConfidence = focusMode === "player"
-      ? Math.min(input.attributionConfidence ?? 0, subjectConfidence)
+      ? input.attributionConfidence ?? 0
       : 0;
-    const identified = attributionConfidence >= 0.7 && Boolean(input.visualEvidence?.trim());
+    // Trust the frame-level event decision when it includes visual evidence.
+    // A lower confidence score is useful context, not a global veto.
+    const identified = focusMode === "player" && Boolean(input.visualEvidence?.trim());
     const event: SportEvent = {
       ...input,
       attributionConfidence,

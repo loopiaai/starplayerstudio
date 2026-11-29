@@ -21,20 +21,27 @@ export function ensurePersonalisation(
   language: CommentaryLanguage = "en",
 ): CommentarySegment[] {
   if (!names.length || !segments.length) return segments;
-  if (names.every((name) => segments.some((segment) => mentionsName(segment.spokenText, name)))) {
-    return segments;
-  }
+  const missing = names.filter((name) =>
+    !segments.some((segment) => mentionsName(segment.spokenText, name)));
+  if (!missing.length) return segments;
   if (segments[0].delivery.startsWith("CONFIRMED_GOAL_CALL")) {
-    // A goal at the very start must not be replaced by an introduction.
+    // Preserve the verified goal; append only names that the model omitted.
     return [{
       ...segments[0],
-      spokenText: `${segments[0].spokenText} ${names.join(". ")}.`,
+      spokenText: `${segments[0].spokenText} ${missing.join(". ")}.`,
+    }, ...segments.slice(1)];
+  }
+  const first = segments[0];
+  if (first.startSeconds === 0) {
+    return [{
+      ...first,
+      spokenText: `${missing.join(". ")}. ${first.spokenText}`,
     }, ...segments.slice(1)];
   }
   return [{
-    ...segments[0],
     startSeconds: 0,
-    spokenText: `${names.join(". ")}. ${highlightIntroduction(language)}`,
-    delivery: "bright, confident live match introduction, brisk and anticipatory",
-  }, ...segments.slice(1)];
+    targetDurationSeconds: Math.min(1.5, first.startSeconds),
+    spokenText: `${missing.join(". ")}. ${highlightIntroduction(language)}`,
+    delivery: "brief, natural highlight introduction",
+  }, ...segments];
 }

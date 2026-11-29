@@ -123,6 +123,38 @@ test("name recovery preserves the selected player's verified key contribution", 
   assert(result.lines.some(line => line.segment.spokenText === "What a save!" && line.segment.startSeconds === 3));
 });
 
+test("the model's chosen name moment is kept without a forced extra reception call", async () => {
+  const playerName = "Mandy";
+  const result = await run({
+    primaryPlayerName: playerName,
+    requiredNames: [playerName, "Southall Rangers"],
+    segments: [
+      line(0, "Ball forward!"),
+      line(1.5, "Ball forward, into space!"),
+      line(3.5, "Mandy takes it!", "FEATURED_PLAYER_MOMENT"),
+      line(4.55, "Into the box!"),
+      goal(6.5, "Gooooal! Southall Rangers!"),
+    ],
+    events: [{
+      kind: "reception", timestampSeconds: 3.5, confidence: 0.85,
+      actorRole: "featured", recipientRole: "unknown",
+      attributionConfidence: 0.68, visualEvidence: "The same selected attacker controls the pass in stride.",
+    }],
+    fit: async slot => {
+      const duration = slot.segment.delivery.startsWith("CONFIRMED_GOAL_CALL") ? 4.83
+          : slot.segment.startSeconds === 1.5 ? 1.83
+            : slot.segment.startSeconds === 4.55 ? 1.57 : 1.1;
+      return duration <= slot.slotSeconds ? success(slot, duration) : rejected;
+    },
+  });
+  verify(result.lines, 15.022589, [playerName, "Southall Rangers"]);
+  assert(result.lines.some(line =>
+    line.segment.delivery === "FEATURED_PLAYER_MOMENT" &&
+    line.segment.spokenText === "Mandy takes it!" &&
+    line.segment.startSeconds === 3.5));
+  assert(!result.lines.some(line => line.segment.delivery.startsWith("FEATURED_PLAYER_FIRST_TOUCH")));
+});
+
 for (const [voiceId, voice] of Object.entries(voiceCatalogue)) {
   for (const language of voice.languages ?? ["en"]) {
     for (const personality of ["professional", "epic", "hilarious", "savage"]) {

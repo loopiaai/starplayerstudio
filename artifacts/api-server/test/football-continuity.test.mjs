@@ -36,19 +36,28 @@ test("whole-clip guide includes beginning and end without unbounded image count"
   assert.equal(overview.at(-1), frames.at(-1));
   assert.deepEqual(overviewFrames(frames.slice(0, 4)), frames.slice(0, 4));
 });
-test("a confident featured reception remains attributable", () => {
-  assert.equal(groundFootballEvents([reception], 15, 0.95)[0].actorRole, "featured");
+test("the video model's evidenced featured role remains attributable", () => {
+  assert.equal(groundFootballEvents([reception], 15)[0].actorRole, "featured");
 });
-test("uncertain overview or missing evidence cannot produce named action attribution", () => {
-  assert.equal(groundFootballEvents([reception], 15, 0.69)[0].actorRole, "unknown");
-  assert.equal(groundFootballEvents([{ ...reception, visualEvidence: "" }], 15, 0.95)[0].actorRole, "unknown");
+test("a global overview score no longer caps clear local event attribution", () => {
+  const localEvent = { ...reception, attributionConfidence: 0.48 };
+  const [result] = groundFootballEvents([localEvent], 15);
+  assert.equal(result.actorRole, "featured");
+  assert.equal(result.attributionConfidence, 0.48);
+  assert.equal(groundFootballEvents([{ ...reception, visualEvidence: "" }], 15)[0].actorRole, "unknown");
+});
+test("uncertain player identity stays unknown even when the action itself is clear", () => {
+  const uncertain = { ...reception, actorRole: "unknown", attributionConfidence: 0.68 };
+  const [result] = groundFootballEvents([uncertain], 15);
+  assert.equal(result.confidence, 0.95);
+  assert.equal(result.actorRole, "unknown");
 });
 test("continuous visual evidence and an explicit cue can support the selected player", () => {
-  assert.equal(groundFootballEvents([reception], 15, 0.74)[0].actorRole, "featured");
+  assert.equal(groundFootballEvents([reception], 15)[0].actorRole, "featured");
 });
 test("passer and receiver roles stay separate across overlap deduplication", () => {
   const pass = { ...reception, kind: "pass", timestampSeconds: 1.5, actorRole: "other", recipientRole: "featured" };
-  const result = groundFootballEvents([pass, reception, { ...reception, timestampSeconds: 3.25, confidence: 0.8 }], 15, 0.95);
+  const result = groundFootballEvents([pass, reception, { ...reception, timestampSeconds: 3.25, confidence: 0.8 }], 15);
   assert.equal(result.length, 2);
   assert.equal(result[0].actorRole, "other");
   assert.equal(result[0].recipientRole, "featured");
@@ -56,10 +65,10 @@ test("passer and receiver roles stay separate across overlap deduplication", () 
   assert.equal(result[1].timestampSeconds, 3);
 });
 test("out-of-clip and low-confidence actions are removed", () => {
-  assert.deepEqual(groundFootballEvents([{ ...reception, confidence: 0.4 }, { ...reception, timestampSeconds: 15 }], 15, 0.95), []);
+  assert.deepEqual(groundFootballEvents([{ ...reception, confidence: 0.4 }, { ...reception, timestampSeconds: 15 }], 15), []);
 });
 test("team focus keeps the sequence but removes individual labels", () => {
-  const result = groundFootballEvents([reception], 15, 1, "team");
+  const result = groundFootballEvents([reception], 15, "team");
   assert.equal(result.length, 1);
   assert.equal(result[0].actorRole, "unknown");
   assert.equal(result[0].recipientRole, "unknown");

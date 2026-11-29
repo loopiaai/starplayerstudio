@@ -45,8 +45,18 @@ test("missing names receive an introduction without attributing an unverified ac
   const result = ensurePersonalisation(segments, ["Mandy", "Southall Rangers"]);
   assert.equal(result[0].startSeconds, 0);
   assert.equal(result[0].spokenText, "Mandy. Southall Rangers. Here we go!");
-  assert.deepEqual(result[1], segments[1]);
-  assert.equal(segments[0].spokenText, "Clearance upfield!");
+  assert.deepEqual(result[1], segments[0]);
+  assert.deepEqual(result[2], segments[1]);
+});
+test("a missing club name does not force the already-used player name into the opener", () => {
+  const segments = [
+    { startSeconds: 3, spokenText: "Mandy takes it!", targetDurationSeconds: 1, delivery: "key action" },
+    { startSeconds: 6, spokenText: "They score!", targetDurationSeconds: 1, delivery: "finish" },
+  ];
+  const result = ensurePersonalisation(segments, ["Mandy", "Southall Rangers"]);
+  assert.equal(result[0].spokenText, "Southall Rangers. Here we go!");
+  assert.deepEqual(result[1], segments[0]);
+  assert.equal(result[1].spokenText, "Mandy takes it!");
 });
 test("already personalised scripts and absent names are left alone", () => {
   const segments = [{ spokenText: "Mandy, Southall Rangers. Here we go!", startSeconds: 0 }];

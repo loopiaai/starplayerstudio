@@ -30,11 +30,12 @@ export function freeVoiceGaps(lines: FittedVoiceLine[], clipDuration: number): G
  * Only optional calls may be displaced; goal times and spoken names are protected.
  */
 export async function fitAdaptiveVoiceTracks({
-  segments, clipDuration, requiredNames, language, voiceId, events = [], fit, onProgress,
+  segments, clipDuration, requiredNames, primaryPlayerName = null, language, voiceId, events = [], fit, onProgress,
 }: {
   segments: CommentarySegment[];
   clipDuration: number;
   requiredNames: string[];
+  primaryPlayerName?: string | null;
   language: CommentaryLanguage;
   voiceId: string;
   events?: SportEvent[];
@@ -50,10 +51,9 @@ export async function fitAdaptiveVoiceTracks({
   const missingNames = () => names.filter(name => !lines.some(line => mentionsName(line.segment.spokenText, name)));
   const isEssential = (line: FittedVoiceLine) => isGoal(line.segment) ||
     names.some(name => mentionsName(line.segment.spokenText, name)) ||
-    events.some(event => event.confidence >= 0.7 &&
-      Math.abs(event.timestampSeconds - line.segment.startSeconds) <= 0.5 &&
+    events.some(event => Math.abs(event.timestampSeconds - line.segment.startSeconds) <= 0.5 &&
       (/^(shot|save|tackle|interception|skill)$/i.test(event.kind) ||
-        (event.actorRole === "featured" && (event.attributionConfidence ?? 0) >= 0.7)));
+        event.actorRole === "featured" || event.recipientRole === "featured"));
   const checkedFit = async (slot: VoiceSlot, protectedNames: string[]): Promise<VoiceFitResult> => {
     const result = await fit(slot, protectedNames);
     if (!result.ok) return result;
@@ -104,7 +104,11 @@ export async function fitAdaptiveVoiceTracks({
     const anchors = essentialOnly
       ? lines.filter(isEssential)
       : lines;
-    for (const gap of freeVoiceGaps(anchors, clipDuration).slice(0, 2)) {
+    const gaps = freeVoiceGaps(anchors, clipDuration);
+    if (primaryPlayerName && group.includes(primaryPlayerName)) {
+      gaps.sort((a, b) => a.start - b.start || b.seconds - a.seconds);
+    }
+    for (const gap of gaps.slice(0, 2)) {
       const result = await checkedFit({
         index: rescueIndex++, slotSeconds: gap.seconds,
         segment: {

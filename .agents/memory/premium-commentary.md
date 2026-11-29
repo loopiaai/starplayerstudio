@@ -86,3 +86,9 @@ The selected voice must keep its own recognizable performance across the style c
 **Why:** The user confirmed this distinction after reviewing a Spanish Stadium/Classic goal clip whose script said “Real Madrid score!” instead of delivering the expected “Gooooal!” moment.
 
 **How to apply:** Pass voice-specific delivery direction into both script generation and synthesis, independent of the broad style setting. Test the same verified event across voice profiles and languages, and never inject a goal call without a verified goal event.
+
+In Player Spotlight, let the AI choose which verified actions best show the selected player's contribution; their name may recur on distinct key moments.
+
+**Why:** The user clarified that a fixed first-touch rule is too rigid; commentary should consider receptions, creation, tackles, saves and goals, and choose naturally from the full sequence.
+
+**How to apply:** Use the macro sequence and local visual evidence to follow the chosen subject through different roles. Avoid numeric rules that override the model's evidenced local judgment; keep genuinely ambiguous actions anonymous and avoid repeating the name on every touch.
