@@ -119,6 +119,37 @@ test("omitted build-up uses a wider measured window without moving the action or
   verify(result.lines, 10, []);
 });
 
+for (const clipDuration of [7, 10, 15, 30]) {
+  test(`${clipDuration}s connected micro-phrases may run slightly late but never predict actions or cross the goal`, async () => {
+    const goalTime = clipDuration - 2;
+    const namedTime = goalTime - 3;
+    const calls = [];
+    const result = await run({
+      requiredNames: ["Alex", "United"], clipDuration,
+      segments: [
+        line(0, "United move forward!"),
+        line(namedTime, "Alex gets to it!"),
+        line(namedTime + 0.8, "Into the box!"),
+        goal(goalTime, "Gooooal! United!"),
+      ],
+      fit: async slot => {
+        calls.push(slot);
+        const seconds = slot.segment.spokenText === "Alex gets to it!" ? 1.25 : 1;
+        return seconds <= slot.slotSeconds ? success(slot, seconds) : rejected;
+      },
+    });
+    verify(result.lines, clipDuration, ["Alex", "United"]);
+    assert(result.lines.some(line => line.segment.spokenText === "Alex gets to it!"));
+    const action = result.lines.find(line => line.segment.spokenText === "Into the box!");
+    assert(action);
+    assert(action.segment.startSeconds >= namedTime + 0.8);
+    assert(action.segment.startSeconds - (namedTime + 0.8) <= 1.25);
+    assert.equal(result.lines.find(line => line.segment.delivery.startsWith("CONFIRMED_GOAL_CALL")).segment.startSeconds, goalTime);
+    assert(calls.filter(slot => !slot.segment.delivery.startsWith("CONFIRMED_GOAL_CALL"))
+      .every(slot => slot.segment.startSeconds + slot.slotSeconds <= goalTime - 0.15 + 0.01));
+  });
+}
+
 test("names cannot be claimed by an invalid cache or a fallback omitting them", async () => {
   await assert.rejects(run({
     fit: async slot => success(slot, 0.3, "Anonymous commentary"),

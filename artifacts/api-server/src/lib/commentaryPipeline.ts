@@ -19,7 +19,7 @@ import {
   uploadLocalFileToPrivateStorage,
 } from "./commentaryStorage";
 import { BROADCAST_VOICE_VERSION, planCrowdReactionCues } from "./broadcastAudio";
-import { goalCry } from "./goalPerformance";
+import { compactGoalPhrases, goalCry, hasCelebratoryGoalCall } from "./goalPerformance";
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import { fitAdaptiveVoiceTracks } from "./adaptiveVoiceTracks";
 import { commentaryLanguage, type CommentaryLanguage } from "./commentaryLanguage";
@@ -767,8 +767,33 @@ export async function fitLineToSlot({
 
     if (attempt === MAX_SHORTEN_ATTEMPTS) break;
     if (segment.delivery.startsWith("CONFIRMED_GOAL_CALL")) {
-      // Keep the defining goal reaction rather than asking a rewrite to turn
-      // it into a bland summary or dropping a one-word cry that ran too long.
+      // Remove incidental whole phrases before reducing a defining celebration
+      // to a cry and disconnected names. Use the measured voice pace, not the
+      // script's guessed duration, and keep the same bounded fitting ladder.
+      const maxWords = shortenedWordBudget(text, rawDuration, slotSeconds);
+      const phrased = compactGoalPhrases(text, language, maxWords, protectedNames);
+      if (phrased) {
+        text = phrased;
+        continue;
+      }
+      if (maxWords >= countWords(protectedNames.join(" ")) + 4) {
+        try {
+          const shorter = (await shortenCommentarySegment({
+            text, maxWords, personality, protectedNames, language, voiceId, preserveGoalCall: true,
+          })).trim();
+          if (shorter && countWords(shorter) < countWords(text) &&
+            protectedNames.every(name => mentionsName(shorter, name)) && goalCry(shorter, language) &&
+            (!hasCelebratoryGoalCall(text, language) || hasCelebratoryGoalCall(shorter, language))) {
+            text = shorter;
+            continue;
+          }
+        } catch (error) {
+          logger.warn({ jobId, lineIndex: index, errorName: errorName(error) },
+            "Could not compact goal phrasing; using bounded goal recovery");
+        }
+      }
+      // Emergency fallback for genuinely tiny windows or unavailable rewrites,
+      // not the first response to an over-written goal paragraph.
       const compactCalls: Record<CommentaryLanguage, string> = {
         en: "Goal!", es: "¡Gol!", "pt-BR": "Gol!", ar: "هدف!",
       };

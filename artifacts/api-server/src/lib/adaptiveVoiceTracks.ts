@@ -3,7 +3,7 @@ import { mentionsName } from "./commentaryPersonalisation";
 import { type CommentaryLanguage } from "./commentaryLanguage";
 import { verifiedGoalCall, getCommentaryVoicePerformance } from "./voiceCatalogue";
 import { goalCry } from "./goalPerformance";
-import { END_PADDING_SECONDS, LINE_GAP_SECONDS, MIN_SLOT_SECONDS, planVoiceSlots, type VoiceSlot } from "./voiceTiming";
+import { countWords, END_PADDING_SECONDS, LINE_GAP_SECONDS, MIN_SLOT_SECONDS, planVoiceSlots, type VoiceSlot } from "./voiceTiming";
 
 export type FittedVoiceLine = { path: string; duration: number; segment: CommentarySegment };
 export type VoiceFitResult = { ok: true; value: FittedVoiceLine } | { ok: false; reason: string };
@@ -77,7 +77,37 @@ export async function fitAdaptiveVoiceTracks({
   };
 
   for (const slot of slots) {
-    const result = await checkedFit(slot, names.filter(name => mentionsName(slot.segment.spokenText, name)));
+    // A timestamp marks when an action becomes speakable, not an inflexible
+    // deadline for the preceding phrase. Let adjacent tiny calls share time,
+    // using measured audio to start the next one. Nothing moves earlier and a
+    // verified goal remains a fixed boundary. Keep reaction lag bounded rather
+    // than queueing stale play-by-play behind a long take.
+    const previous = lines.at(-1);
+    const start = isGoal(slot.segment) ? slot.segment.startSeconds : Math.max(
+      slot.segment.startSeconds,
+      previous ? previous.segment.startSeconds + previous.duration + LINE_GAP_SECONDS : 0,
+    );
+    const nextGoal = slots.find(other => isGoal(other.segment) &&
+      other.segment.startSeconds > slot.segment.startSeconds)?.segment.startSeconds;
+    const hardEnd = Math.min(clipDuration - END_PADDING_SECONDS,
+      nextGoal === undefined ? Infinity : nextGoal - LINE_GAP_SECONDS);
+    const next = slots[slot.index + 1];
+    const wordsPerSecond = language === "es" || language === "pt-BR" ? 3 : 2.7;
+    const phraseSeconds = Math.min(2.5, countWords(slot.segment.spokenText) / wordsPerSecond + 0.25);
+    const allowReflow = !isGoal(slot.segment) && slot.slotSeconds < phraseSeconds;
+    const end = allowReflow
+      ? Math.min(hardEnd, start + phraseSeconds,
+        next ? next.segment.startSeconds + 1.25 - LINE_GAP_SECONDS : hardEnd)
+      : Math.min(hardEnd, slot.segment.startSeconds + slot.slotSeconds);
+    const speakingSlot = {
+      ...slot, segment: { ...slot.segment, startSeconds: start },
+      slotSeconds: Math.max(0, end - start),
+    };
+    const result: VoiceFitResult = !isGoal(slot.segment) && start - slot.segment.startSeconds > 1.25
+      ? { ok: false, reason: "action_too_late" }
+      : speakingSlot.slotSeconds < MIN_SLOT_SECONDS
+        ? { ok: false, reason: "slot_too_short" }
+        : await checkedFit(speakingSlot, names.filter(name => mentionsName(slot.segment.spokenText, name)));
     if (result.ok) lines.push(result.value);
     else omitted.push({ index: slot.index, reason: result.reason });
     await onProgress?.(slot.index + 1, slots.length);

@@ -1,6 +1,8 @@
 import type { CommentarySegment, SportEvent } from "@workspace/db";
 import type { CommentaryLanguage } from "./commentaryLanguage";
 import { getCommentaryVoicePerformance, verifiedGoalCall } from "./voiceCatalogue";
+import { mentionsName } from "./commentaryPersonalisation";
+import { countWords } from "./voiceTiming";
 
 const goalWord: Record<CommentaryLanguage, RegExp> = {
   en: /\bgo+a+l+\b/i,
@@ -24,6 +26,43 @@ export function hasCelebratoryGoalCall(text: string, language: CommentaryLanguag
   if (sustainedGoal[language].test(text)) return true;
   const repeated = new RegExp(goalWord[language].source, "gi");
   return (text.match(repeated)?.length ?? 0) >= 2;
+}
+
+/**
+ * Cut an over-written celebration by whole spoken phrases first. Preserve the
+ * actual celebration and contextual name clauses, not just "Goal. Name. Club".
+ * Return undefined if those clauses cannot fit: the semantic rewriter then
+ * gets a chance before the emergency minimal call.
+ */
+export function compactGoalPhrases(
+  text: string, language: CommentaryLanguage, maxWords: number, protectedNames: string[],
+): string | undefined {
+  const phrases = text.match(/[^.!?…]+(?:[.!?…]+|$)/gu)?.map(phrase => phrase.trim()).filter(Boolean) ?? [];
+  const selected = new Set<number>();
+  const add = (index: number) => {
+    const candidate = [...selected, index].sort((a, b) => a - b).map(i => phrases[i]).join(" ");
+    if (countWords(candidate) > maxWords) return false;
+    selected.add(index);
+    return true;
+  };
+  const cryIndex = phrases.findIndex(phrase => goalCry(phrase, language));
+  if (cryIndex < 0 || !add(cryIndex)) return undefined;
+  for (const name of protectedNames) {
+    if ([...selected].some(index => mentionsName(phrases[index], name))) continue;
+    const candidates = phrases.map((phrase, index) => ({ phrase, index }))
+      .filter(({ phrase }) => mentionsName(phrase, name))
+      .sort((a, b) => countWords(a.phrase) - countWords(b.phrase));
+    if (!candidates.some(({ index }) => add(index))) return undefined;
+  }
+  // Keep rhythm before incidental descriptive follow-through.
+  for (const [index, phrase] of phrases.entries()) {
+    if (!selected.has(index) && goalCry(phrase, language)) add(index);
+  }
+  for (const index of phrases.keys()) if (!selected.has(index)) add(index);
+  const result = [...selected].sort((a, b) => a - b).map(index => phrases[index]).join(" ");
+  if (countWords(result) >= countWords(text) ||
+    (hasCelebratoryGoalCall(text, language) && !hasCelebratoryGoalCall(result, language))) return undefined;
+  return result;
 }
 
 /** Reserve real airtime for a verified goal, never infer one from description text. */

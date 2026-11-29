@@ -252,6 +252,7 @@ export async function shortenCommentarySegment({
   voiceId = "",
   protectedNames = [],
   language = "en",
+  preserveGoalCall = false,
 }: {
   text: string;
   maxWords: number;
@@ -259,6 +260,7 @@ export async function shortenCommentarySegment({
   voiceId?: string;
   protectedNames?: string[];
   language?: CommentaryLanguage;
+  preserveGoalCall?: boolean;
 }): Promise<string> {
   const input = { text, maxWords, personality };
   const shortened = await resilientCall("claude:shorten", async (signal) => {
@@ -268,7 +270,7 @@ export async function shortenCommentarySegment({
         messages: [
           {
             role: "user",
-            content: `Shorten this ${input.personality} football line to at most ${input.maxWords} words. Voice identity: ${getCommentaryVoicePerformance(voiceId).direction} Keep it in ${languageDirection[language]} Do not translate to English. Keep only its verified meaning, with no new facts. Preserve these supplied names exactly and in full: ${JSON.stringify(protectedNames)}. Names take priority over all other words. Return the spoken line only:\n${input.text}`,
+            content: `Shorten this ${input.personality} football line to at most ${input.maxWords} words. Voice identity: ${getCommentaryVoicePerformance(voiceId).direction} Keep it in ${languageDirection[language]} Do not translate to English. Keep only its verified meaning, with no new facts. Preserve these supplied names exactly and in full: ${JSON.stringify(protectedNames)}. Names take priority over all other words. Keep names in natural football phrasing, not a disconnected list. ${preserveGoalCall ? "This is a VERIFIED GOAL: preserve the original sustained or rhythmic repeated goal cry and a connected celebratory payoff. Remove incidental description before the defining celebration. Preserve who did what; do not turn a neutral named highlight into a claim that the named player scored." : ""} Return the spoken line only:\n${input.text}`,
           },
         ],
       }, { signal, timeout: 60_000, maxRetries: 0 });

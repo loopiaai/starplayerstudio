@@ -5,7 +5,7 @@ import type {
 import type { GoalCallStyle } from "./voiceCatalogue";
 
 /** Bump whenever speech model, settings, or direction changes. */
-export const BROADCAST_VOICE_VERSION = 8;
+export const BROADCAST_VOICE_VERSION = 9;
 
 export function broadcastSpeechRequest({
   text,

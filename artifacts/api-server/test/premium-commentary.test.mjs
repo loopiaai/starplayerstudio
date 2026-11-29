@@ -17,7 +17,7 @@ const load = name => import(pathToFileURL(path.join(temp, `${name}.js`)));
 const { premiumCommentaryDirection, reviewScriptPacing } = await load("commentaryDirection");
 const { planCrowdReactionCues, planCrowdReactions } = await load("broadcastAudio");
 const { acceptVoiceTempo } = await load("voiceTiming");
-const { ensureVerifiedGoalCalls } = await load("goalPerformance");
+const { ensureVerifiedGoalCalls, compactGoalPhrases } = await load("goalPerformance");
 const event = (kind, timestampSeconds, confidence = 0.95) => ({
   kind, timestampSeconds, confidence, description: "Visible action.",
 });
@@ -165,3 +165,33 @@ test("natural voice tempo wins before the last-resort speed adjustment", () => {
   assert.equal(acceptVoiceTempo(1.2, true), false);
   assert.equal(acceptVoiceTempo(null, true), false);
 });
+
+test("goal compaction keeps full name clauses and rhythm instead of appearance commentary", () => {
+  const result = compactGoalPhrases(
+    "Gooooal! Goal, goal, goal for Alex! United celebrate! Alex walks back with hair tied up, and owns this moment!",
+    "en", 12, ["Alex", "United"]);
+  assert.match(result, /Goal, goal, goal for Alex!/);
+  assert.match(result, /United celebrate!/);
+  assert(!result.includes("hair tied up"));
+});
+
+test("goal compaction requests a semantic rewrite rather than splitting a protected club name", () => {
+  assert.equal(compactGoalPhrases(
+    "Gooooal! Alex scores a marvellous goal for St. John's United after an extraordinary passage of play!",
+    "en", 10, ["Alex", "St. John's United"]), undefined);
+});
+
+for (const [language, cry, payoff] of [
+  ["en", "Gooooal!", "Alex for United!"],
+  ["es", "¡Gooooool!", "¡Alex para United!"],
+  ["pt-BR", "Gooooool!", "Alex para United!"],
+  ["ar", "جوووول!", "أليكس مع يونايتد!"],
+]) {
+  test(`whole-phrase goal compaction preserves the ${language} celebration`, () => {
+    const names = language === "ar" ? ["أليكس", "يونايتد"] : ["Alex", "United"];
+    const result = compactGoalPhrases(
+      `${cry} ${payoff} A long incidental description which should not displace the real goal reaction.`,
+      language, 7, names);
+    assert.equal(result, `${cry} ${payoff}`);
+  });
+}
