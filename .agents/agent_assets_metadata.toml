@@ -198,3 +198,10 @@ mtime_ms = 1795904307031
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/8f39fe0e-7387-4076-84ca-c1a927d76d1f/feb7ed68-4452-4a7c-a311-647204ca5021"
 storage_version_token = "1795904344201740"
 content_type = "audio/mpeg"
+
+[[outputs]]
+id = "h06CMPZ04pWNulPAZDtl8"
+uri = "file://attached_assets/generated_audio/voice-previews/matchday-pro.mp3"
+type = "audio"
+title = "matchday-pro generic football preview"
+description = "Text-to-speech audio: [excited] Here comes the attack! A clever pass through the middle, the shot is away—and what a save!"

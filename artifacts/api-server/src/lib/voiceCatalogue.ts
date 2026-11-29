@@ -1,0 +1,21 @@
+/** App-owned names and neutral auditions; never use a customer's clip as a demo. */
+export const voiceCatalogue: Record<string, { name: string; previewUrl: string }> = Object.fromEntries([
+  ["9rR45HW0vcBmpCbkc4m9", "Nathaniel — Matchday Pro", "matchday-pro"],
+  ["5yxxAsPSblJFgzmGPID3", "Toby — Southern Matchday", "southern-caller"],
+  ["euv8HtSJzYx5ZagGoj6l", "Elliot — Northern Matchday", "northern-caller"],
+  ["GzxksUrWRrk9tFrELoIQ", "Fraser — Scottish Matchday", "scottish-caller"],
+  ["3yYws6XCYZg6jQAvPmEx", "Max — Explosive Matchday", "power-caller"],
+  ["7FpGlLjWT73imQl5Tvwl", "Jack — Fast-Paced Matchday", "rapid-fire-caller"],
+  ["NflOKZtAoTwEuos34jhH", "Ben — High-Energy Matchday", "gritty-caller"],
+  ["fUQhiPmk7ACM3eYmZLS8", "Jude — Expressive Matchday", "big-moment-caller"],
+  ["FH5Hsf2BnFEdzfZzHNKG", "Caleb — Dramatic Matchday", "rising-caller"],
+  ["obshAI5FXKn65jhfMvHh", "Theo — Lyrical Matchday", "lyrical-caller"],
+  ["8fHFx4ejZ6Y0VC0EtwXP", "Rory — Tactical Matchday", "tactical-analyst"],
+  ["r6SPDMKgXJUZiMYXIuUc", "Lewis — Touchline Analyst", "touchline-analyst"],
+  ["kYrMKf3i1zezntcj0J5K", "Owen — Matchday Analyst", "match-reader"],
+  ["IKne3meq5aSn9XLyUdCD", "Charlie — Australian Energy", "australian-caller"],
+  ["SOYHLrjzK2X1ezoPC6cr", "Harry — American Power", "american-power"],
+  ["TX3LPaxmHKxFdv7VOQHJ", "Liam — American Energy", "american-energy"],
+  ["onwK4e9ZLuTAKqWW03F9", "Daniel — Classic British Broadcast", "classic-broadcast"],
+  ["pNInz6obpgDQGcFmaJgB", "Adam — American Authority", "american-authority"],
+].map(([id, name, key]) => [id, { name, previewUrl: `voice-previews/${key}.mp3` }]));

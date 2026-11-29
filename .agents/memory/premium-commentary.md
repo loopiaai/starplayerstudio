@@ -27,6 +27,12 @@ The user approved all twelve audition directions heard so far (Toby plus the thr
 
 **How to apply:** Keep approved originals available as selectable options when account capacity permits; Toby is already saved. Check ElevenLabs custom voice slot capacity before saving the remaining designs.
 
+All public commentator auditions must use generic football examples, not Mandy or another customer's player or club. Give each voice a clear, style-aligned market-facing name.
+
+**Why:** The user rejected personal-name audition samples as unsuitable for launch.
+
+**How to apply:** Use a name-free audition script shared across voices for comparison, while retaining user-supplied names in their own generated match commentary.
+
 Team or club name is required for every clip. Player name is required for Player Spotlight; Whole Team stories must not require or force one.
 
 **Why:** The user first required player details as standard, then clarified that team-wide clips and different player contributions cannot be reduced to one scorer.

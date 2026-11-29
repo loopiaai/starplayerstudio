@@ -4,6 +4,7 @@ import { ReplitConnectors } from "@replit/connectors-sdk";
 import { z } from "zod/v4";
 import { broadcastSpeechRequest, broadcastVoiceRank, isCommentaryVoice } from "./broadcastAudio";
 import { ensurePersonalisation, suppliedNames } from "./commentaryPersonalisation";
+import { voiceCatalogue } from "./voiceCatalogue";
 import type {
   CommentaryFocusMode,
   CommentaryPersonality,
@@ -78,10 +79,10 @@ export async function listAvailableVoices({ curated = true } = {}): Promise<Avai
     })
     .map((voice) => ({
       voiceId: voice.voice_id,
-      name: voice.name,
+      name: voiceCatalogue[voice.voice_id]?.name ?? voice.name,
       category: typeof voice.category === "string" ? voice.category : "voice",
-      previewUrl:
-        typeof voice.preview_url === "string" ? voice.preview_url : null,
+      previewUrl: voiceCatalogue[voice.voice_id]?.previewUrl ??
+        (typeof voice.preview_url === "string" ? voice.preview_url : null),
     }));
 }
 

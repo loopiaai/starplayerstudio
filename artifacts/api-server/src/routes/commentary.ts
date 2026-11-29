@@ -33,6 +33,7 @@ import { normalizeStoryFocus } from "../lib/commentaryFocus";
 import { getMatchdayDataRoot } from "../lib/commentaryPipeline";
 import { probeVideo } from "../lib/mediaTools";
 import { verifySignedSource } from "../lib/shotstack";
+import { voiceCatalogue } from "../lib/voiceCatalogue";
 
 const router = Router();
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
@@ -755,7 +756,7 @@ async function serializeJob(
     fileName: upload.fileName,
     personality: job.personality,
     voiceId: job.voiceId,
-    voiceName: job.voiceName,
+    voiceName: voiceCatalogue[job.voiceId]?.name ?? job.voiceName,
     status: job.status,
     stage: job.stage,
     progress: job.progress,
