@@ -206,3 +206,17 @@ type = "audio"
 title = "matchday-pro generic football preview"
 description = "Text-to-speech audio: [excited] Here comes the attack! A clever pass through the middle, the shot is away—and what a save!"
 logical_id = "424bcc60-b3b6-404a-aa32-dbf5f1050b09"
+
+[[outputs]]
+id = "4e8SCFxsd0FOyJChXabMz"
+uri = "file://generated-artifacts/listening-test-6ee346d3/commentary-sample.mp4"
+type = "video"
+title = "Real-clip commentary test — Rafa"
+description = "Fresh 15-second sample using the original clip and selected voice. Diagnostic result, not quality-approved: the fitter removed two buildup lines and over-shortened the goal call. No checkout, paid-order changes or publishing."
+logical_id = "eecd101d-a0ac-4417-a946-65d0cbf6fb81"
+content_hash = "sha256:3b962de674afe65e3e1a39005d8f9fce6d5a0498df0ab32f120eff59e7210430"
+size = 4557772
+mtime_ms = 1795984058338
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/eecd101d-a0ac-4417-a946-65d0cbf6fb81/03f47e2e-7c3c-4c8f-a4c0-47a788694f0e"
+storage_version_token = "1795984168543353"
+content_type = "video/mp4"
