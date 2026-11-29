@@ -18,6 +18,7 @@ export * from './commentaryJobInputPersonality';
 export * from './commentaryJobInputPlayerRole';
 export * from './commentaryJobLanguage';
 export * from './commentaryJobList';
+export * from './commentaryJobNameInput';
 export * from './commentaryJobPersonality';
 export * from './commentaryJobPlayerRole';
 export * from './commentaryJobStage';

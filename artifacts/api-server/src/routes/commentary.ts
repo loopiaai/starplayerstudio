@@ -11,6 +11,8 @@ import {
   RegenerateCommentaryJobBody,
   RegenerateCommentaryJobParams,
   RegenerateCommentaryJobResponse,
+  RenameCommentaryJobBody,
+  RenameCommentaryJobParams,
   RetryCommentaryJobParams,
   RetryCommentaryJobResponse,
   UploadCommentaryVideoResponse,
@@ -376,6 +378,7 @@ router.get(
       .select({
         resultPath: commentaryJobsTable.resultPath,
         status: commentaryJobsTable.status,
+        displayName: commentaryJobsTable.displayName,
         fileName: commentaryUploadsTable.fileName,
       })
       .from(commentaryJobsTable)
@@ -404,7 +407,7 @@ router.get(
     response.setHeader(
       "Content-Disposition",
       request.query.download === "1"
-        ? `attachment; filename="${safeDownloadName(job.fileName)}-commentary.mp4"`
+        ? `attachment; filename="${safeDownloadName(job.displayName || path.basename(job.fileName, path.extname(job.fileName)))}-commentary.mp4"`
         : "inline",
     );
     response.type("video/mp4");
@@ -556,6 +559,7 @@ router.post(
         ownerId: authenticatedOwner(request),
         uploadId: source.upload.id,
         parentJobId: source.job.id,
+        displayName: source.job.displayName,
         personality: body.personality,
         language: body.language,
         voiceId: voice.voiceId,
@@ -580,6 +584,37 @@ router.post(
     );
   },
 );
+
+router.patch("/commentary-jobs/:jobId/name", requireAuth, async (request, response) => {
+  const params = RenameCommentaryJobParams.parse(request.params);
+  const parsed = RenameCommentaryJobBody.safeParse(request.body);
+  const displayName = parsed.success ? parsed.data.displayName.trim() : "";
+  if (!displayName || /[\u0000-\u001f\u007f]/.test(displayName)) {
+    response.status(400).json({ message: "Enter a clip name between 1 and 80 characters." });
+    return;
+  }
+  if (!isUuid(params.jobId)) {
+    response.status(404).json({ message: "Job not found." });
+    return;
+  }
+  const owned = await getOwnedJob(params.jobId, authenticatedOwner(request));
+  if (!owned) {
+    response.status(404).json({ message: "Job not found." });
+    return;
+  }
+  const [updated] = await db.update(commentaryJobsTable)
+    .set({ displayName, updatedAt: new Date() })
+    .where(and(
+      eq(commentaryJobsTable.id, params.jobId),
+      eq(commentaryJobsTable.ownerId, authenticatedOwner(request)),
+    ))
+    .returning();
+  if (!updated) {
+    response.status(404).json({ message: "Job not found." });
+    return;
+  }
+  response.json(GetCommentaryJobResponse.parse(await serializeJob(updated, owned.upload)));
+});
 
 router.delete(
   "/commentary-jobs/:jobId",
@@ -764,6 +799,7 @@ async function serializeJob(
   return {
     id: job.id,
     fileName: upload.fileName,
+    displayName: job.displayName || path.basename(upload.fileName, path.extname(upload.fileName)).slice(0, 80) || "My football clip",
     personality: job.personality,
     language: job.language,
     voiceId: job.voiceId,
@@ -807,11 +843,11 @@ function sendPrivateMedia(
 
 function safeDownloadName(fileName: string): string {
   return (
-    path
-      .basename(fileName, path.extname(fileName))
+    fileName
+      .normalize("NFKD")
       .replace(/[^a-z0-9_-]+/gi, "-")
       .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "matchday-ai"
+      .slice(0, 48) || "star-player"
   );
 }
 

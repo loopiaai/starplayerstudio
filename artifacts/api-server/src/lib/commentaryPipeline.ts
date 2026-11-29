@@ -10,6 +10,7 @@ import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/pr
 import path from "node:path";
 import { logger } from "./logger";
 import { BROADCAST_VOICE_VERSION, planCrowdReactions } from "./broadcastAudio";
+import { goalCry } from "./goalPerformance";
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import { commentaryLanguage, type CommentaryLanguage } from "./commentaryLanguage";
 import {
@@ -382,12 +383,7 @@ async function makeAudioTracks({
       slot,
       voiceId,
       personality,
-        protectedNames: [
-          ...requiredNames.filter((name) => mentionsName(slot.segment.spokenText, name)),
-          ...(slot.segment.delivery.startsWith("CONFIRMED_GOAL_CALL")
-            ? [slot.segment.spokenText.trim().split(/\s+/)[0]]
-            : []),
-        ],
+        protectedNames: requiredNames.filter((name) => mentionsName(slot.segment.spokenText, name)),
     });
     if (line.ok) fitted.push(line.value);
     else omitted.push({ index: slot.index, reason: line.reason });
@@ -523,11 +519,21 @@ async function fitLineToSlot({
     }
 
     if (attempt === MAX_SHORTEN_ATTEMPTS) break;
+    if (segment.delivery.startsWith("CONFIRMED_GOAL_CALL")) {
+      // Keep the defining goal reaction rather than asking a rewrite to turn
+      // it into a bland summary or dropping a one-word cry that ran too long.
+      const compactCalls: Record<CommentaryLanguage, string> = {
+        en: "Goal!", es: "¡Gol!", "pt-BR": "Gol!", ar: "هدف!",
+      };
+      const cry = attempt === 0 ? goalCry(text, language) : undefined;
+      text = `${cry ? `${cry}!` : compactCalls[language]} ${protectedNames.join(". ")}`.trim();
+      continue;
+    }
     const maxWords = shortenedWordBudget(text, rawDuration, slotSeconds * MAX_TEMPO_FACTOR);
     if (maxWords < 1) break;
     try {
       const shorter = (
-        await shortenCommentarySegment({ text, maxWords, personality, protectedNames, language })
+        await shortenCommentarySegment({ text, maxWords, personality, protectedNames, language, voiceId })
       ).trim();
       if (!shorter || countWords(shorter) >= countWords(text)) break;
       // The model may still ignore preservation instructions; never silently

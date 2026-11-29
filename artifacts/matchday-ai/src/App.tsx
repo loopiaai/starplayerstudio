@@ -4,6 +4,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { LanguageSelect, languageLabel, type CommentaryLanguage } from '@/components/commentary-language';
+import { CreationStages } from '@/components/creation-stages';
 import NotFound from '@/pages/not-found';
 import { Route, Switch, useLocation, useParams, Link, Router as WouterRouter } from 'wouter';
 import { useAuth } from '@workspace/replit-auth-web';
@@ -11,15 +12,15 @@ import {
   useUploadCommentaryVideo, useListCommentaryJobs, getListCommentaryJobsQueryKey,
   useCreateCommentaryJob, getGetCommentarySummaryQueryKey,
   useListCommentaryVoices, useGetCommentaryJob, getGetCommentaryJobQueryKey,
-  useDeleteCommentaryJob, useRetryCommentaryJob, useRegenerateCommentaryJob,
+  useDeleteCommentaryJob, useRetryCommentaryJob, useRegenerateCommentaryJob, useRenameCommentaryJob,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Activity, ArrowDownToLine, ArrowLeft, ArrowUpRight, Check, ChevronDown, Clapperboard, FileVideo2, Headphones, LoaderCircle, Mic, Pause, Play, RefreshCw, Share, Sparkles, Star, Trash2, UploadCloud, Users } from 'lucide-react';
+import { Activity, ArrowDownToLine, ArrowLeft, ArrowUpRight, Check, ChevronDown, Clapperboard, FileVideo2, Headphones, LoaderCircle, Mic, Pause, Pencil, Play, RefreshCw, Share, Sparkles, Star, Trash2, UploadCloud, Users } from 'lucide-react';
 
 const queryClient = new QueryClient();
 
 const personalities = [
-  { id: 'professional', label: 'Classic', desc: 'Calm, clear, proper match call.' },
+  { id: 'professional', label: 'Classic', desc: 'Straight match call, with your voice’s own energy.' },
   { id: 'epic', label: 'Big Moment', desc: 'Build-up, then an explosive reaction.' },
   { id: 'hilarious', label: 'Playful', desc: 'Warm, witty, made to smile.' },
   { id: 'savage', label: 'Bold', desc: 'Loud, sharp, full of swagger.' },
@@ -280,7 +281,7 @@ function Home() {
           {jobsQuery.isLoading ? <LoadingRows /> : jobsQuery.isError ? <div className="p-5"><InlineError message={`Couldn't load your clips: ${friendlyError(jobsQuery.error)}`} /><button data-testid="button-retry-jobs" onClick={() => jobsQuery.refetch()} className="btn-secondary mt-3 h-10 rounded-lg px-4 text-xs font-bold">Try again</button></div> : jobs.length === 0 ? <div className="px-6 py-12 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#1b2d22] text-[#d4f24a]"><Clapperboard size={20} /></div><p className="mt-4 font-bold">Nothing here yet</p><p className="mt-1 text-sm text-[#8fa294]">Your finished commentaries will appear here.</p></div> : <div className="divide-y divide-[#22362b]">
             {jobs.map(job => <Link href={`/jobs/${encodeURIComponent(job.id)}`} key={job.id} data-testid={`link-job-${job.id}`} className="job-row flex min-h-[76px] items-center gap-3 px-4 py-3 sm:px-5">
               <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${job.status === 'completed' ? 'bg-[#d4f24a]/12 text-[#d4f24a]' : job.status === 'failed' ? 'bg-[#f47568]/10 text-[#f47568]' : 'bg-[#1b2d22] text-[#b4c2b8]'}`}>{job.status === 'completed' ? <Play size={16} fill="currentColor" /> : job.status === 'failed' ? <Activity size={17} /> : <LoaderCircle size={17} className="animate-spin" />}</div>
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{job.focusMode === 'player' && job.playerName ? job.playerName : job.teamName || job.fileName}</p><p className="truncate text-xs text-[#8fa294]">{job.fileName}</p><p className="mt-0.5 truncate text-xs text-[#8fa294]">{languageLabel(job.language)} · {personalityLabel(job.personality)} · {job.voiceName}{job.status !== 'completed' && job.status !== 'failed' ? ` · ${job.progress}%` : ''}</p></div>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{job.displayName}</p><p className="truncate text-xs text-[#8fa294]">{job.focusMode === 'player' && job.playerName ? job.playerName : job.teamName || job.fileName}</p><p className="mt-0.5 truncate text-xs text-[#8fa294]">{languageLabel(job.language)} · {personalityLabel(job.personality)} · {job.voiceName}{job.status !== 'completed' && job.status !== 'failed' ? ` · ${job.progress}%` : ''}</p></div>
               <StatusTag status={job.status} />
               <ArrowUpRight size={15} className="shrink-0 text-[#6f8576]" />
             </Link>)}
@@ -343,7 +344,6 @@ function getVideoDownloadUrl(videoUrl: string) {
 
 function getCommentaryFileName(fileName: string) {
   const base = fileName
-    .replace(/\.[^.]+$/, '')
     .normalize('NFKD')
     .replace(/[^a-z0-9_-]+/gi, '-')
     .replace(/^-+|-+$/g, '')
@@ -380,6 +380,10 @@ function JobDetail() {
   const del = useDeleteCommentaryJob();
   const retry = useRetryCommentaryJob();
   const regenerate = useRegenerateCommentaryJob();
+  const rename = useRenameCommentaryJob();
+  const [editingName, setEditingName] = useState(false);
+  const [clipName, setClipName] = useState('');
+  const [nameError, setNameError] = useState('');
   const [regenOpen, setRegenOpen] = useState(false);
   const [personality, setPersonality] = useState('professional');
   const [language, setLanguage] = useState<CommentaryLanguage>('en');
@@ -397,10 +401,14 @@ function JobDetail() {
   const [needsShareTap, setNeedsShareTap] = useState(false);
   const [saveStatus, setSaveStatus] = useState('');
   const job = jobQuery.data;
+  useEffect(() => {
+    setPreparedVideo(null);
+    setNeedsShareTap(false);
+  }, [jobId, job?.displayName]);
   const voices = (voicesQuery.data?.voices ?? []).filter(voice => voice.languages.includes(language));
   const selectedVoice = voices.some(voice => voice.voiceId === voiceId) ? voiceId : voices[0]?.voiceId || '';
   const selectedVoiceObj = voices.find(voice => voice.voiceId === selectedVoice);
-  const busy = del.isPending || retry.isPending || regenerate.isPending;
+  const busy = del.isPending || retry.isPending || regenerate.isPending || rename.isPending;
   const saveToPhone = async () => {
     if (!job?.resultVideoUrl || !fileShareSupported || savingVideo) return;
     setSavingVideo(true);
@@ -414,7 +422,7 @@ function JobDetail() {
         if (!contentType?.startsWith('video/')) throw new Error('INVALID_VIDEO_RESPONSE');
         const video = await response.blob();
         if (!video.size) throw new Error('EMPTY_VIDEO');
-        file = new File([video], getCommentaryFileName(job.fileName), {
+        file = new File([video], getCommentaryFileName(job.displayName), {
           type: contentType === 'application/octet-stream' ? 'video/mp4' : contentType,
         });
         setPreparedVideo(file);
@@ -426,7 +434,7 @@ function JobDetail() {
         return;
       }
 
-      await navigator.share({ files: [file], title: 'Star Player AI video' });
+      await navigator.share({ files: [file], title: job.displayName });
       setNeedsShareTap(false);
       setSaveStatus('Share sheet closed. If you chose Save Video, it should be in Photos.');
     } catch (shareError) {
@@ -452,6 +460,16 @@ function JobDetail() {
     qc.invalidateQueries({ queryKey: getGetCommentarySummaryQueryKey() }),
     qc.invalidateQueries({ queryKey: getGetCommentaryJobQueryKey(jobId) }),
   ]);
+  const onRename = async () => {
+    if (!clipName.trim() || rename.isPending) return;
+    setNameError('');
+    try {
+      const updated = await rename.mutateAsync({ jobId, data: { displayName: clipName.trim() } });
+      qc.setQueryData(getGetCommentaryJobQueryKey(jobId), updated);
+      setEditingName(false);
+      await refreshLists();
+    } catch (e) { setNameError(friendlyError(e)); }
+  };
   const onDelete = async () => {
     if (!window.confirm('Delete this job and its local output? The source clip is kept only if another variation uses it. Provider retention is managed separately. This cannot be undone.')) return;
     setError('');
@@ -478,7 +496,17 @@ function JobDetail() {
     <main className="mx-auto max-w-[1280px] px-4 pb-16 pt-6 sm:px-8 sm:pt-9">
       <Link href="/" className="inline-flex min-h-10 items-center gap-2 text-xs font-bold text-[#a5b6aa] hover:text-[#d4f24a]" data-testid="link-back-jobs"><ArrowLeft size={15} /> Back to my clips</Link>
       <div className="mt-5 flex flex-col justify-between gap-5 border-b border-[#22362b] pb-6 sm:flex-row sm:items-end">
-        <div className="min-w-0"><p className="eyebrow">Clip / {job.id.slice(0, 8)}</p><h1 className="display mt-1 break-all text-[clamp(2.7rem,7vw,5rem)] font-extrabold leading-[.9]">{job.fileName}</h1><div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[#93a598]"><span>{personalityLabel(job.personality)} style</span><span className="h-1 w-1 rounded-full bg-[#3d5546]" /><span>{job.voiceName}</span><span className="h-1 w-1 rounded-full bg-[#3d5546]" /><span>{Number.isNaN(created.getTime()) ? '—' : created.toLocaleString()}</span></div></div>
+        <div className="min-w-0 flex-1"><p className="eyebrow">Your clip</p>
+          {editingName ? <form className="mt-2 max-w-xl space-y-2" onSubmit={e => { e.preventDefault(); void onRename(); }}>
+            <label htmlFor="clip-name" className="text-xs font-bold text-[#cfe0d3]">Clip name</label>
+            <input id="clip-name" data-testid="input-clip-name" autoFocus required maxLength={80} value={clipName} disabled={rename.isPending} onChange={e => setClipName(e.target.value)} className="field h-12 w-full px-3 text-base" />
+            <div className="flex gap-2"><button data-testid="button-save-clip-name" disabled={!clipName.trim() || rename.isPending} className="btn-primary min-h-11 rounded-lg px-4 text-xs font-bold">{rename.isPending ? 'Saving…' : 'Save name'}</button><button type="button" disabled={rename.isPending} onClick={() => { setEditingName(false); setNameError(''); }} className="btn-secondary min-h-11 rounded-lg px-4 text-xs font-bold">Cancel</button></div>
+            {nameError && <InlineError message={nameError} />}
+          </form> : <>
+            <h1 className="display mt-1 break-words text-[clamp(2.1rem,6vw,4rem)] font-extrabold leading-[1]">{job.displayName}</h1>
+            <button type="button" data-testid="button-rename-clip" disabled={busy} onClick={() => { setClipName(job.displayName); setNameError(''); setEditingName(true); }} className="mt-2 inline-flex min-h-11 items-center gap-2 text-xs font-bold text-[#d4f24a]"><Pencil size={14} /> Edit clip name</button>
+          </>}
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[#93a598]"><span>{personalityLabel(job.personality)} style</span><span className="h-1 w-1 rounded-full bg-[#3d5546]" /><span>{job.voiceName}</span><span className="h-1 w-1 rounded-full bg-[#3d5546]" /><span>{Number.isNaN(created.getTime()) ? '—' : created.toLocaleString()}</span></div></div>
         <div className="flex flex-wrap gap-2">
           {job.status === 'failed' && <button data-testid="button-retry-job" disabled={busy} onClick={onRetry} className="btn-primary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-extrabold"><RefreshCw size={15} /> {retry.isPending ? 'Retrying…' : 'Try again'}</button>}
           {job.status === 'completed' && <button data-testid="button-open-regenerate" onClick={() => { setLanguage(job.language); setVoiceId(job.voiceId); setPersonality(job.personality); setFocusMode(job.focusMode ?? (job.playerName ? 'player' : 'team')); setPlayerName(job.playerName ?? ''); setTeamName(job.teamName ?? ''); setPlayerRole((job.playerRole as PlayerRole | null) ?? 'unspecified'); setPlayerCue(job.playerCue ?? ''); setFocusNote(job.focusNote ?? ''); setRegenOpen(v => !v); }} className="btn-secondary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-bold"><Sparkles size={15} /> New variation</button>}
@@ -521,14 +549,15 @@ function JobDetail() {
         {voicesQuery.isError && <InlineError message={`Voices unavailable: ${friendlyError(voicesQuery.error)}`} />}
       </div>}
       <div className="mx-auto mt-6 max-w-4xl space-y-5">
-        {job.status !== 'completed' && <section className="panel overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">Making your video</p><h2 className="display text-2xl font-bold">{job.status === 'failed' ? 'Needs another try' : 'Almost ready'}</h2></div><StatusTag status={job.status} /></div>
+        <section className="panel overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">{job.status === 'completed' ? 'Your creation journey' : 'Making your video'}</p><h2 className="display text-2xl font-bold">{job.status === 'failed' ? 'Needs another try' : job.status === 'completed' ? 'Your clip is ready' : job.progress === 0 ? 'Ready to begin' : 'Bringing it to life'}</h2></div><StatusTag status={job.status} /></div>
           <div className="p-5">
             <div className="flex items-end justify-between"><span className="display text-5xl font-bold">{job.progress}<span className="text-2xl text-[#83968a]">%</span></span><span className="mono text-[10px] uppercase text-[#9fb0a4]">{job.stage}</span></div>
             <div className="meter mt-3 h-2 overflow-hidden rounded-full"><span className="block h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(0, Math.min(job.progress, 100))}%` }} /></div>
+            <CreationStages stage={job.stage} status={job.status} />
             {job.errorMessage && <div className="mt-4"><InlineError message={job.errorMessage} /></div>}
           </div>
-        </section>}
+        </section>
         <section className="panel overflow-hidden">
           <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">{job.status === 'completed' ? 'Your finished commentary' : 'Your video'}</p><h2 className="display text-2xl font-bold">{job.status === 'completed' ? 'Ready to watch' : 'Preview'}</h2></div><Clapperboard size={17} className="text-[#d4f24a]" /></div>
           <div className="flex max-h-[80svh] min-h-[220px] justify-center overflow-hidden bg-[#050806]">
@@ -542,7 +571,7 @@ function JobDetail() {
           </div>
           {job.status === 'completed' && job.resultVideoUrl && <div className="border-t border-[#22362b] p-4">
             {fileShareSupported && <>
-              <button type="button" data-testid="button-save-to-phone" onClick={saveToPhone} disabled={savingVideo} className="btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold disabled:cursor-wait disabled:opacity-70">
+              <button type="button" data-testid="button-save-to-phone" onClick={saveToPhone} disabled={savingVideo || editingName || rename.isPending} className="btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold disabled:cursor-wait disabled:opacity-70">
                 {savingVideo ? <LoaderCircle size={17} className="animate-spin" /> : <Share size={17} />}
                 {savingVideo ? (preparedVideo ? 'Opening share options…' : 'Preparing video…') : needsShareTap ? 'Continue to save' : getPhoneSaveLabel()}
               </button>
@@ -550,7 +579,8 @@ function JobDetail() {
               {saveStatus && <p role="status" aria-live="polite" className="mt-2 text-center text-xs leading-5 text-[#cfe0d3]">{saveStatus}</p>}
             </>}
             {!fileShareSupported && <p className="mb-3 text-center text-xs leading-5 text-[#93a598]">{getDownloadGuidance()}</p>}
-            <a href={getVideoDownloadUrl(job.resultVideoUrl)} download className={`btn-secondary flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-bold ${fileShareSupported ? 'mt-3' : ''}`}><ArrowDownToLine size={17} /> {fileShareSupported ? 'Download instead' : 'Download video'}</a>
+            <p className="mt-2 text-center text-xs text-[#93a598]">Saved as “{job.displayName}”. You can edit the name above.</p>
+            <a href={getVideoDownloadUrl(job.resultVideoUrl)} onClick={e => { if (editingName || rename.isPending) e.preventDefault(); }} aria-disabled={editingName || rename.isPending} download className={`btn-secondary flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-bold ${fileShareSupported ? 'mt-3' : ''}`}><ArrowDownToLine size={17} /> {fileShareSupported ? 'Download instead' : 'Download video'}</a>
           </div>}
         </section>
         {voicesQuery.isError && <InlineError message={`Voices unavailable: ${friendlyError(voicesQuery.error)}`} />}

@@ -46,6 +46,8 @@ export const ListCommentaryJobsQueryParams = zod.object({
   "limit": zod.coerce.number().int().min(1).max(listCommentaryJobsQueryLimitMax).default(listCommentaryJobsQueryLimitDefault)
 })
 
+export const listCommentaryJobsResponseJobsItemDisplayNameMax = 80;
+
 export const listCommentaryJobsResponseJobsItemProgressMin = 0;
 export const listCommentaryJobsResponseJobsItemProgressMax = 100;
 
@@ -61,6 +63,7 @@ export const ListCommentaryJobsResponse = zod.object({
   "jobs": zod.array(zod.object({
   "id": zod.string(),
   "fileName": zod.string(),
+  "displayName": zod.string().min(1).max(listCommentaryJobsResponseJobsItemDisplayNameMax),
   "language": zod.enum(['en', 'es', 'pt-BR', 'ar']),
   "personality": zod.enum(['professional', 'epic', 'hilarious', 'savage']),
   "voiceId": zod.string(),
@@ -131,6 +134,8 @@ export const CreateCommentaryJobBody = zod.object({
   "rightsConfirmed": zod.literal(true)
 })
 
+export const createCommentaryJobResponseDisplayNameMax = 80;
+
 export const createCommentaryJobResponseProgressMin = 0;
 export const createCommentaryJobResponseProgressMax = 100;
 
@@ -145,6 +150,7 @@ export const createCommentaryJobResponseEventsItemAttributionConfidenceMax = 1;
 export const CreateCommentaryJobResponse = zod.object({
   "id": zod.string(),
   "fileName": zod.string(),
+  "displayName": zod.string().min(1).max(createCommentaryJobResponseDisplayNameMax),
   "language": zod.enum(['en', 'es', 'pt-BR', 'ar']),
   "personality": zod.enum(['professional', 'epic', 'hilarious', 'savage']),
   "voiceId": zod.string(),
@@ -219,6 +225,8 @@ export const GetCommentaryJobParams = zod.object({
   "jobId": zod.coerce.string()
 })
 
+export const getCommentaryJobResponseDisplayNameMax = 80;
+
 export const getCommentaryJobResponseProgressMin = 0;
 export const getCommentaryJobResponseProgressMax = 100;
 
@@ -233,6 +241,7 @@ export const getCommentaryJobResponseEventsItemAttributionConfidenceMax = 1;
 export const GetCommentaryJobResponse = zod.object({
   "id": zod.string(),
   "fileName": zod.string(),
+  "displayName": zod.string().min(1).max(getCommentaryJobResponseDisplayNameMax),
   "language": zod.enum(['en', 'es', 'pt-BR', 'ar']),
   "personality": zod.enum(['professional', 'epic', 'hilarious', 'savage']),
   "voiceId": zod.string(),
@@ -284,11 +293,85 @@ export const DeleteCommentaryJobResponse = zod.void()
 
 
 /**
+ * @summary Rename a commentary clip
+ */
+export const RenameCommentaryJobParams = zod.object({
+  "jobId": zod.coerce.string()
+})
+
+export const renameCommentaryJobBodyDisplayNameMax = 80;
+
+
+
+export const RenameCommentaryJobBody = zod.object({
+  "displayName": zod.string().min(1).max(renameCommentaryJobBodyDisplayNameMax)
+})
+
+export const renameCommentaryJobResponseDisplayNameMax = 80;
+
+export const renameCommentaryJobResponseProgressMin = 0;
+export const renameCommentaryJobResponseProgressMax = 100;
+
+export const renameCommentaryJobResponseEventsItemConfidenceMin = 0;
+export const renameCommentaryJobResponseEventsItemConfidenceMax = 1;
+
+export const renameCommentaryJobResponseEventsItemAttributionConfidenceMin = 0;
+export const renameCommentaryJobResponseEventsItemAttributionConfidenceMax = 1;
+
+
+
+export const RenameCommentaryJobResponse = zod.object({
+  "id": zod.string(),
+  "fileName": zod.string(),
+  "displayName": zod.string().min(1).max(renameCommentaryJobResponseDisplayNameMax),
+  "language": zod.enum(['en', 'es', 'pt-BR', 'ar']),
+  "personality": zod.enum(['professional', 'epic', 'hilarious', 'savage']),
+  "voiceId": zod.string(),
+  "voiceName": zod.string(),
+  "status": zod.enum(['uploaded', 'queued', 'processing', 'completed', 'failed']),
+  "stage": zod.enum(['upload', 'queued', 'analysis', 'commentary', 'voice', 'render', 'delivery', 'done']),
+  "progress": zod.int().min(renameCommentaryJobResponseProgressMin).max(renameCommentaryJobResponseProgressMax),
+  "durationSeconds": zod.number().nullable(),
+  "width": zod.int().nullable(),
+  "height": zod.int().nullable(),
+  "frameRate": zod.number().nullable(),
+  "playerName": zod.string().nullable(),
+  "teamName": zod.string().nullable(),
+  "focusMode": zod.enum(['team', 'player']),
+  "playerRole": zod.union([zod.literal('goalkeeper'),zod.literal('defender'),zod.literal('midfielder'),zod.literal('forward'),zod.literal('unspecified'),zod.literal(null)]).nullable(),
+  "playerCue": zod.string().nullable(),
+  "focusNote": zod.string().nullable(),
+  "events": zod.array(zod.object({
+  "kind": zod.string(),
+  "timestampSeconds": zod.number(),
+  "description": zod.string(),
+  "confidence": zod.number().min(renameCommentaryJobResponseEventsItemConfidenceMin).max(renameCommentaryJobResponseEventsItemConfidenceMax),
+  "actorRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "recipientRole": zod.enum(['featured', 'other', 'unknown']).optional(),
+  "attributionConfidence": zod.number().min(renameCommentaryJobResponseEventsItemAttributionConfidenceMin).max(renameCommentaryJobResponseEventsItemAttributionConfidenceMax).optional(),
+  "visualEvidence": zod.string().optional()
+})),
+  "segments": zod.array(zod.object({
+  "startSeconds": zod.number(),
+  "targetDurationSeconds": zod.number(),
+  "spokenText": zod.string(),
+  "delivery": zod.string()
+})),
+  "errorMessage": zod.string().nullable(),
+  "resultVideoUrl": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Retry a failed commentary job
  */
 export const RetryCommentaryJobParams = zod.object({
   "jobId": zod.coerce.string()
 })
+
+export const retryCommentaryJobResponseDisplayNameMax = 80;
 
 export const retryCommentaryJobResponseProgressMin = 0;
 export const retryCommentaryJobResponseProgressMax = 100;
@@ -304,6 +387,7 @@ export const retryCommentaryJobResponseEventsItemAttributionConfidenceMax = 1;
 export const RetryCommentaryJobResponse = zod.object({
   "id": zod.string(),
   "fileName": zod.string(),
+  "displayName": zod.string().min(1).max(retryCommentaryJobResponseDisplayNameMax),
   "language": zod.enum(['en', 'es', 'pt-BR', 'ar']),
   "personality": zod.enum(['professional', 'epic', 'hilarious', 'savage']),
   "voiceId": zod.string(),
@@ -374,6 +458,8 @@ export const RegenerateCommentaryJobBody = zod.object({
   "focusNote": zod.string().max(regenerateCommentaryJobBodyFocusNoteMax).optional()
 })
 
+export const regenerateCommentaryJobResponseDisplayNameMax = 80;
+
 export const regenerateCommentaryJobResponseProgressMin = 0;
 export const regenerateCommentaryJobResponseProgressMax = 100;
 
@@ -388,6 +474,7 @@ export const regenerateCommentaryJobResponseEventsItemAttributionConfidenceMax =
 export const RegenerateCommentaryJobResponse = zod.object({
   "id": zod.string(),
   "fileName": zod.string(),
+  "displayName": zod.string().min(1).max(regenerateCommentaryJobResponseDisplayNameMax),
   "language": zod.enum(['en', 'es', 'pt-BR', 'ar']),
   "personality": zod.enum(['professional', 'epic', 'hilarious', 'savage']),
   "voiceId": zod.string(),

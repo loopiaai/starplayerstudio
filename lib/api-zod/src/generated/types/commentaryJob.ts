@@ -17,6 +17,11 @@ import type { SportEvent } from './sportEvent';
 export interface CommentaryJob {
   id: string;
   fileName: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  displayName: string;
   language: CommentaryJobLanguage;
   personality: CommentaryJobPersonality;
   voiceId: string;

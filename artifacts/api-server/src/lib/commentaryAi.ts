@@ -6,9 +6,9 @@ import { broadcastSpeechRequest, broadcastVoiceRank, isCommentaryVoice } from ".
 import { ensurePersonalisation, suppliedNames } from "./commentaryPersonalisation";
 import {
   getCommentaryVoicePerformance,
-  verifiedGoalCall,
   voiceCatalogue,
 } from "./voiceCatalogue";
+import { ensureVerifiedGoalCalls } from "./goalPerformance";
 import { languageDirection, type CommentaryLanguage } from "./commentaryLanguage";
 import type {
   CommentaryFocusMode,
@@ -207,14 +207,9 @@ export async function generateCommentarySegments({
       (segment, index, all) =>
         index === 0 || segment.startSeconds - all[index - 1].startSeconds >= 0.5,
     );
-  const withGoalCalls = ensureVerifiedGoalCalls(
-    ordered,
-    events,
-    durationSeconds,
-    language,
-    voicePerformance.goalCallStyle,
-    voicePerformance.direction,
-  );
+  const withGoalCalls = ensureVerifiedGoalCalls({
+    segments: ordered, events, durationSeconds, language, voiceId,
+  });
   if (withGoalCalls.length === 0) throw new Error("COMMENTARY_TIMING_INVALID");
 
   const personalised = ensurePersonalisation(withGoalCalls, suppliedNames(playerName, teamName), language);
@@ -233,71 +228,18 @@ export async function generateCommentarySegments({
   });
 }
 
-function ensureVerifiedGoalCalls(
-  segments: CommentarySegment[],
-  events: SportEvent[],
-  durationSeconds: number,
-  language: CommentaryLanguage,
-  goalCallStyle: ReturnType<typeof getCommentaryVoicePerformance>["goalCallStyle"],
-  voiceDirection: string,
-): CommentarySegment[] {
-  const goals = events
-    .filter((event) => {
-      const kind = event.kind.toLowerCase().replace(/[_-]/g, " ").trim();
-      return event.confidence >= 0.7 &&
-        Number.isFinite(event.timestampSeconds) &&
-        event.timestampSeconds >= 0 &&
-        event.timestampSeconds < durationSeconds - 0.4 &&
-        /^(goal|goal scored)$/.test(kind);
-    })
-    .sort((a, b) => a.timestampSeconds - b.timestampSeconds);
-
-  let result = [...segments];
-  for (const [goalIndex, event] of goals.entries()) {
-    const goalTime = event.timestampSeconds;
-    const nearbyIndex = result.findIndex((segment) =>
-      segment.startSeconds >= goalTime - 0.25 &&
-      segment.startSeconds <= goalTime + 1.1 &&
-      !segment.delivery.startsWith("CONFIRMED_GOAL_CALL"),
-    );
-    const availableAfterGoal = Math.min(
-      durationSeconds - goalTime - 0.05,
-      2.5,
-    );
-    const call = verifiedGoalCall(language, goalCallStyle, availableAfterGoal);
-    const goalSegment: CommentarySegment = {
-      ...(nearbyIndex >= 0 ? result[nearbyIndex] : {
-        targetDurationSeconds: Math.max(0.3, Math.min(2.2, availableAfterGoal)),
-      }),
-      startSeconds: goalTime,
-      spokenText: call,
-      delivery: `CONFIRMED_GOAL_CALL; ${goalCallStyle}; ${voiceDirection}`,
-    };
-
-    result = result.filter((segment, index) => {
-      if (index === nearbyIndex) return false;
-      if (segment.startSeconds < goalTime) return true;
-      if (segment.startSeconds >= goalTime + 2.35) return true;
-      return goals.some((other, otherIndex) =>
-        otherIndex !== goalIndex &&
-        Math.abs(other.timestampSeconds - segment.startSeconds) <= 0.2,
-      );
-    });
-    result.push(goalSegment);
-  }
-  return result.sort((a, b) => a.startSeconds - b.startSeconds);
-}
-
 export async function shortenCommentarySegment({
   text,
   maxWords,
   personality,
+  voiceId = "",
   protectedNames = [],
   language = "en",
 }: {
   text: string;
   maxWords: number;
   personality: CommentaryPersonality;
+  voiceId?: string;
   protectedNames?: string[];
   language?: CommentaryLanguage;
 }): Promise<string> {
@@ -310,7 +252,7 @@ export async function shortenCommentarySegment({
         messages: [
           {
             role: "user",
-            content: `Shorten this ${input.personality} football line to at most ${input.maxWords} words. Keep it in ${languageDirection[language]} Do not translate to English. Keep only its verified meaning, with no new facts. Preserve these supplied names exactly and in full: ${JSON.stringify(protectedNames)}. Names take priority over all other words. Return the spoken line only:\n${input.text}`,
+            content: `Shorten this ${input.personality} football line to at most ${input.maxWords} words. Voice identity: ${getCommentaryVoicePerformance(voiceId).direction} Keep it in ${languageDirection[language]} Do not translate to English. Keep only its verified meaning, with no new facts. Preserve these supplied names exactly and in full: ${JSON.stringify(protectedNames)}. Names take priority over all other words. Return the spoken line only:\n${input.text}`,
           },
         ],
       });

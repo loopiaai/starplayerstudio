@@ -1,0 +1,74 @@
+import type { CommentarySegment, SportEvent } from "@workspace/db";
+import type { CommentaryLanguage } from "./commentaryLanguage";
+import { getCommentaryVoicePerformance, verifiedGoalCall } from "./voiceCatalogue";
+
+const goalWord: Record<CommentaryLanguage, RegExp> = {
+  en: /\bgo+a+l+\b/i,
+  es: /\bgo+l+\b/i,
+  "pt-BR": /\bgo+l+\b/i,
+  ar: /هدف|جو+ل/,
+};
+const sustainedGoal: Record<CommentaryLanguage, RegExp> = {
+  en: /\bgo{3,}a+l+\b/i,
+  es: /\bgo{3,}l+\b/i,
+  "pt-BR": /\bgo{3,}l+\b/i,
+  ar: /جو{3,}ل/,
+};
+
+export function goalCry(text: string, language: CommentaryLanguage): string | undefined {
+  return text.match(goalWord[language])?.[0];
+}
+
+/** Reserve real airtime for a verified goal, never infer one from description text. */
+export function ensureVerifiedGoalCalls({
+  segments, events, durationSeconds, language, voiceId,
+}: {
+  segments: CommentarySegment[];
+  events: SportEvent[];
+  durationSeconds: number;
+  language: CommentaryLanguage;
+  voiceId: string;
+}): CommentarySegment[] {
+  const profile = getCommentaryVoicePerformance(voiceId);
+  const highEnergy = ["explosive", "dramatic"].includes(profile.goalCallStyle);
+  const goals = events
+    .filter((event) => event.confidence >= 0.7 &&
+      Number.isFinite(event.timestampSeconds) &&
+      event.timestampSeconds >= 0 &&
+      event.timestampSeconds < durationSeconds - 0.4 &&
+      /^(goal|goal scored)$/.test(event.kind.toLowerCase().replace(/[_-]/g, " ").trim()))
+    .sort((a, b) => a.timestampSeconds - b.timestampSeconds)
+    .filter((event, index, all) =>
+      index === 0 || event.timestampSeconds - all[index - 1].timestampSeconds > 2);
+
+  let result = [...segments];
+  for (const event of goals) {
+    const goalTime = event.timestampSeconds;
+    // A new significant action must not be covered by a long celebration.
+    const nextAction = events.filter(other =>
+      other.confidence >= 0.7 &&
+      other.timestampSeconds > goalTime + 0.5 &&
+      !/^(celebration|reaction|goal|goal scored)$/i.test(other.kind))
+      .reduce((end, other) => Math.min(end, other.timestampSeconds), durationSeconds);
+    const end = Math.min(durationSeconds - 0.05, nextAction - 0.15, goalTime + 3.4);
+    const available = Math.max(0.3, end - goalTime);
+    const nearby = result.find(segment =>
+      segment.startSeconds >= goalTime - 0.25 &&
+      segment.startSeconds <= goalTime + 0.8);
+    // Retain the generated, voice-specific call when it meets the performance
+    // requirement. The localized fallback is only for flat or missing goal calls.
+    const hasCall = nearby && goalWord[language].test(nearby.spokenText) &&
+      (!highEnergy || sustainedGoal[language].test(nearby.spokenText));
+    const text = hasCall ? nearby.spokenText : verifiedGoalCall(language, profile.goalCallStyle, available);
+    result = result.filter(segment =>
+      segment !== nearby &&
+      (segment.startSeconds < goalTime - 0.25 || segment.startSeconds >= end + 0.15));
+    result.push({
+      startSeconds: goalTime,
+      targetDurationSeconds: Math.max(0.3, Math.min(available, 3)),
+      spokenText: text,
+      delivery: `CONFIRMED_GOAL_CALL; ${profile.goalCallStyle}; ${highEnergy ? "ecstatic sustained shout" : "clear emphatic finish call"}`,
+    });
+  }
+  return result.sort((a, b) => a.startSeconds - b.startSeconds);
+}

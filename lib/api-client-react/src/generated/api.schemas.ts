@@ -143,6 +143,14 @@ export interface CommentaryRegenerationInput {
   focusNote?: string;
 }
 
+export interface CommentaryJobNameInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  displayName: string;
+}
+
 export type CommentaryJobLanguage = typeof CommentaryJobLanguage[keyof typeof CommentaryJobLanguage];
 
 
@@ -257,6 +265,11 @@ export interface CommentarySegment {
 export interface CommentaryJob {
   id: string;
   fileName: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  displayName: string;
   language: CommentaryJobLanguage;
   personality: CommentaryJobPersonality;
   voiceId: string;

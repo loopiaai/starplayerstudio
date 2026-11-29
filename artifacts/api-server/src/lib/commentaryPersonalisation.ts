@@ -24,6 +24,13 @@ export function ensurePersonalisation(
   if (names.every((name) => segments.some((segment) => mentionsName(segment.spokenText, name)))) {
     return segments;
   }
+  if (segments[0].delivery.startsWith("CONFIRMED_GOAL_CALL")) {
+    // A goal at the very start must not be replaced by an introduction.
+    return [{
+      ...segments[0],
+      spokenText: `${segments[0].spokenText} ${names.join(". ")}.`,
+    }, ...segments.slice(1)];
+  }
   return [{
     ...segments[0],
     startSeconds: 0,
