@@ -74,3 +74,9 @@ Specialist library voices and custom voice design have different account permiss
 **Why:** Stock expressive TTS worked while library TTS returned paid-plan-required and voice design/addition returned missing voice_generation/voices_write permissions.
 
 **How to apply:** Test the needed operation using the current connection; do not assume stock synthesis proves specialist access. These entitlements may change, so do not treat an old permission failure as permanent.
+
+Current ElevenLabs policy requires written assessment and approval before apps or experiences directed at people under 18 may use the service; account holders must be adults and approved products must obtain required parental consent.
+
+**Why:** The live official policy dated 9 October 2026 is stricter and newer than an older skill excerpt that only discussed under-13 restrictions.
+
+**How to apply:** Treat written provider approval or a confirmed adult-only audience as a pre-launch gate. Recheck the current policy and do not assume parental consent alone authorizes a product aimed at minors.

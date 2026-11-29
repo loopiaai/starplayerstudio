@@ -9,6 +9,8 @@ The user expects about 99% of clip uploads to happen on mobile. Prioritize a mob
 
 The user wants viewers to hear the commentary and crowd ambience; do not add captions as a default feature.
 
-**Why:** The user specified this name and audience, said nearly all uploads will be mobile, and said audio—not muted viewing—is the product's central value.
+The finished video must be easy to save into the phone's Photos/Camera Roll from the mobile web workflow; a generic download into Files/Downloads is not the desired primary path.
 
-**How to apply:** Use the product name in user-facing branding, prioritize a clear mobile clip-creation flow over operational statistics, and keep audio central without default captions.
+**Why:** The user specified this name and audience, said nearly all uploads will be mobile, said audio—not muted viewing—is the product's central value, and identified direct phone-library saving as a launch requirement.
+
+**How to apply:** Use the product name in user-facing branding, prioritize a clear mobile clip-creation flow over operational statistics, keep audio central without default captions, and provide a system-share route to Photos/Camera Roll with an honest fallback for unsupported browsers.
