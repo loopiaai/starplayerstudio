@@ -73,6 +73,37 @@ function formatDuration(value?: number | null) {
   const mins = Math.floor(value / 60);
   return `${mins}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
 }
+
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const MIN_VIDEO_SECONDS = 10;
+const MAX_VIDEO_SECONDS = 30;
+
+function readClipDuration(file: File): Promise<number | null> {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.preload = 'metadata';
+
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = (duration: number | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      video.onloadedmetadata = null;
+      video.onerror = null;
+      video.removeAttribute('src');
+      URL.revokeObjectURL(url);
+      resolve(duration);
+    };
+
+    const timeout = window.setTimeout(() => finish(null), 8000);
+    video.onloadedmetadata = () => finish(Number.isFinite(video.duration) ? video.duration : null);
+    video.onerror = () => finish(null);
+    video.src = url;
+    video.load();
+  });
+}
+
 function friendlyError(err: unknown) {
   if (!err) return '';
   const e = err as { message?: string; response?: { data?: { message?: string } } };
@@ -99,17 +130,32 @@ function Home() {
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [rights, setRights] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [checkingClip, setCheckingClip] = useState(false);
   const [error, setError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const durationCheckRef = useRef(0);
   const voices = voicesQuery.data?.voices ?? [];
   const selectedVoice = voiceId || voices[0]?.voiceId || '';
   const selectedVoiceObj = voices.find(v => v.voiceId === selectedVoice);
   const pending = upload.isPending || create.isPending;
   const namesReady = !!teamName.trim() && (focusMode === 'team' || !!playerName.trim());
-  const chooseFile = (next?: File) => {
+  const chooseFile = async (next?: File) => {
     setError('');
     if (!next) return;
+    const checkId = ++durationCheckRef.current;
+    setFile(null);
+    setCheckingClip(false);
     if (!/\.(mp4|mov|m4v)$/i.test(next.name) || !['video/mp4', 'video/quicktime', 'video/x-m4v'].includes(next.type.toLowerCase())) { setError('Choose an MP4 or MOV video file.'); return; }
+    if (next.size > MAX_VIDEO_BYTES) { setError('This video is over the 100 MB upload limit. Choose a smaller video.'); return; }
+
+    setCheckingClip(true);
+    const duration = await readClipDuration(next);
+    if (checkId !== durationCheckRef.current) return;
+    setCheckingClip(false);
+    if (duration !== null && (duration < MIN_VIDEO_SECONDS || duration > MAX_VIDEO_SECONDS)) {
+      setError('Choose a clip between 10 and 30 seconds long (max 30 seconds).');
+      return;
+    }
     setFile(next);
   };
   const startJob = async () => {
@@ -132,7 +178,7 @@ function Home() {
     } catch (err) { setError(friendlyError(err)); }
   };
   const jobs = jobsQuery.data?.jobs ?? [];
-  const missing = !file ? 'Add your clip to continue' : !namesReady ? (focusMode === 'player' ? 'Add player and team names' : 'Add your team name') : !selectedVoice ? 'Choose a voice' : !rights ? 'Confirm permission to continue' : '';
+  const missing = checkingClip ? 'Checking clip length…' : !file ? 'Add your clip to continue' : !namesReady ? (focusMode === 'player' ? 'Add player and team names' : 'Add your team name') : !selectedVoice ? 'Choose a voice' : !rights ? 'Confirm permission to continue' : '';
   return <div className="shell min-h-[100dvh]">
     <Header />
     <main className="mx-auto max-w-[860px] px-4 pb-20 pt-8 sm:px-8 sm:pt-12">
@@ -145,9 +191,9 @@ function Home() {
       <section className="mt-9 space-y-4">
         <Step n={1} title="Upload your clip" done={!!file}>
           <button type="button" data-testid="button-choose-video" onClick={() => fileRef.current?.click()} onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); chooseFile(e.dataTransfer.files[0]); }} className={`dropzone ${drag ? 'drag' : ''} ${file ? 'has-file' : ''} flex min-h-[150px] w-full flex-col items-center justify-center rounded-2xl px-5 py-6 text-center`}>
-            {file ? <><span className="grid h-12 w-12 place-items-center rounded-full bg-[#d4f24a] text-[#0d1a12]"><FileVideo2 size={22} /></span><span className="mt-3 max-w-full truncate text-sm font-bold" data-testid="text-file-name">{file.name}</span><span className="mt-1 text-xs text-[#93a598]">{(file.size / 1024 / 1024).toFixed(1)} MB · Tap to swap</span></> : <><span className="ball grid h-12 w-12 place-items-center rounded-full border border-[#d4f24a]/40 text-[#d4f24a]"><UploadCloud size={22} /></span><span className="mt-3 text-base font-bold">Tap to choose a video</span><span className="mt-1 text-xs text-[#93a598]">or drag it here · MP4 or MOV · short clips work best</span></>}
+            {checkingClip ? <><span className="grid h-12 w-12 place-items-center rounded-full border border-[#d4f24a]/40 text-[#d4f24a]"><LoaderCircle size={22} className="animate-spin" /></span><span className="mt-3 text-base font-bold">Checking clip length…</span><span className="mt-1 text-xs text-[#93a598]">We check it before uploading.</span></> : file ? <><span className="grid h-12 w-12 place-items-center rounded-full bg-[#d4f24a] text-[#0d1a12]"><FileVideo2 size={22} /></span><span className="mt-3 max-w-full truncate text-sm font-bold" data-testid="text-file-name">{file.name}</span><span className="mt-1 text-xs text-[#93a598]">{(file.size / 1024 / 1024).toFixed(1)} MB · Tap to change</span></> : <><span className="ball grid h-12 w-12 place-items-center rounded-full border border-[#d4f24a]/40 text-[#d4f24a]"><UploadCloud size={22} /></span><span className="mt-3 text-base font-bold">Tap to choose a video</span><span className="mt-1 text-xs text-[#93a598]" data-testid="text-upload-limits">MP4 or MOV · 10–30 seconds (max 30) · up to 100 MB</span></>}
           </button>
-          <input ref={fileRef} className="hidden" type="file" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime,video/x-m4v" data-testid="input-video" onChange={e => chooseFile(e.target.files?.[0])} />
+          <input ref={fileRef} className="hidden" type="file" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime,video/x-m4v" data-testid="input-video" onChange={e => { void chooseFile(e.target.files?.[0]); e.currentTarget.value = ''; }} />
         </Step>
 
         <Step n={2} title="Who is the star?" done={namesReady}>
@@ -215,7 +261,7 @@ function Home() {
             </ul>
           </details>
           {error && <InlineError message={error} />}
-          <button data-testid="button-start-processing" onClick={startJob} disabled={pending || !file || !namesReady || !selectedVoice || !rights || voicesQuery.isError} className="btn-primary flex h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-base">
+          <button data-testid="button-start-processing" onClick={startJob} disabled={pending || checkingClip || !file || !namesReady || !selectedVoice || !rights || voicesQuery.isError} className="btn-primary flex h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-base">
             {pending ? <><LoaderCircle size={18} className="animate-spin" />{upload.isPending ? 'Uploading your clip…' : 'Getting started…'}</> : <><Mic size={18} /> Create my commentary</>}
           </button>
           {missing && !pending && <p className="text-center text-xs text-[#83968a]" data-testid="text-missing-step">{missing}</p>}
