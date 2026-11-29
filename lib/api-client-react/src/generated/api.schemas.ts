@@ -108,65 +108,6 @@ export interface CommentaryJobInput {
   rightsConfirmed: true;
 }
 
-export type CommentaryRegenerationInputLanguage = typeof CommentaryRegenerationInputLanguage[keyof typeof CommentaryRegenerationInputLanguage];
-
-
-export const CommentaryRegenerationInputLanguage = {
-  en: 'en',
-  es: 'es',
-  'pt-BR': 'pt-BR',
-  ar: 'ar',
-} as const;
-
-export type CommentaryRegenerationInputPersonality = typeof CommentaryRegenerationInputPersonality[keyof typeof CommentaryRegenerationInputPersonality];
-
-
-export const CommentaryRegenerationInputPersonality = {
-  professional: 'professional',
-  epic: 'epic',
-  hilarious: 'hilarious',
-  savage: 'savage',
-} as const;
-
-export type CommentaryRegenerationInputFocusMode = typeof CommentaryRegenerationInputFocusMode[keyof typeof CommentaryRegenerationInputFocusMode];
-
-
-export const CommentaryRegenerationInputFocusMode = {
-  team: 'team',
-  player: 'player',
-} as const;
-
-export type CommentaryRegenerationInputPlayerRole = typeof CommentaryRegenerationInputPlayerRole[keyof typeof CommentaryRegenerationInputPlayerRole];
-
-
-export const CommentaryRegenerationInputPlayerRole = {
-  goalkeeper: 'goalkeeper',
-  defender: 'defender',
-  midfielder: 'midfielder',
-  forward: 'forward',
-  unspecified: 'unspecified',
-} as const;
-
-export interface CommentaryRegenerationInput {
-  language?: CommentaryRegenerationInputLanguage;
-  personality: CommentaryRegenerationInputPersonality;
-  /** @minLength 1 */
-  voiceId: string;
-  focusMode: CommentaryRegenerationInputFocusMode;
-  /** @maxLength 80 */
-  playerName?: string;
-  /**
-     * @minLength 1
-     * @maxLength 80
-     */
-  teamName: string;
-  playerRole?: CommentaryRegenerationInputPlayerRole;
-  /** @maxLength 100 */
-  playerCue?: string;
-  /** @maxLength 240 */
-  focusNote?: string;
-}
-
 export interface CommentaryJobNameInput {
   /**
      * @minLength 1

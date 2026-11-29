@@ -2,3 +2,4 @@
 - [Voice timing & Shotstack ingest](voice-timing-and-render.md) — slot = gap to next line; speed-up/shorten/drop, never fail; Shotstack gets video via Ingest upload.
 - [Premium commentary](premium-commentary.md) — paid-clip quality requires convincing football voices, continuous crowd and spoken names; render success is not quality approval.
 - [Product brand and audience](product-brand.md) — Star Player AI is adult-operated; children may appear in clips but must not use the app directly.
+- [One-time clip pricing](one-time-clip-pricing.md) — £2.49 covers one commentary output; extra variations need a separate price.

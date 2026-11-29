@@ -796,10 +796,10 @@ function safeFailureMessage(error: unknown): string {
     return "Shotstack could not render this video. Check its account access and retry.";
   }
   if (code === "VOICE_NO_LINES_FIT") {
-    return "None of the commentary lines fit this clip's timing. Try a longer clip or create a new variation.";
+    return "None of the commentary lines fit this clip's timing. Try a longer clip.";
   }
   if (code === "PERSONALISATION_DID_NOT_FIT") {
-    return "The supplied player or club name could not fit clearly into the commentary. Create a new variation or use a shorter display name.";
+    return "The supplied player or club name could not fit clearly into the commentary. Try a shorter name on your next clip.";
   }
   if (code.startsWith("VOICE_") || code.startsWith("COMMENTARY_")) {
     return "The commentary could not fit the available speaking time. Retry to generate a new version.";

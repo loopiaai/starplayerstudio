@@ -29,7 +29,6 @@ import type {
   CommentaryJobInput,
   CommentaryJobList,
   CommentaryJobNameInput,
-  CommentaryRegenerationInput,
   CommentarySummary,
   CommentaryUploadRequest,
   CommentaryUploadRequestResult,
@@ -1064,94 +1063,5 @@ export const useRetryCommentaryJob = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getRetryCommentaryJobMutationOptions(options), queryClient);
-    }
-
-export const getRegenerateCommentaryJobUrl = (jobId: string,) => {
-
-
-
-
-  return `/api/commentary-jobs/${jobId}/regenerate`
-}
-
-/**
- * @summary Create a new commentary variation from the same clip
- */
-export const regenerateCommentaryJob = async (jobId: string,
-    commentaryRegenerationInput: CommentaryRegenerationInput, options?: Parameters<typeof customFetch>[1]): Promise<CommentaryJob> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<CommentaryJob>(getRegenerateCommentaryJobUrl(jobId),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(commentaryRegenerationInput)
-  }
-);}
-
-
-
-
-
-export const getRegenerateCommentaryJobMutationKey = () => ['regenerateCommentaryJob'] as const;
-
-export const getRegenerateCommentaryJobMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateCommentaryJob>>, TError,RegenerateCommentaryJobMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof regenerateCommentaryJob>>, TError,RegenerateCommentaryJobMutationVariables, TContext> => {
-
-const mutationKey = getRegenerateCommentaryJobMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof regenerateCommentaryJob>>, RegenerateCommentaryJobMutationVariables> = (props) => {
-          const {jobId,data} = props ?? {};
-
-          return  regenerateCommentaryJob(jobId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RegenerateCommentaryJobMutationResult = NonNullable<Awaited<ReturnType<typeof regenerateCommentaryJob>>>
-    export type RegenerateCommentaryJobMutationBody = BodyType<CommentaryRegenerationInput>
-    export type RegenerateCommentaryJobMutationError = ErrorType<void>
-    export type RegenerateCommentaryJobMutationVariables = {jobId: string;data: BodyType<CommentaryRegenerationInput>}
-
-    /**
- * @summary Create a new commentary variation from the same clip
- */
-export const useRegenerateCommentaryJob = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateCommentaryJob>>, TError,RegenerateCommentaryJobMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof regenerateCommentaryJob>>,
-        TError,
-        RegenerateCommentaryJobMutationVariables,
-        TContext
-      > => {
-      return useMutation(getRegenerateCommentaryJobMutationOptions(options), queryClient);
     }
 

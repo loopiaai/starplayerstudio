@@ -211,32 +211,6 @@ paths:
                 $ref: "#/components/schemas/CommentaryJob"
         "409":
           description: Job is not eligible for retry
-  /commentary-jobs/{jobId}/regenerate:
-    post:
-      operationId: regenerateCommentaryJob
-      tags: [commentary]
-      summary: Create a new commentary variation from the same clip
-      parameters:
-        - name: jobId
-          in: path
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CommentaryRegenerationInput"
-      responses:
-        "201":
-          description: New variation queued
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CommentaryJob"
-        "404":
-          description: Source job not found
 components:
   schemas:
     HealthStatus:
@@ -288,23 +262,6 @@ components:
         playerCue: { type: string, maxLength: 100 }
         focusNote: { type: string, maxLength: 240 }
         rightsConfirmed: { type: boolean, const: true }
-    CommentaryRegenerationInput:
-      type: object
-      required: [personality, voiceId, focusMode, teamName]
-      properties:
-        language: { type: string, enum: [en, es, pt-BR, ar], default: en }
-        personality:
-          type: string
-          enum: [professional, epic, hilarious, savage]
-        voiceId: { type: string, minLength: 1 }
-        focusMode: { type: string, enum: [team, player] }
-        playerName: { type: string, maxLength: 80 }
-        teamName: { type: string, minLength: 1, maxLength: 80 }
-        playerRole:
-          type: string
-          enum: [goalkeeper, defender, midfielder, forward, unspecified]
-        playerCue: { type: string, maxLength: 100 }
-        focusNote: { type: string, maxLength: 240 }
     CommentaryJobNameInput:
       type: object
       required: [displayName]

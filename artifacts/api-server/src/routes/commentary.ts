@@ -10,9 +10,6 @@ import {
   ListCommentaryJobsQueryParams,
   ListCommentaryJobsResponse,
   ListCommentaryVoicesResponse,
-  RegenerateCommentaryJobBody,
-  RegenerateCommentaryJobParams,
-  RegenerateCommentaryJobResponse,
   RenameCommentaryJobBody,
   RenameCommentaryJobParams,
   RetryCommentaryJobParams,
@@ -620,7 +617,7 @@ router.post(
     }
     if (job.processingAttempts >= 3) {
       response.status(409).json({
-        message: "This job has reached its retry limit. Create a new variation instead.",
+        message: "This clip has reached its retry limit. Start a new clip to try again.",
       });
       return;
     }
@@ -641,90 +638,6 @@ router.post(
     response.json(
       RetryCommentaryJobResponse.parse(
         await serializeJob(row.job, row.upload),
-      ),
-    );
-  },
-);
-
-router.post(
-  "/commentary-jobs/:jobId/regenerate",
-  requireAuth,
-  async (request, response) => {
-    const params = RegenerateCommentaryJobParams.parse(request.params);
-    let body: ReturnType<typeof RegenerateCommentaryJobBody.parse>;
-    try {
-      body = RegenerateCommentaryJobBody.parse(request.body);
-    } catch {
-      response.status(400).json({
-        message: "Choose a story focus, enter the required names, then choose a valid personality and voice.",
-      });
-      return;
-    }
-    const focus = normalizeStoryFocus(body);
-    if (!focus) {
-      response.status(400).json({
-        message: body.focusMode === "player"
-          ? "Player and team names are required for a player spotlight."
-          : "A team or club name is required for every clip.",
-      });
-      return;
-    }
-    if (!isUuid(params.jobId)) {
-      response.status(404).json({ message: "Job not found." });
-      return;
-    }
-
-    const source = await getOwnedJob(params.jobId, authenticatedOwner(request));
-    if (!source) {
-      response.status(404).json({ message: "Job not found." });
-      return;
-    }
-    if (source.job.status === "processing" || source.job.status === "queued") {
-      response.status(409).json({
-        message: "Wait for this job to finish before creating another variation.",
-      });
-      return;
-    }
-
-    const voices = await getVoices().catch(() => null);
-    const voice = voices?.find((item) => item.voiceId === body.voiceId);
-    if (!voice) {
-      response.status(400).json({
-        message: "Choose a voice available in the connected ElevenLabs account.",
-      });
-      return;
-    }
-    if (!voice.languages.includes(body.language)) {
-      response.status(400).json({ message: "Choose a voice available in the selected commentary language." });
-      return;
-    }
-    const [job] = await db
-      .insert(commentaryJobsTable)
-      .values({
-        ownerId: authenticatedOwner(request),
-        uploadId: source.upload.id,
-        parentJobId: source.job.id,
-        displayName: source.job.displayName,
-        personality: body.personality,
-        language: body.language,
-        voiceId: voice.voiceId,
-        voiceName: voice.name,
-        status: "queued",
-        stage: "analysis",
-        progress: 0,
-        // Re-analyse with the current continuity logic and this variation's subject.
-        events: [],
-        segments: [],
-        ...focus,
-      })
-      .returning();
-    if (!job) {
-      response.status(500).json({ message: "Could not create a new variation." });
-      return;
-    }
-    response.status(201).json(
-      RegenerateCommentaryJobResponse.parse(
-        await serializeJob(job, source.upload),
       ),
     );
   },
