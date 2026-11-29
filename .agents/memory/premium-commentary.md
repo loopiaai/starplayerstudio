@@ -33,11 +33,17 @@ All public commentator auditions must use generic football examples, not Mandy o
 
 **How to apply:** Use a name-free audition script shared across voices for comparison, while retaining user-supplied names in their own generated match commentary.
 
-The user wants to explore high-energy Spanish, Arabic and Brazilian-style commentary, including extended goal calls and exaggerated reactions to tackles, not only British delivery.
+The user wants high-energy Spanish, Arabic and Brazilian-style commentary in both the voices' native languages and English, including extended goal calls and exaggerated reactions to tackles, not only British delivery.
 
 **Why:** The user explicitly requested these international performance directions as the next quality exploration.
 
-**How to apply:** Discuss and audition original voices and native-language football phrasing before integration. Treat language, performance energy and graphics style as separate choices; do not assume a named commentator's identity or permission to clone them.
+**How to apply:** Use original voices and native-language football phrasing, with distinct native-language and English auditions. Treat language, performance energy and graphics style as separate choices; do not assume a named commentator's identity or permission to clone them.
+
+Keep the current clean dashboard and upload workflow simple while adding international commentary. Deliver international commentary before broadcast graphics and replays.
+
+**Why:** The user said they like the clean workflow and explicitly chose international commentary first.
+
+**How to apply:** Add compact choices within the existing flow rather than new dashboard panels or extra mandatory steps. Do not bundle graphics or tracking effects into the commentary upgrade.
 
 Team or club name is required for every clip. Player name is required for Player Spotlight; Whole Team stories must not require or force one.
 

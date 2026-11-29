@@ -6,10 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CommentaryJobInputFocusMode } from './commentaryJobInputFocusMode';
+import type { CommentaryJobInputLanguage } from './commentaryJobInputLanguage';
 import type { CommentaryJobInputPersonality } from './commentaryJobInputPersonality';
 import type { CommentaryJobInputPlayerRole } from './commentaryJobInputPlayerRole';
 
 export interface CommentaryJobInput {
+  language?: CommentaryJobInputLanguage;
   /** @minLength 1 */
   uploadId: string;
   personality: CommentaryJobInputPersonality;

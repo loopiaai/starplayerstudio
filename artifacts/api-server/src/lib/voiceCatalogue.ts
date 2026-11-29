@@ -1,5 +1,8 @@
+import type { CommentaryLanguage } from "./commentaryLanguage";
+
+type CatalogueVoice = { name: string; previewUrl: string; languages?: CommentaryLanguage[]; previewUrls?: Record<string, string> };
 /** App-owned names and neutral auditions; never use a customer's clip as a demo. */
-export const voiceCatalogue: Record<string, { name: string; previewUrl: string }> = Object.fromEntries([
+export const voiceCatalogue: Record<string, CatalogueVoice> = Object.fromEntries([
   ["9rR45HW0vcBmpCbkc4m9", "Nathaniel — Matchday Pro", "matchday-pro"],
   ["5yxxAsPSblJFgzmGPID3", "Toby — Southern Matchday", "southern-caller"],
   ["euv8HtSJzYx5ZagGoj6l", "Elliot — Northern Matchday", "northern-caller"],
@@ -19,3 +22,19 @@ export const voiceCatalogue: Record<string, { name: string; previewUrl: string }
   ["onwK4e9ZLuTAKqWW03F9", "Daniel — Classic British Broadcast", "classic-broadcast"],
   ["pNInz6obpgDQGcFmaJgB", "Adam — American Authority", "american-authority"],
 ].map(([id, name, key]) => [id, { name, previewUrl: `voice-previews/${key}.mp3` }]));
+
+for (const [id, name, key, native] of [
+  ["SxQeHbQflWybAz4UUcEn", "Diego — Spanish Stadium", "diego", "es"],
+  ["pPBsFdVmaF5YyUFXSyiK", "Rafa — Brazilian Energia", "rafa", "pt-BR"],
+  ["68ZJvgd1Npt0M123CuRa", "Sami — Arabic Stadium", "sami", "ar"],
+] as const) {
+  voiceCatalogue[id] = {
+    name,
+    languages: ["en", native],
+    previewUrl: `voice-previews/${key}-${native}.mp3`,
+    previewUrls: {
+      en: `voice-previews/${key}-en.mp3`,
+      [native]: `voice-previews/${key}-${native}.mp3`,
+    },
+  };
+}

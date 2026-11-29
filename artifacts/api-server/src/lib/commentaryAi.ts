@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 import { broadcastSpeechRequest, broadcastVoiceRank, isCommentaryVoice } from "./broadcastAudio";
 import { ensurePersonalisation, suppliedNames } from "./commentaryPersonalisation";
 import { voiceCatalogue } from "./voiceCatalogue";
+import { languageDirection, type CommentaryLanguage } from "./commentaryLanguage";
 import type {
   CommentaryFocusMode,
   CommentaryPersonality,
@@ -33,6 +34,8 @@ export type AvailableVoice = {
   name: string;
   category: string;
   previewUrl: string | null;
+  languages: CommentaryLanguage[];
+  previewUrls: Record<string, string>;
 };
 
 type ProviderVoice = {
@@ -67,7 +70,7 @@ export async function listAvailableVoices({ curated = true } = {}): Promise<Avai
     .filter((voice) => {
       if (!curated) return true;
       const labels = voice.labels as Record<string, string> | undefined;
-      return isCommentaryVoice(
+      return Boolean(voiceCatalogue[voice.voice_id]) || isCommentaryVoice(
         `${voice.name} ${voice.description ?? ""} ${JSON.stringify(labels ?? {})}`,
         labels?.gender ?? "",
       );
@@ -83,6 +86,10 @@ export async function listAvailableVoices({ curated = true } = {}): Promise<Avai
       category: typeof voice.category === "string" ? voice.category : "voice",
       previewUrl: voiceCatalogue[voice.voice_id]?.previewUrl ??
         (typeof voice.preview_url === "string" ? voice.preview_url : null),
+      languages: voiceCatalogue[voice.voice_id]?.languages ?? ["en"],
+      previewUrls: voiceCatalogue[voice.voice_id]?.previewUrls ??
+        (voiceCatalogue[voice.voice_id]?.previewUrl ? { en: voiceCatalogue[voice.voice_id].previewUrl } :
+          typeof voice.preview_url === "string" ? { en: voice.preview_url } : {}),
     }));
 }
 
@@ -96,6 +103,7 @@ export async function generateCommentarySegments({
   playerRole,
   playerCue,
   focusNote,
+  language = "en",
 }: {
   events: SportEvent[];
   durationSeconds: number;
@@ -106,6 +114,7 @@ export async function generateCommentarySegments({
   playerRole: CommentaryPlayerRole | null;
   playerCue: string | null;
   focusNote: string | null;
+  language?: CommentaryLanguage;
 }): Promise<CommentarySegment[]> {
   if (events.length === 0) return [];
 
@@ -132,6 +141,8 @@ export async function generateCommentarySegments({
             role: "user",
             content: [
               "Write short, natural football commentary for the verified events below.",
+              `Write EVERY spokenText in ${languageDirection[language]} Keep delivery instructions in English for the speech engine. Preserve supplied player and club names exactly, including accents and their original script; do not translate them.`,
+              "Match the language's authentic football-broadcast rhythm. For epic or savage style, build anticipation then use a brief explosive reaction at a verified goal, save or tackle, never before it. Spanish may use ¡Gooool!, Brazilian Portuguese Goooool!, Arabic يا سلام! or هدف!; only use a goal call for a confirmed goal. Avoid excessive repeated letters, fake outcomes and full-volume shouting throughout. Celebration must fit the remaining speaking window; a tackle, assist or save can be the main moment without a goal.",
               "Return JSON only: {\"segments\":[{\"startSeconds\":0,\"targetDurationSeconds\":1.8,\"spokenText\":\"...\",\"delivery\":\"...\"}]}",
               "React only to the event at or before each segment's start. Never announce a later event early. Do not invent a score, identity, action, or outcome. The team name is supplied personalization metadata and must be spoken naturally at least once. The player name, when supplied in player focus, must also be spoken naturally at least once.",
               input.focusMode === "team"
@@ -189,7 +200,7 @@ export async function generateCommentarySegments({
     );
   if (ordered.length === 0) throw new Error("COMMENTARY_TIMING_INVALID");
 
-  const personalised = ensurePersonalisation(ordered, suppliedNames(playerName, teamName));
+  const personalised = ensurePersonalisation(ordered, suppliedNames(playerName, teamName), language);
   return personalised.map((segment, index) => {
     const nextStart = personalised[index + 1]?.startSeconds ?? durationSeconds;
     return {
@@ -210,11 +221,13 @@ export async function shortenCommentarySegment({
   maxWords,
   personality,
   protectedNames = [],
+  language = "en",
 }: {
   text: string;
   maxWords: number;
   personality: CommentaryPersonality;
   protectedNames?: string[];
+  language?: CommentaryLanguage;
 }): Promise<string> {
   const [shortened] = await batchAnthropic(
     [{ text, maxWords, personality }],
@@ -225,7 +238,7 @@ export async function shortenCommentarySegment({
         messages: [
           {
             role: "user",
-            content: `Shorten this ${input.personality} football line to at most ${input.maxWords} words. Keep only its verified meaning, with no new facts. Preserve these supplied names exactly and in full: ${JSON.stringify(protectedNames)}. Names take priority over all other words. Return the spoken line only:\n${input.text}`,
+            content: `Shorten this ${input.personality} football line to at most ${input.maxWords} words. Keep it in ${languageDirection[language]} Do not translate to English. Keep only its verified meaning, with no new facts. Preserve these supplied names exactly and in full: ${JSON.stringify(protectedNames)}. Names take priority over all other words. Return the spoken line only:\n${input.text}`,
           },
         ],
       });
@@ -247,13 +260,15 @@ export async function generateSpeech({
   text,
   personality,
   delivery,
+  language = "en",
 }: {
   voiceId: string;
   text: string;
   personality: CommentaryPersonality;
   delivery: string;
+  language?: CommentaryLanguage;
 }): Promise<Buffer> {
-  const body = JSON.stringify(broadcastSpeechRequest({ text, personality, delivery }));
+  const body = JSON.stringify(broadcastSpeechRequest({ text, personality, delivery, language }));
   let response: Response | undefined;
   for (let attempt = 0; attempt < 4; attempt += 1) {
     response = await connectors.proxy(

@@ -4,16 +4,18 @@ import type {
 } from "@workspace/db";
 
 /** Bump whenever speech model, settings, or direction changes. */
-export const BROADCAST_VOICE_VERSION = 5;
+export const BROADCAST_VOICE_VERSION = 6;
 
 export function broadcastSpeechRequest({
   text,
   personality,
   delivery,
+  language = "en",
 }: {
   text: string;
   personality: CommentaryPersonality;
   delivery: string;
+  language?: string;
 }) {
   const peak = /explosive|crescendo|soaring|shout|ecstatic|sudden burst/i.test(delivery);
   const building = /urgent|rising|anticipat|dramatic|building|excit/i.test(delivery);
@@ -26,6 +28,7 @@ export function broadcastSpeechRequest({
     // Expressive V3 supports non-spoken performance tags. Never silently
     // downgrade to a narration model if the account rejects it.
     model_id: "eleven_v3",
+    language_code: language === "pt-BR" ? "pt" : language,
     text: `${tags.join(" ")} ${text.replace(/\[[^\]]*\]/g, "").trim()}`.trim(),
     voice_settings: {
       // V3's Natural setting; arbitrary intermediate values are not supported.

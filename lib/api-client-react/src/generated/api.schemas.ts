@@ -22,6 +22,16 @@ export interface VideoUpload {
   frameRate: number;
 }
 
+export type CommentaryJobInputLanguage = typeof CommentaryJobInputLanguage[keyof typeof CommentaryJobInputLanguage];
+
+
+export const CommentaryJobInputLanguage = {
+  en: 'en',
+  es: 'es',
+  'pt-BR': 'pt-BR',
+  ar: 'ar',
+} as const;
+
 export type CommentaryJobInputPersonality = typeof CommentaryJobInputPersonality[keyof typeof CommentaryJobInputPersonality];
 
 
@@ -52,6 +62,7 @@ export const CommentaryJobInputPlayerRole = {
 } as const;
 
 export interface CommentaryJobInput {
+  language?: CommentaryJobInputLanguage;
   /** @minLength 1 */
   uploadId: string;
   personality: CommentaryJobInputPersonality;
@@ -72,6 +83,16 @@ export interface CommentaryJobInput {
   focusNote?: string;
   rightsConfirmed: true;
 }
+
+export type CommentaryRegenerationInputLanguage = typeof CommentaryRegenerationInputLanguage[keyof typeof CommentaryRegenerationInputLanguage];
+
+
+export const CommentaryRegenerationInputLanguage = {
+  en: 'en',
+  es: 'es',
+  'pt-BR': 'pt-BR',
+  ar: 'ar',
+} as const;
 
 export type CommentaryRegenerationInputPersonality = typeof CommentaryRegenerationInputPersonality[keyof typeof CommentaryRegenerationInputPersonality];
 
@@ -103,6 +124,7 @@ export const CommentaryRegenerationInputPlayerRole = {
 } as const;
 
 export interface CommentaryRegenerationInput {
+  language?: CommentaryRegenerationInputLanguage;
   personality: CommentaryRegenerationInputPersonality;
   /** @minLength 1 */
   voiceId: string;
@@ -120,6 +142,16 @@ export interface CommentaryRegenerationInput {
   /** @maxLength 240 */
   focusNote?: string;
 }
+
+export type CommentaryJobLanguage = typeof CommentaryJobLanguage[keyof typeof CommentaryJobLanguage];
+
+
+export const CommentaryJobLanguage = {
+  en: 'en',
+  es: 'es',
+  'pt-BR': 'pt-BR',
+  ar: 'ar',
+} as const;
 
 export type CommentaryJobPersonality = typeof CommentaryJobPersonality[keyof typeof CommentaryJobPersonality];
 
@@ -225,6 +257,7 @@ export interface CommentarySegment {
 export interface CommentaryJob {
   id: string;
   fileName: string;
+  language: CommentaryJobLanguage;
   personality: CommentaryJobPersonality;
   voiceId: string;
   voiceName: string;
@@ -277,12 +310,26 @@ export interface CommentarySummary {
   averageGenerationSeconds: number | null;
 }
 
+export type CommentaryVoiceLanguagesItem = typeof CommentaryVoiceLanguagesItem[keyof typeof CommentaryVoiceLanguagesItem];
+
+
+export const CommentaryVoiceLanguagesItem = {
+  en: 'en',
+  es: 'es',
+  'pt-BR': 'pt-BR',
+  ar: 'ar',
+} as const;
+
+export type CommentaryVoicePreviewUrls = {[key: string]: string};
+
 export interface CommentaryVoice {
   voiceId: string;
   name: string;
   category: string;
   /** @nullable */
   previewUrl: string | null;
+  languages: CommentaryVoiceLanguagesItem[];
+  previewUrls: CommentaryVoicePreviewUrls;
 }
 
 export interface CommentaryVoiceList {

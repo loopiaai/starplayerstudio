@@ -5,6 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CommentaryVoiceLanguagesItem } from './commentaryVoiceLanguagesItem';
+import type { CommentaryVoicePreviewUrls } from './commentaryVoicePreviewUrls';
 
 export interface CommentaryVoice {
   voiceId: string;
@@ -12,4 +14,6 @@ export interface CommentaryVoice {
   category: string;
   /** @nullable */
   previewUrl: string | null;
+  languages: CommentaryVoiceLanguagesItem[];
+  previewUrls: CommentaryVoicePreviewUrls;
 }

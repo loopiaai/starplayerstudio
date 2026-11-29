@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { LanguageSelect, languageLabel, type CommentaryLanguage } from '@/components/commentary-language';
 import NotFound from '@/pages/not-found';
 import { Route, Switch, useLocation, useParams, Link, Router as WouterRouter } from 'wouter';
 import { useAuth } from '@workspace/replit-auth-web';
@@ -19,7 +20,7 @@ const queryClient = new QueryClient();
 
 const personalities = [
   { id: 'professional', label: 'Classic', desc: 'Calm, clear, proper match call.' },
-  { id: 'epic', label: 'Big Moment', desc: 'Cup-final drama for every touch.' },
+  { id: 'epic', label: 'Big Moment', desc: 'Build-up, then an explosive reaction.' },
   { id: 'hilarious', label: 'Playful', desc: 'Warm, witty, made to smile.' },
   { id: 'savage', label: 'Bold', desc: 'Loud, sharp, full of swagger.' },
 ] as const;
@@ -120,6 +121,7 @@ function Home() {
   const voicesQuery = useListCommentaryVoices();
   const [file, setFile] = useState<File | null>(null);
   const [personality, setPersonality] = useState<string>('professional');
+  const [language, setLanguage] = useState<CommentaryLanguage>('en');
   const [voiceId, setVoiceId] = useState('');
   const [playerName, setPlayerName] = useState('');
   const [teamName, setTeamName] = useState('');
@@ -134,8 +136,8 @@ function Home() {
   const [error, setError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const durationCheckRef = useRef(0);
-  const voices = voicesQuery.data?.voices ?? [];
-  const selectedVoice = voiceId || voices[0]?.voiceId || '';
+  const voices = (voicesQuery.data?.voices ?? []).filter(voice => voice.languages.includes(language));
+  const selectedVoice = voices.some(voice => voice.voiceId === voiceId) ? voiceId : voices[0]?.voiceId || '';
   const selectedVoiceObj = voices.find(v => v.voiceId === selectedVoice);
   const pending = upload.isPending || create.isPending;
   const namesReady = !!teamName.trim() && (focusMode === 'team' || !!playerName.trim());
@@ -169,7 +171,7 @@ function Home() {
     if (!file || !selectedVoice || !rights) return;
     try {
       const uploaded = await upload.mutateAsync({ data: { video: file } });
-      const job = await create.mutateAsync({ data: { uploadId: uploaded.uploadId, personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId: selectedVoice, focusMode, ...(focusMode === 'player' ? { playerName: normalizedPlayerName, playerRole, ...(playerCue.trim() ? { playerCue: playerCue.trim() } : {}) } : {}), ...(focusNote.trim() ? { focusNote: focusNote.trim() } : {}), teamName: normalizedTeamName, rightsConfirmed: true } });
+      const job = await create.mutateAsync({ data: { uploadId: uploaded.uploadId, language, personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId: selectedVoice, focusMode, ...(focusMode === 'player' ? { playerName: normalizedPlayerName, playerRole, ...(playerCue.trim() ? { playerCue: playerCue.trim() } : {}) } : {}), ...(focusNote.trim() ? { focusNote: focusNote.trim() } : {}), teamName: normalizedTeamName, rightsConfirmed: true } });
       await Promise.all([
         qc.invalidateQueries({ queryKey: getListCommentaryJobsQueryKey({ limit: 20 }) }),
         qc.invalidateQueries({ queryKey: getGetCommentarySummaryQueryKey() }),
@@ -232,6 +234,7 @@ function Home() {
         </Step>
 
         <Step n={3} title="Pick a voice and style" done={!!selectedVoice}>
+          <LanguageSelect value={language} onChange={next => { setLanguage(next); setVoiceId(voicesQuery.data?.voices.find(voice => voice.voiceId === selectedVoice)?.languages.includes(next) ? selectedVoice : ''); }} />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {personalities.map(item => <button type="button" data-testid={`button-personality-${item.id}`} key={item.id} aria-pressed={personality === item.id} onClick={() => setPersonality(item.id)} className={`choice min-h-[78px] rounded-xl p-3 text-left ${personality === item.id ? 'on' : ''}`}>
               <span className="display block text-xl font-bold">{item.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-[#9fb0a4]">{item.desc}</span>
@@ -240,7 +243,7 @@ function Home() {
           <div className="mt-4">
             <p className="mb-2 text-sm font-semibold text-[#cfe0d3]">Commentator voice</p>
             {voicesQuery.isLoading ? <div className="h-[72px] animate-pulse rounded-xl bg-[#18291f]" /> : voicesQuery.isError ? <div className="space-y-2"><InlineError message={`Voices could not load: ${friendlyError(voicesQuery.error)}`} /><button onClick={() => voicesQuery.refetch()} data-testid="button-retry-voices" className="btn-secondary h-10 rounded-lg px-4 text-xs font-bold">Try again</button></div> : voices.length === 0 ? <div className="rounded-xl border border-dashed border-[#2f4a39] p-4 text-sm text-[#9fb0a4]">No voices are available right now. Please check back shortly.</div> : <div className="voice-card flex flex-col gap-3 rounded-2xl p-3 sm:flex-row sm:items-center">
-              <VoicePreview url={selectedVoiceObj?.previewUrl ?? null} name={selectedVoiceObj?.name ?? ''} />
+              <VoicePreview url={selectedVoiceObj?.previewUrls[language] ?? null} name={selectedVoiceObj?.name ?? ''} />
               <div className="relative min-w-0 flex-1"><select data-testid="select-voice" value={selectedVoice} onChange={e => setVoiceId(e.target.value)} className="field h-12 w-full appearance-none px-4 pr-10 text-base" aria-label="Commentator voice"><option value="" disabled>Select a voice</option>{voices.map(v => <option value={v.voiceId} key={v.voiceId}>{v.name}</option>)}</select><ChevronDown size={15} className="pointer-events-none absolute right-4 top-4 text-[#83968a]" /></div>
             </div>}
           </div>
@@ -277,7 +280,7 @@ function Home() {
           {jobsQuery.isLoading ? <LoadingRows /> : jobsQuery.isError ? <div className="p-5"><InlineError message={`Couldn't load your clips: ${friendlyError(jobsQuery.error)}`} /><button data-testid="button-retry-jobs" onClick={() => jobsQuery.refetch()} className="btn-secondary mt-3 h-10 rounded-lg px-4 text-xs font-bold">Try again</button></div> : jobs.length === 0 ? <div className="px-6 py-12 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#1b2d22] text-[#d4f24a]"><Clapperboard size={20} /></div><p className="mt-4 font-bold">Nothing here yet</p><p className="mt-1 text-sm text-[#8fa294]">Your finished commentaries will appear here.</p></div> : <div className="divide-y divide-[#22362b]">
             {jobs.map(job => <Link href={`/jobs/${encodeURIComponent(job.id)}`} key={job.id} data-testid={`link-job-${job.id}`} className="job-row flex min-h-[76px] items-center gap-3 px-4 py-3 sm:px-5">
               <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${job.status === 'completed' ? 'bg-[#d4f24a]/12 text-[#d4f24a]' : job.status === 'failed' ? 'bg-[#f47568]/10 text-[#f47568]' : 'bg-[#1b2d22] text-[#b4c2b8]'}`}>{job.status === 'completed' ? <Play size={16} fill="currentColor" /> : job.status === 'failed' ? <Activity size={17} /> : <LoaderCircle size={17} className="animate-spin" />}</div>
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{job.focusMode === 'player' && job.playerName ? job.playerName : job.teamName || job.fileName}</p><p className="truncate text-xs text-[#8fa294]">{job.fileName}</p><p className="mt-0.5 truncate text-xs text-[#8fa294]">{personalityLabel(job.personality)} · {job.voiceName}{job.status !== 'completed' && job.status !== 'failed' ? ` · ${job.progress}%` : ''}</p></div>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{job.focusMode === 'player' && job.playerName ? job.playerName : job.teamName || job.fileName}</p><p className="truncate text-xs text-[#8fa294]">{job.fileName}</p><p className="mt-0.5 truncate text-xs text-[#8fa294]">{languageLabel(job.language)} · {personalityLabel(job.personality)} · {job.voiceName}{job.status !== 'completed' && job.status !== 'failed' ? ` · ${job.progress}%` : ''}</p></div>
               <StatusTag status={job.status} />
               <ArrowUpRight size={15} className="shrink-0 text-[#6f8576]" />
             </Link>)}
@@ -333,6 +336,7 @@ function JobDetail() {
   const regenerate = useRegenerateCommentaryJob();
   const [regenOpen, setRegenOpen] = useState(false);
   const [personality, setPersonality] = useState('professional');
+  const [language, setLanguage] = useState<CommentaryLanguage>('en');
   const [voiceId, setVoiceId] = useState('');
   const [playerName, setPlayerName] = useState('');
   const [teamName, setTeamName] = useState('');
@@ -342,7 +346,9 @@ function JobDetail() {
   const [focusNote, setFocusNote] = useState('');
   const [error, setError] = useState('');
   const job = jobQuery.data;
-  const voices = voicesQuery.data?.voices ?? [];
+  const voices = (voicesQuery.data?.voices ?? []).filter(voice => voice.languages.includes(language));
+  const selectedVoice = voices.some(voice => voice.voiceId === voiceId) ? voiceId : voices[0]?.voiceId || '';
+  const selectedVoiceObj = voices.find(voice => voice.voiceId === selectedVoice);
   const busy = del.isPending || retry.isPending || regenerate.isPending;
   const refreshLists = async () => Promise.all([
     qc.invalidateQueries({ queryKey: getListCommentaryJobsQueryKey({ limit: 20 }) }),
@@ -359,13 +365,13 @@ function JobDetail() {
     try { await retry.mutateAsync({ jobId }); await refreshLists(); } catch (e) { setError(friendlyError(e)); }
   };
   const onRegenerate = async () => {
-    if (!voiceId) return;
+    if (!selectedVoice) return;
     setError('');
     if (!teamName.trim() || (focusMode === 'player' && !playerName.trim())) {
       setError(focusMode === 'player' ? 'Add the player and team names so the commentary knows who to follow.' : 'Enter the team or club name.');
       return;
     }
-    try { const next = await regenerate.mutateAsync({ jobId, data: { personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId, focusMode, ...(focusMode === 'player' ? { playerName: playerName.trim(), playerRole, ...(playerCue.trim() ? { playerCue: playerCue.trim() } : {}) } : {}), ...(focusNote.trim() ? { focusNote: focusNote.trim() } : {}), teamName: teamName.trim() } }); await refreshLists(); setRegenOpen(false); setLocation(`/jobs/${encodeURIComponent(next.id)}`); } catch (e) { setError(friendlyError(e)); }
+    try { const next = await regenerate.mutateAsync({ jobId, data: { language, personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId: selectedVoice, focusMode, ...(focusMode === 'player' ? { playerName: playerName.trim(), playerRole, ...(playerCue.trim() ? { playerCue: playerCue.trim() } : {}) } : {}), ...(focusNote.trim() ? { focusNote: focusNote.trim() } : {}), teamName: teamName.trim() } }); await refreshLists(); setRegenOpen(false); setLocation(`/jobs/${encodeURIComponent(next.id)}`); } catch (e) { setError(friendlyError(e)); }
   };
   if (jobQuery.isLoading) return <div className="shell min-h-[100dvh]"><Header /><main className="mx-auto max-w-5xl p-5 pt-10"><div className="h-8 w-32 animate-pulse rounded bg-[#22362b]" /><div className="panel mt-7 h-72 animate-pulse" /><div className="panel mt-5 h-48 animate-pulse" /></main></div>;
   if (jobQuery.isError || !job) return <div className="shell min-h-[100dvh]"><Header /><main className="mx-auto max-w-5xl p-5 pt-10"><Link href="/" className="btn-secondary inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold"><ArrowLeft size={15} /> All clips</Link><div className="panel mt-7 p-6"><InlineError message={`Could not load this job: ${friendlyError(jobQuery.error)}`} /><button data-testid="button-retry-load" onClick={() => jobQuery.refetch()} className="btn-secondary mt-4 h-10 rounded-lg px-4 text-xs font-bold">Retry</button></div></main></div>;
@@ -378,12 +384,17 @@ function JobDetail() {
         <div className="min-w-0"><p className="eyebrow">Clip / {job.id.slice(0, 8)}</p><h1 className="display mt-1 break-all text-[clamp(2.7rem,7vw,5rem)] font-extrabold leading-[.9]">{job.fileName}</h1><div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[#93a598]"><span>{personalityLabel(job.personality)} style</span><span className="h-1 w-1 rounded-full bg-[#3d5546]" /><span>{job.voiceName}</span><span className="h-1 w-1 rounded-full bg-[#3d5546]" /><span>{Number.isNaN(created.getTime()) ? '—' : created.toLocaleString()}</span></div></div>
         <div className="flex flex-wrap gap-2">
           {job.status === 'failed' && <button data-testid="button-retry-job" disabled={busy} onClick={onRetry} className="btn-primary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-extrabold"><RefreshCw size={15} /> {retry.isPending ? 'Retrying…' : 'Try again'}</button>}
-          {job.status === 'completed' && <button data-testid="button-open-regenerate" onClick={() => { setVoiceId(voices[0]?.voiceId ?? ''); setPersonality(job.personality); setFocusMode(job.focusMode ?? (job.playerName ? 'player' : 'team')); setPlayerName(job.playerName ?? ''); setTeamName(job.teamName ?? ''); setPlayerRole((job.playerRole as PlayerRole | null) ?? 'unspecified'); setPlayerCue(job.playerCue ?? ''); setFocusNote(job.focusNote ?? ''); setRegenOpen(v => !v); }} className="btn-secondary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-bold"><Sparkles size={15} /> New variation</button>}
+          {job.status === 'completed' && <button data-testid="button-open-regenerate" onClick={() => { setLanguage(job.language); setVoiceId(job.voiceId); setPersonality(job.personality); setFocusMode(job.focusMode ?? (job.playerName ? 'player' : 'team')); setPlayerName(job.playerName ?? ''); setTeamName(job.teamName ?? ''); setPlayerRole((job.playerRole as PlayerRole | null) ?? 'unspecified'); setPlayerCue(job.playerCue ?? ''); setFocusNote(job.focusNote ?? ''); setRegenOpen(v => !v); }} className="btn-secondary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-bold"><Sparkles size={15} /> New variation</button>}
           <button data-testid="button-delete-job" disabled={busy} onClick={onDelete} className="btn-secondary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-bold text-[#ff9d91]"><Trash2 size={15} /> Delete</button>
         </div>
       </div>
       {error && <div className="mt-4"><InlineError message={error} /></div>}
       {regenOpen && <div className="panel mt-5 space-y-4 p-4">
+        <LanguageSelect variation value={language} onChange={next => { setLanguage(next); setVoiceId(voicesQuery.data?.voices.find(voice => voice.voiceId === selectedVoice)?.languages.includes(next) ? selectedVoice : ''); }} />
+        <div className="voice-card flex flex-col gap-3 rounded-2xl p-3 sm:flex-row sm:items-center">
+          <VoicePreview url={selectedVoiceObj?.previewUrls[language] ?? null} name={selectedVoiceObj?.name ?? ''} />
+          <label className="min-w-0 flex-1"><span className="sr-only">Commentator voice</span><select data-testid="select-regen-voice" className="field h-12 w-full px-3 text-base" value={selectedVoice} onChange={event => setVoiceId(event.target.value)}><option value="" disabled>Select a voice</option>{voices.map(voice => <option key={voice.voiceId} value={voice.voiceId}>{voice.name}</option>)}</select></label>
+        </div>
         <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Variation story focus">
           {focusModes.map(option => <button type="button" role="radio" aria-checked={focusMode === option.id} data-testid={`button-regen-focus-${option.id}`} key={option.id} onClick={() => setFocusMode(option.id)} className={`min-h-[68px] rounded-lg border p-3 text-left transition-colors ${focusMode === option.id ? 'border-[#d4f24a] bg-[#d4f24a]/[.07]' : 'border-[#2a4233] bg-[#0f1d15] hover:border-[#545b67]'}`}>
             <span className="display block text-base font-bold">{option.label}</span><span className="mt-1 block text-[10px] text-[#9fb0a4]">{option.description}</span>
@@ -407,7 +418,7 @@ function JobDetail() {
           <label className="block text-[10px] uppercase tracking-wider text-[#a5b6aa] sm:col-span-2">Anything we should highlight?
             <input data-testid="input-regen-focus-note" className="field mt-2 h-11 w-full px-3 text-sm normal-case tracking-normal" maxLength={240} placeholder="Example: saves, tackles, through balls, or the whole build-up" value={focusNote} onChange={e => setFocusNote(e.target.value)} />
           </label>
-          <div className="flex flex-col justify-end gap-2"><div><label className="eyebrow mb-2 block">Style</label><select data-testid="select-regen-personality" className="field h-11 w-full px-3 text-sm" value={personality} onChange={e => setPersonality(e.target.value)}>{personalities.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></div><button data-testid="button-regenerate-job" disabled={!voiceId || !teamName.trim() || (focusMode === 'player' && !playerName.trim()) || busy} onClick={onRegenerate} className="btn-primary mt-2 h-11 rounded-lg px-5 text-xs font-extrabold">{regenerate.isPending ? 'Creating…' : 'Create variation'}</button></div>
+          <div className="flex flex-col justify-end gap-2"><div><label className="eyebrow mb-2 block">Style</label><select data-testid="select-regen-personality" className="field h-11 w-full px-3 text-sm" value={personality} onChange={e => setPersonality(e.target.value)}>{personalities.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></div><button data-testid="button-regenerate-job" disabled={!selectedVoice || !teamName.trim() || (focusMode === 'player' && !playerName.trim()) || busy} onClick={onRegenerate} className="btn-primary mt-2 h-11 rounded-lg px-5 text-xs font-extrabold">{regenerate.isPending ? 'Creating…' : 'Create variation'}</button></div>
         </div>
         <p className="text-[10px] leading-4 text-[#83968a]">{focusMode === 'team' ? 'This variation tells the team story without assuming a single scorer is the star.' : 'This variation follows the selected player through any verified contribution, not only a goal.'}</p>
         {voicesQuery.isError && <InlineError message={`Voices unavailable: ${friendlyError(voicesQuery.error)}`} />}

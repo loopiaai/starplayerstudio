@@ -74,6 +74,7 @@ export const commentaryJobsTable = pgTable(
       .references(() => commentaryUploadsTable.id, { onDelete: "restrict" }),
     parentJobId: uuid("parent_job_id"),
     personality: text("personality").notNull(),
+    language: text("language").notNull().default("en"),
     voiceId: text("voice_id").notNull(),
     voiceName: text("voice_name").notNull(),
     status: text("status").notNull().default("queued"),

@@ -296,6 +296,7 @@ components:
       type: object
       required: [uploadId, personality, voiceId, focusMode, teamName, rightsConfirmed]
       properties:
+        language: { type: string, enum: [en, es, pt-BR, ar], default: en }
         uploadId: { type: string, minLength: 1 }
         personality:
           type: string
@@ -314,6 +315,7 @@ components:
       type: object
       required: [personality, voiceId, focusMode, teamName]
       properties:
+        language: { type: string, enum: [en, es, pt-BR, ar], default: en }
         personality:
           type: string
           enum: [professional, epic, hilarious, savage]
@@ -332,6 +334,7 @@ components:
         - id
         - fileName
         - personality
+        - language
         - voiceId
         - voiceName
         - status
@@ -356,6 +359,7 @@ components:
       properties:
         id: { type: string }
         fileName: { type: string }
+        language: { type: string, enum: [en, es, pt-BR, ar] }
         personality:
           type: string
           enum: [professional, epic, hilarious, savage]
@@ -406,12 +410,18 @@ components:
         averageGenerationSeconds: { type: ["number", "null"] }
     CommentaryVoice:
       type: object
-      required: [voiceId, name, category, previewUrl]
+      required: [voiceId, name, category, previewUrl, languages, previewUrls]
       properties:
         voiceId: { type: string }
         name: { type: string }
         category: { type: string }
         previewUrl: { type: ["string", "null"] }
+        languages:
+          type: array
+          items: { type: string, enum: [en, es, pt-BR, ar] }
+        previewUrls:
+          type: object
+          additionalProperties: { type: string }
     CommentaryVoiceList:
       type: object
       required: [voices]

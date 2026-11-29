@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CommentaryJobFocusMode } from './commentaryJobFocusMode';
+import type { CommentaryJobLanguage } from './commentaryJobLanguage';
 import type { CommentaryJobPersonality } from './commentaryJobPersonality';
 import type { CommentaryJobPlayerRole } from './commentaryJobPlayerRole';
 import type { CommentaryJobStage } from './commentaryJobStage';
@@ -16,6 +17,7 @@ import type { SportEvent } from './sportEvent';
 export interface CommentaryJob {
   id: string;
   fileName: string;
+  language: CommentaryJobLanguage;
   personality: CommentaryJobPersonality;
   voiceId: string;
   voiceName: string;

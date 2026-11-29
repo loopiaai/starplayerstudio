@@ -11,6 +11,7 @@ import path from "node:path";
 import { logger } from "./logger";
 import { BROADCAST_VOICE_VERSION, planCrowdReactions } from "./broadcastAudio";
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
+import { commentaryLanguage, type CommentaryLanguage } from "./commentaryLanguage";
 import {
   analyzeFootballFrames,
   generateCommentarySegments,
@@ -203,6 +204,7 @@ async function processJob(jobId: string): Promise<void> {
     if (loaded.job.stage === "commentary" || loaded.job.segments.length === 0) {
       await assertJobStillProcessing(jobId);
       const segments = await generateCommentarySegments({
+        language: commentaryLanguage(loaded.job.language),
         events: loaded.job.events.filter(
           (event) => event.confidence >= MIN_CONFIDENCE,
         ),
@@ -242,6 +244,7 @@ async function processJob(jobId: string): Promise<void> {
       if (!voice) throw new Error("ELEVENLABS_VOICE_NOT_AVAILABLE");
 
       const audioTracks = await makeAudioTracks({
+        language: commentaryLanguage(loaded.job.language),
         jobId,
         workDir,
         segments: loaded.job.segments,
@@ -347,6 +350,7 @@ type FittedLine = {
 };
 
 async function makeAudioTracks({
+  language,
   jobId,
   workDir,
   segments,
@@ -355,6 +359,7 @@ async function makeAudioTracks({
   clipDuration,
   requiredNames,
 }: {
+  language: CommentaryLanguage;
   jobId: string;
   workDir: string;
   segments: CommentarySegment[];
@@ -370,6 +375,7 @@ async function makeAudioTracks({
   for (const slot of slots) {
     await assertJobStillProcessing(jobId);
     const line = await fitLineToSlot({
+      language,
       jobId,
       workDir,
       slot,
@@ -409,6 +415,7 @@ async function makeAudioTracks({
  * 4. omit the line rather than failing the whole clip.
  */
 async function fitLineToSlot({
+  language,
   jobId,
   workDir,
   slot,
@@ -416,6 +423,7 @@ async function fitLineToSlot({
   personality,
   protectedNames,
 }: {
+  language: CommentaryLanguage;
   jobId: string;
   workDir: string;
   slot: VoiceSlot;
@@ -433,6 +441,7 @@ async function fitLineToSlot({
   const rawPath = path.join(workDir, `speech-${index}-raw.mp3`);
 
   const cached = await readCachedLine(outputPath, metadataPath, {
+    language,
     voiceId,
     sourceText: segment.spokenText,
     slotSeconds,
@@ -460,6 +469,7 @@ async function fitLineToSlot({
     await writeFile(
       rawPath,
       await generateSpeech({
+        language,
         voiceId,
         text,
         personality,
@@ -483,6 +493,7 @@ async function fitLineToSlot({
           metadataPath,
           JSON.stringify({
             version: VOICE_CACHE_VERSION,
+            language,
             voiceId,
             personality,
             delivery: segment.delivery,
@@ -510,7 +521,7 @@ async function fitLineToSlot({
     if (maxWords < 1) break;
     try {
       const shorter = (
-        await shortenCommentarySegment({ text, maxWords, personality, protectedNames })
+        await shortenCommentarySegment({ text, maxWords, personality, protectedNames, language })
       ).trim();
       if (!shorter || countWords(shorter) >= countWords(text)) break;
       // The model may still ignore preservation instructions; never silently
@@ -536,6 +547,7 @@ async function readCachedLine(
   outputPath: string,
   metadataPath: string,
   expected: {
+    language: CommentaryLanguage;
     voiceId: string;
     sourceText: string;
     slotSeconds: number;
@@ -548,6 +560,7 @@ async function readCachedLine(
   }
   try {
     const metadata = JSON.parse(await readFile(metadataPath, "utf8")) as {
+      language?: string;
       version?: number;
       voiceId?: string;
       sourceText?: string;
@@ -557,6 +570,7 @@ async function readCachedLine(
     };
     if (
       metadata.version !== VOICE_CACHE_VERSION ||
+      metadata.language !== expected.language ||
       metadata.voiceId !== expected.voiceId ||
       metadata.personality !== expected.personality ||
       metadata.delivery !== expected.delivery ||

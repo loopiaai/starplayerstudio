@@ -6,10 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CommentaryRegenerationInputFocusMode } from './commentaryRegenerationInputFocusMode';
+import type { CommentaryRegenerationInputLanguage } from './commentaryRegenerationInputLanguage';
 import type { CommentaryRegenerationInputPersonality } from './commentaryRegenerationInputPersonality';
 import type { CommentaryRegenerationInputPlayerRole } from './commentaryRegenerationInputPlayerRole';
 
 export interface CommentaryRegenerationInput {
+  language?: CommentaryRegenerationInputLanguage;
   personality: CommentaryRegenerationInputPersonality;
   /** @minLength 1 */
   voiceId: string;

@@ -301,6 +301,10 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
       });
       return;
     }
+    if (!voice.languages.includes(body.language)) {
+      response.status(400).json({ message: "Choose a voice available in the selected commentary language." });
+      return;
+    }
 
     const [job] = await db
       .insert(commentaryJobsTable)
@@ -308,6 +312,7 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
         ownerId: authenticatedOwner(request),
         uploadId: upload.id,
         personality: body.personality,
+        language: body.language,
         voiceId: voice.voiceId,
         voiceName: voice.name,
         status: "queued",
@@ -541,6 +546,10 @@ router.post(
       });
       return;
     }
+    if (!voice.languages.includes(body.language)) {
+      response.status(400).json({ message: "Choose a voice available in the selected commentary language." });
+      return;
+    }
     const [job] = await db
       .insert(commentaryJobsTable)
       .values({
@@ -548,6 +557,7 @@ router.post(
         uploadId: source.upload.id,
         parentJobId: source.job.id,
         personality: body.personality,
+        language: body.language,
         voiceId: voice.voiceId,
         voiceName: voice.name,
         status: "queued",
@@ -755,6 +765,7 @@ async function serializeJob(
     id: job.id,
     fileName: upload.fileName,
     personality: job.personality,
+    language: job.language,
     voiceId: job.voiceId,
     voiceName: voiceCatalogue[job.voiceId]?.name ?? job.voiceName,
     status: job.status,
