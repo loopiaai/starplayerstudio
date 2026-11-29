@@ -1,4 +1,6 @@
 import {
+  CompleteCommentaryUploadParams,
+  CompleteCommentaryUploadResponse,
   CreateCommentaryJobBody,
   CreateCommentaryJobResponse,
   DeleteCommentaryJobParams,
@@ -15,17 +17,17 @@ import {
   RenameCommentaryJobParams,
   RetryCommentaryJobParams,
   RetryCommentaryJobResponse,
-  UploadCommentaryVideoResponse,
+  RequestCommentaryUploadBody,
+  RequestCommentaryUploadResponse,
 } from "@workspace/api-zod";
 import {
   commentaryJobsTable,
+  commentaryUploadIntentsTable,
   commentaryUploadsTable,
   db,
 } from "@workspace/db";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { Router, type NextFunction, type Request, type Response } from "express";
-import multer from "multer";
-import { randomUUID } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -35,6 +37,14 @@ import { normalizeStoryFocus } from "../lib/commentaryFocus";
 import { getMatchdayDataRoot } from "../lib/commentaryPipeline";
 import { probeVideo } from "../lib/mediaTools";
 import { verifySignedSource } from "../lib/shotstack";
+import {
+  createPrivateUploadUrl,
+  deletePrivateObject,
+  downloadPrivateObject,
+  getPrivateObjectFile,
+  privateObjectExists,
+  setPrivateObjectOwner,
+} from "../lib/commentaryStorage";
 import { voiceCatalogue } from "../lib/voiceCatalogue";
 
 const router = Router();
@@ -51,43 +61,6 @@ const allowedMimeTypes = new Set([
 
 let voiceCache: { expiresAt: number; voices: Awaited<ReturnType<typeof listAvailableVoices>> } | null =
   null;
-
-const storage = multer.diskStorage({
-  destination(request, _file, callback) {
-    if (!request.isAuthenticated()) {
-      callback(new Error("AUTH_REQUIRED"), "");
-      return;
-    }
-    const directory = path.join(
-      getMatchdayDataRoot(),
-      "uploads",
-      request.user.id.replace(/[^a-z0-9_-]/gi, "_"),
-    );
-    void mkdir(directory, { recursive: true })
-      .then(() => callback(null, directory))
-      .catch((error: unknown) => callback(error as Error, ""));
-  },
-  filename(_request, file, callback) {
-    const extension = path.extname(file.originalname).toLowerCase();
-    callback(null, `${randomUUID()}${extension}`);
-  },
-});
-
-const uploadVideo = multer({
-  storage,
-  limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 0 },
-  fileFilter(_request, file, callback) {
-    const extension = path.extname(file.originalname).toLowerCase();
-    if (
-      !allowedExtensions.has(extension) ||
-      !allowedMimeTypes.has(file.mimetype.toLowerCase())
-    ) {
-      callback(new Error("UNSUPPORTED_VIDEO_FORMAT"));
-      return;
-    }
-    callback(null, true);
-  },
-});
 
 router.get(
   "/commentary-jobs/uploads/:uploadId/source",
@@ -110,7 +83,10 @@ router.get(
     }
 
     const [rows] = await db
-      .select({ sourcePath: commentaryUploadsTable.sourcePath })
+      .select({
+        sourcePath: commentaryUploadsTable.sourcePath,
+        sourceObjectPath: commentaryUploadsTable.sourceObjectPath,
+      })
       .from(commentaryJobsTable)
       .innerJoin(
         commentaryUploadsTable,
@@ -128,10 +104,20 @@ router.get(
       return;
     }
 
+    if (kind === "source" && rows.sourceObjectPath) {
+      response.setHeader("Cache-Control", "private, no-store, max-age=0");
+      await sendPrivateObject(request, response, rows.sourceObjectPath);
+      return;
+    }
+
     const mediaPath =
       kind === "mixed"
         ? path.join(getMatchdayDataRoot(), "work", jobId, "mixed.mp4")
         : rows.sourcePath;
+    if (!mediaPath) {
+      response.status(404).end();
+      return;
+    }
     try {
       const file = await stat(mediaPath);
       if (!file.isFile() || file.size === 0) {
@@ -150,12 +136,165 @@ router.get(
 );
 
 router.post(
-  "/commentary-jobs/uploads",
+  "/commentary-jobs/uploads/request",
   requireAuth,
-  (request, response) => {
-    uploadVideo.single("video")(request, response, (uploadError) => {
-      void finishUpload(request, response, uploadError);
-    });
+  async (request, response) => {
+    const parsed = RequestCommentaryUploadBody.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ message: "Choose an MP4 or MOV video under 100 MB." });
+      return;
+    }
+
+    const fileName = path.basename(parsed.data.name).slice(0, 180);
+    const extension = path.extname(fileName).toLowerCase();
+    if (
+      !allowedExtensions.has(extension) ||
+      !allowedMimeTypes.has(parsed.data.contentType)
+    ) {
+      response.status(400).json({ message: "Upload an MP4 or MOV video file." });
+      return;
+    }
+
+    try {
+      const { uploadURL, objectPath } = await createPrivateUploadUrl();
+      const [intent] = await db
+        .insert(commentaryUploadIntentsTable)
+        .values({
+          ownerId: authenticatedOwner(request),
+          objectPath,
+          fileName,
+          mimeType: parsed.data.contentType,
+          sizeBytes: parsed.data.size,
+          expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+        })
+        .returning({ id: commentaryUploadIntentsTable.id });
+      if (!intent) throw new Error("COMMENTARY_UPLOAD_INTENT_INSERT_FAILED");
+
+      response.json(
+        RequestCommentaryUploadResponse.parse({
+          uploadId: intent.id,
+          uploadURL,
+        }),
+      );
+    } catch (error) {
+      request.log.error(
+        { errorName: getErrorName(error) },
+        "Could not create a private video upload",
+      );
+      response.status(503).json({ message: "Private video storage is temporarily unavailable. Try again." });
+    }
+  },
+);
+
+router.post(
+  "/commentary-jobs/uploads/:uploadId/complete",
+  requireAuth,
+  async (request, response) => {
+    const params = CompleteCommentaryUploadParams.safeParse(request.params);
+    if (!params.success) {
+      response.status(404).json({ message: "Upload session not found." });
+      return;
+    }
+
+    const [intent] = await db
+      .select()
+      .from(commentaryUploadIntentsTable)
+      .where(
+        and(
+          eq(commentaryUploadIntentsTable.id, params.data.uploadId),
+          eq(commentaryUploadIntentsTable.ownerId, authenticatedOwner(request)),
+          gt(commentaryUploadIntentsTable.expiresAt, new Date()),
+        ),
+      )
+      .limit(1);
+    if (!intent) {
+      response.status(404).json({ message: "Upload session expired. Choose the clip again." });
+      return;
+    }
+
+    const temporaryDirectory = path.join(getMatchdayDataRoot(), "upload-checks");
+    const temporaryPath = path.join(
+      temporaryDirectory,
+      `${intent.id}${path.extname(intent.fileName).toLowerCase()}`,
+    );
+    try {
+      const storedFile = await getPrivateObjectFile(intent.objectPath);
+      const [metadata] = await storedFile.getMetadata();
+      const actualSize = Number(metadata.size);
+      if (
+        !Number.isSafeInteger(actualSize) ||
+        actualSize < 1 ||
+        actualSize > MAX_UPLOAD_BYTES ||
+        actualSize !== intent.sizeBytes ||
+        metadata.contentType !== intent.mimeType
+      ) {
+        await discardUploadIntent(intent.id, intent.objectPath);
+        response.status(422).json({ message: "The uploaded file did not match the selected video. Choose it again." });
+        return;
+      }
+
+      await mkdir(temporaryDirectory, { recursive: true });
+      await downloadPrivateObject(intent.objectPath, temporaryPath);
+      const media = await probeVideo(temporaryPath);
+      if (media.durationSeconds < 10 || media.durationSeconds > 30) {
+        await discardUploadIntent(intent.id, intent.objectPath);
+        response.status(422).json({ message: "The clip must be between 10 and 30 seconds long." });
+        return;
+      }
+      if (media.width > MAX_DIMENSION || media.height > MAX_DIMENSION) {
+        await discardUploadIntent(intent.id, intent.objectPath);
+        response.status(422).json({ message: "The clip must be 4K or smaller." });
+        return;
+      }
+
+      await setPrivateObjectOwner(intent.objectPath, intent.ownerId);
+      const [upload] = await db
+        .insert(commentaryUploadsTable)
+        .values({
+          ownerId: intent.ownerId,
+          fileName: intent.fileName,
+          mimeType: intent.mimeType,
+          sizeBytes: actualSize,
+          sourcePath: null,
+          sourceObjectPath: intent.objectPath,
+          durationSeconds: media.durationSeconds,
+          width: media.width,
+          height: media.height,
+          frameRate: media.frameRate,
+        })
+        .returning();
+      if (!upload) throw new Error("COMMENTARY_UPLOAD_INSERT_FAILED");
+      await db
+        .delete(commentaryUploadIntentsTable)
+        .where(eq(commentaryUploadIntentsTable.id, intent.id))
+        .catch((error: unknown) => {
+          request.log.warn(
+            { errorName: getErrorName(error) },
+            "Could not remove a completed upload intent",
+          );
+        });
+
+      response.status(201).json(
+        CompleteCommentaryUploadResponse.parse({
+          uploadId: upload.id,
+          fileName: upload.fileName,
+          durationSeconds: upload.durationSeconds,
+          width: upload.width,
+          height: upload.height,
+          frameRate: upload.frameRate,
+        }),
+      );
+    } catch (error) {
+      request.log.error(
+        { errorName: getErrorName(error) },
+        "Could not validate private commentary upload",
+      );
+      response.status(422).json({
+        message: "The uploaded file could not be validated as a playable video. Try again.",
+      });
+    } finally {
+      await rm(temporaryPath, { force: true }).catch(() => undefined);
+    }
   },
 );
 
@@ -377,6 +516,7 @@ router.get(
     const [job] = await db
       .select({
         resultPath: commentaryJobsTable.resultPath,
+        resultObjectPath: commentaryJobsTable.resultObjectPath,
         status: commentaryJobsTable.status,
         displayName: commentaryJobsTable.displayName,
         fileName: commentaryUploadsTable.fileName,
@@ -393,25 +533,42 @@ router.get(
         ),
       )
       .limit(1);
-    if (!job || job.status !== "completed" || !job.resultPath) {
+    if (
+      !job ||
+      job.status !== "completed" ||
+      (!job.resultPath && !job.resultObjectPath)
+    ) {
       response.status(404).json({ message: "The finished video is not available." });
       return;
     }
-    try {
-      await stat(job.resultPath);
-    } catch {
-      response.status(404).json({ message: "The finished video has expired." });
-      return;
+    if (job.resultObjectPath) {
+      if (!(await privateObjectExists(job.resultObjectPath))) {
+        response.status(404).json({ message: "The finished video has expired." });
+        return;
+      }
+    } else if (job.resultPath) {
+      try {
+        await stat(job.resultPath);
+      } catch {
+        response.status(404).json({ message: "The finished video has expired." });
+        return;
+      }
     }
     response.setHeader("Cache-Control", "private, no-store, max-age=0");
-    response.setHeader(
-      "Content-Disposition",
-      request.query.download === "1"
-        ? `attachment; filename="${safeDownloadName(job.displayName || path.basename(job.fileName, path.extname(job.fileName)))}-commentary.mp4"`
-        : "inline",
-    );
-    response.type("video/mp4");
-    sendPrivateMedia(request, response, job.resultPath);
+    if (request.query.download === "1") {
+      response.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${safeDownloadName(job.displayName || path.basename(job.fileName, path.extname(job.fileName)))}-commentary.mp4"`,
+      );
+    } else {
+      response.setHeader("Content-Disposition", "inline");
+    }
+    if (job.resultObjectPath) {
+      await sendPrivateObject(request, response, job.resultObjectPath);
+    } else if (job.resultPath) {
+      response.type("video/mp4");
+      sendPrivateMedia(request, response, job.resultPath);
+    }
   },
 );
 

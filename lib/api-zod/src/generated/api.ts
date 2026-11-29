@@ -18,13 +18,34 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * @summary Upload a short football clip for testing
+ * @summary Request a private upload URL for a football clip
  */
-export const UploadCommentaryVideoBody = zod.object({
-  "video": zod.instanceof(Blob)
+export const requestCommentaryUploadBodyNameMax = 180;
+
+export const requestCommentaryUploadBodySizeMax = 104857600;
+
+
+
+export const RequestCommentaryUploadBody = zod.object({
+  "name": zod.string().min(1).max(requestCommentaryUploadBodyNameMax),
+  "size": zod.int().min(1).max(requestCommentaryUploadBodySizeMax),
+  "contentType": zod.enum(['video/mp4', 'video/quicktime', 'video/x-m4v'])
 })
 
-export const UploadCommentaryVideoResponse = zod.object({
+export const RequestCommentaryUploadResponse = zod.object({
+  "uploadId": zod.uuid(),
+  "uploadURL": zod.url()
+})
+
+
+/**
+ * @summary Validate and register a privately uploaded football clip
+ */
+export const CompleteCommentaryUploadParams = zod.object({
+  "uploadId": zod.uuid()
+})
+
+export const CompleteCommentaryUploadResponse = zod.object({
   "uploadId": zod.string(),
   "fileName": zod.string(),
   "durationSeconds": zod.number(),

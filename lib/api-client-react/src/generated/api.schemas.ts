@@ -9,8 +9,32 @@ export interface HealthStatus {
   status: string;
 }
 
-export interface VideoUploadInput {
-  video: Blob | File;
+export type CommentaryUploadRequestContentType = typeof CommentaryUploadRequestContentType[keyof typeof CommentaryUploadRequestContentType];
+
+
+export const CommentaryUploadRequestContentType = {
+  'video/mp4': 'video/mp4',
+  'video/quicktime': 'video/quicktime',
+  'video/x-m4v': 'video/x-m4v',
+} as const;
+
+export interface CommentaryUploadRequest {
+  /**
+     * @minLength 1
+     * @maxLength 180
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 104857600
+     */
+  size: number;
+  contentType: CommentaryUploadRequestContentType;
+}
+
+export interface CommentaryUploadRequestResult {
+  uploadId: string;
+  uploadURL: string;
 }
 
 export interface VideoUpload {

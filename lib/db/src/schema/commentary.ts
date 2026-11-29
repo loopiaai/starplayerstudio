@@ -45,7 +45,8 @@ export const commentaryUploadsTable = pgTable(
     fileName: text("file_name").notNull(),
     mimeType: text("mime_type").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
-    sourcePath: text("source_path").notNull(),
+    sourcePath: text("source_path"),
+    sourceObjectPath: text("source_object_path"),
     durationSeconds: real("duration_seconds").notNull(),
     width: integer("width").notNull(),
     height: integer("height").notNull(),
@@ -59,6 +60,32 @@ export const commentaryUploadsTable = pgTable(
       table.ownerId,
       table.createdAt,
     ),
+  ],
+);
+
+export const commentaryUploadIntentsTable = pgTable(
+  "commentary_upload_intents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: varchar("owner_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    objectPath: text("object_path").notNull(),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("commentary_upload_intents_object_path_idx").on(table.objectPath),
+    index("commentary_upload_intents_owner_created_idx").on(
+      table.ownerId,
+      table.createdAt,
+    ),
+    index("commentary_upload_intents_expiry_idx").on(table.expiresAt),
   ],
 );
 
@@ -96,6 +123,7 @@ export const commentaryJobsTable = pgTable(
     focusNote: varchar("focus_note", { length: 240 }),
     displayName: varchar("display_name", { length: 80 }),
     resultPath: text("result_path"),
+    resultObjectPath: text("result_object_path"),
     shotstackRenderId: text("shotstack_render_id"),
     errorMessage: text("error_message"),
     processingAttempts: integer("processing_attempts").notNull().default(0),

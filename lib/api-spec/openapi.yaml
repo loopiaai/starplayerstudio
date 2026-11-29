@@ -28,17 +28,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
-  /commentary-jobs/uploads:
+  /commentary-jobs/uploads/request:
     post:
-      operationId: uploadCommentaryVideo
+      operationId: requestCommentaryUpload
       tags: [commentary]
-      summary: Upload a short football clip for testing
+      summary: Request a private upload URL for a football clip
       requestBody:
         required: true
         content:
-          multipart/form-data:
+          application/json:
             schema:
-              $ref: "#/components/schemas/VideoUploadInput"
+              $ref: "#/components/schemas/CommentaryUploadRequest"
+      responses:
+        "200":
+          description: Private upload URL created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentaryUploadRequestResult"
+        "400":
+          description: Invalid video metadata
+  /commentary-jobs/uploads/{uploadId}/complete:
+    post:
+      operationId: completeCommentaryUpload
+      tags: [commentary]
+      summary: Validate and register a privately uploaded football clip
+      parameters:
+        - name: uploadId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         "201":
           description: Upload accepted and validated
@@ -47,7 +68,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/VideoUpload"
         "400":
-          description: Invalid video file or metadata
+          description: Invalid or expired upload
   /commentary-jobs:
     get:
       operationId: listCommentaryJobs
@@ -303,13 +324,19 @@ components:
           type: string
       required:
         - status
-    VideoUploadInput:
+    CommentaryUploadRequest:
       type: object
-      required: [video]
+      required: [name, size, contentType]
       properties:
-        video:
-          type: string
-          format: binary
+        name: { type: string, minLength: 1, maxLength: 180 }
+        size: { type: integer, minimum: 1, maximum: 104857600 }
+        contentType: { type: string, enum: [video/mp4, video/quicktime, video/x-m4v] }
+    CommentaryUploadRequestResult:
+      type: object
+      required: [uploadId, uploadURL]
+      properties:
+        uploadId: { type: string, format: uuid }
+        uploadURL: { type: string, format: uri }
     VideoUpload:
       type: object
       required: [uploadId, fileName, durationSeconds, width, height, frameRate]

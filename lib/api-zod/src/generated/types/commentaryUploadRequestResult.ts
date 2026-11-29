@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface VideoUploadInput {
-  video: Blob | File;
+export interface CommentaryUploadRequestResult {
+  uploadId: string;
+  uploadURL: string;
 }
