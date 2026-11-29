@@ -22,11 +22,13 @@ import { BROADCAST_VOICE_VERSION, planCrowdReactionCues } from "./broadcastAudio
 import { compactGoalPhrases, goalCry, hasCelebratoryGoalCall } from "./goalPerformance";
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import { fitAdaptiveVoiceTracks } from "./adaptiveVoiceTracks";
+import { oneTakeVoiceEnabled, renderOneTakeVoice } from "./oneTakeVoice";
 import { commentaryLanguage, type CommentaryLanguage } from "./commentaryLanguage";
 import {
   analyzeFootballFrames,
   generateCommentarySegments,
   generateSpeech,
+  generateSpeechWithTimestamps,
   listAvailableVoices,
   shortenCommentarySegment,
 } from "./commentaryAi";
@@ -609,6 +611,25 @@ export async function makeAudioTracks({
   checkActive: () => Promise<void>;
   onProgress?: (completed: number, total: number) => Promise<void>;
 }): Promise<Array<{ path: string; startSeconds: number; segment: CommentarySegment }>> {
+  // EXPERIMENT: one continuous take. Off unless COMMENTARY_VOICE_MODE=one-take;
+  // any failure falls back to the proven per-line fitter below.
+  if (oneTakeVoiceEnabled()) {
+    try {
+      await checkActive();
+      const tracks = await renderOneTakeVoice({
+        language, workDir, segments, voiceId, personality, clipDuration, requiredNames, events,
+        synthesize: generateSpeechWithTimestamps,
+        probeDuration: probeAudioDuration,
+        onPlan: details => logger.info({ jobId, ...details }, "One-take voice experiment"),
+      });
+      if (tracks) {
+        await onProgress?.(1, 1);
+        return tracks;
+      }
+    } catch (error) {
+      logger.warn({ jobId, errorName: errorName(error) }, "One-take voice failed; using per-line voice");
+    }
+  }
   const { lines: fitted, omitted, recovered, degraded } = await fitAdaptiveVoiceTracks({
     segments, clipDuration, requiredNames, primaryPlayerName, language, voiceId, events, onProgress,
     fit: async (slot, protectedNames) => {

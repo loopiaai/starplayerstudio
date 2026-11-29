@@ -23,15 +23,7 @@ export function broadcastSpeechRequest({
   voiceSpeed?: number;
 }) {
   const verifiedGoalCall = /CONFIRMED_GOAL_CALL/i.test(delivery);
-  const peak = verifiedGoalCall || /explosive|crescendo|soaring|shout|ecstatic|sudden burst/i.test(delivery);
-  const building = /urgent|rising|anticipat|dramatic|building|excit|play.by.play|flowing/i.test(delivery);
-  const tags: string[] = [];
-  if (peak || building) tags.push("[excited]");
-  const highEnergyGoalStyle = ["explosive", "rapid", "gritty", "dramatic"].includes(goalCallStyle);
-  if ((verifiedGoalCall && highEnergyGoalStyle) || (peak && personality === "epic")) {
-    tags.push("[shouts]");
-  }
-  if (!peak && !building && personality === "hilarious" && !delivery.startsWith("PERSONALISATION_LABEL")) tags.push("[mischievously]");
+  const tags = performanceTags({ personality, delivery, goalCallStyle });
 
   return {
     // Expressive V3 supports non-spoken performance tags. Never silently
@@ -46,6 +38,29 @@ export function broadcastSpeechRequest({
       speed: verifiedGoalCall ? Math.min(voiceSpeed, 1.02) : voiceSpeed,
     },
   };
+}
+
+/** Eleven v3 performance tags for one line; shared by per-line and one-take synthesis. */
+export function performanceTags({
+  personality,
+  delivery,
+  goalCallStyle = "classic",
+}: {
+  personality: CommentaryPersonality;
+  delivery: string;
+  goalCallStyle?: GoalCallStyle;
+}): string[] {
+  const verifiedGoalCall = /CONFIRMED_GOAL_CALL/i.test(delivery);
+  const peak = verifiedGoalCall || /explosive|crescendo|soaring|shout|ecstatic|sudden burst/i.test(delivery);
+  const building = /urgent|rising|anticipat|dramatic|building|excit|play.by.play|flowing/i.test(delivery);
+  const tags: string[] = [];
+  if (peak || building) tags.push("[excited]");
+  const highEnergyGoalStyle = ["explosive", "rapid", "gritty", "dramatic"].includes(goalCallStyle);
+  if ((verifiedGoalCall && highEnergyGoalStyle) || (peak && personality === "epic")) {
+    tags.push("[shouts]");
+  }
+  if (!peak && !building && personality === "hilarious" && !delivery.startsWith("PERSONALISATION_LABEL")) tags.push("[mischievously]");
+  return tags;
 }
 
 export function isCommentaryVoice(metadata: string, gender: string): boolean {

@@ -7,6 +7,10 @@
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --prepare
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --generate
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --review
+ *
+ * One-take A/B (after --generate): re-voices the SAME saved script as one
+ * continuous take, with the same voice and crowd. One extra voice call only.
+ * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --compare-one-take
  */
 import assert from "node:assert/strict";
 import { build } from "esbuild";
@@ -40,6 +44,8 @@ export { commentaryEvents } from './src/lib/commentaryPipeline.ts';
 export { suppliedNames, mentionsName } from './src/lib/commentaryPersonalisation.ts';
 export { mixNarrationIntoVideo, extractFrames, probeVideo, probeAudioDuration } from './src/lib/mediaTools.ts';
 export { planCrowdReactionCues } from './src/lib/broadcastAudio.ts';
+export { renderOneTakeVoice } from './src/lib/oneTakeVoice.ts';
+export { generateSpeechWithTimestamps } from './src/lib/commentaryAi.ts';
 export { resilientCall } from './src/lib/providerResilience.ts';
 export { ai } from '@workspace/integrations-gemini-ai';`,
     resolveDir: root,
@@ -147,6 +153,40 @@ if (process.argv.includes("--generate")) {
   });
   console.log(JSON.stringify({ stage: "generated", outputPath: path.relative(workspace, outputPath),
     speechRatio: speechSeconds / metadata.durationSeconds, longestGapSeconds }));
+}
+if (process.argv.includes("--compare-one-take")) {
+  assert(await exists(path.join(out, "script.json")) && await exists(path.join(out, "events.json")),
+    "Run --generate first: the comparison must reuse the baseline's exact script.");
+  const events = await read("events");
+  const segments = await read("script");
+  const takeDir = path.join(out, "one-take");
+  await mkdir(takeDir, { recursive: true });
+  const planLog = [];
+  const tracks = await stage("tracks-one-take", async () => {
+    const result = await runtime.renderOneTakeVoice({
+      language: input.language, workDir: takeDir, segments, voiceId: input.voiceId,
+      personality: input.personality, clipDuration: metadata.durationSeconds,
+      requiredNames: runtime.suppliedNames(input.subject.playerName, input.subject.teamName),
+      events, synthesize: runtime.generateSpeechWithTimestamps, probeDuration: runtime.probeAudioDuration,
+      onPlan: details => planLog.push(details),
+    });
+    assert(result, `One-take could not be placed: ${JSON.stringify(planLog)}`);
+    return result;
+  });
+  const outputPath = path.join(out, "commentary-sample-one-take.mp4");
+  if (!(await exists(outputPath))) {
+    const cues = runtime.planCrowdReactionCues(events, metadata.durationSeconds);
+    await runtime.mixNarrationIntoVideo({
+      videoPath: sourcePath, audioTracks: tracks, outputPath,
+      durationSeconds: metadata.durationSeconds, hasAudio: metadata.hasAudio,
+      ambiencePath: path.join(root, "assets/audio/stadium-crowd-loop.mp3"),
+      reactionTracks: cues.map(cue => ({ ...cue, path: path.join(root, "assets/audio/crowd-reaction.mp3") })),
+    });
+  }
+  console.log(JSON.stringify({ stage: "compared", plan: planLog,
+    baseline: path.relative(workspace, path.join(out, "commentary-sample.mp4")),
+    oneTake: path.relative(workspace, outputPath),
+    pieces: tracks.map(track => ({ start: track.startSeconds, text: track.segment.spokenText })) }));
 }
 if (process.argv.includes("--review")) {
   const report = await stage("listening", async () => {

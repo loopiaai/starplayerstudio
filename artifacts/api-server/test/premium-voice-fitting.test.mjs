@@ -23,6 +23,7 @@ const stubs = {
   "./footballAnalysis": "export const RELAXED_EVENT_CONFIDENCE=0.35;",
   "./commentaryAi": `
     ${noopExports(["analyzeFootballFrames", "generateCommentarySegments", "listAvailableVoices"])}
+    export const generateSpeechWithTimestamps = async () => { throw new Error("one-take not stubbed"); };
     export const generateSpeech = async ({text}) => {
       const state = globalThis.__premiumFit;
       state.syntheses++;
