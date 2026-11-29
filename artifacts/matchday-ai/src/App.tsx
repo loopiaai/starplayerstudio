@@ -274,7 +274,7 @@ function Home() {
           </label>
           <details className="disclosure rounded-xl px-4 py-3 text-xs leading-5 text-[#9fb0a4]" data-testid="details-data-handling">
             <summary className="cursor-pointer select-none font-semibold text-[#cfe0d3]">Your clip and privacy</summary>
-            <p className="mt-2">We use AI and video partners to create your commentary video. Your original and finished clips stay private in your account and are deleted after 7 days; you can delete them sooner. During rendering, our video partner may create a temporary public link for up to 24 hours. Partner copies follow their own retention rules.</p>
+            <p className="mt-2">Your clip is processed to add commentary. The original and finished video are kept in your account for 7 days. You can delete them anytime.</p>
           </details>
           {error && <InlineError message={error} />}
           <button data-testid="button-start-processing" onClick={startJob} disabled={pending || checkingClip || !file || !namesReady || !selectedVoice || !rights || voicesQuery.isError} className="btn-primary flex h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-base">
