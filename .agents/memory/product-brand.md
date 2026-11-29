@@ -3,7 +3,7 @@ name: Product brand and audience
 description: User-specified name and audience for the football commentary product.
 ---
 
-The product is called **Star Player AI**. Adults/parents are the only users and account operators; children may appear in uploaded clips but do not use the app directly.
+The product is called **Star Player AI**. Its intended public domain is **starplayer.studio**. Adults/parents are the only users and account operators; children may appear in uploaded clips but do not use the app directly.
 
 The user expects about 99% of clip uploads to happen on mobile. Prioritize a mobile-first upload flow.
 
