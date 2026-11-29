@@ -3,7 +3,7 @@ name: Product brand and audience
 description: User-specified name and audience for the football commentary product.
 ---
 
-The product is called **Star Player AI**. The dashboard should be intuitive for dads, moms, and kids uploading their own clips and making commentary.
+The product is called **Star Player AI**. Adults/parents are the only users and account operators; children may appear in uploaded clips but do not use the app directly.
 
 The user expects about 99% of clip uploads to happen on mobile. Prioritize a mobile-first upload flow.
 
@@ -17,6 +17,6 @@ Keep the individual creation stages visible beneath the progress bar. The user e
 
 **How to apply:** Preserve a compact stage list during generation when simplifying the screen; do not restore the unwanted analysis or transcript panels.
 
-**Why:** The user specified this name and audience, said nearly all uploads will be mobile, said audio—not muted viewing—is the product's central value, and identified direct phone-library saving as a launch requirement.
+**Why:** The user clarified that parents/adults are the only users and payers; children may appear in the footage but must not operate the app. They also said nearly all uploads will be mobile, audio—not muted viewing—is the product's central value, and direct phone-library saving is a launch requirement.
 
-**How to apply:** Use the product name in user-facing branding, prioritize a clear mobile clip-creation flow over operational statistics, keep audio central without default captions, and provide a system-share route to Photos/Camera Roll with an honest fallback for unsupported browsers.
+**How to apply:** Present Star Player AI as an adult-operated family clip service. Keep one clear adult-age and footage-permission attestation at creation; do not invite children to create accounts or upload directly. Prioritize a clear mobile clip-creation flow over operational statistics, keep audio central without default captions, and provide a system-share route to Photos/Camera Roll with an honest fallback for unsupported browsers.
