@@ -15,6 +15,12 @@ The user accepts the existing automatic cleanup behavior and expects people to d
 
 **How to apply:** Leave backend cleanup unchanged. Keep the upload-panel disclosure short, do not imply clips are retained forever, and avoid showing the automatic retention duration there.
 
+Use always-on hosting for the current background video worker.
+
+**Why:** Video creation must continue after a parent closes the page. The user approved the ongoing hosting cost rather than relying on incoming requests to keep processing alive.
+
+**How to apply:** Keep Reserved VM hosting unless processing is moved to an independent durable job runner. Changing back to request-driven hosting requires checking that unfinished videos still progress without an active browser.
+
 Do not assume provisioning a bucket proves the storage client's authentication or default-bucket discovery works. Prefer the explicitly configured bucket over a failed default lookup.
 
 **Why:** Storage provisioning succeeded while an earlier SDK configuration failed credential/project discovery. Later, SDK maintenance operations worked with an explicit bucket, while default-bucket discovery returned an empty bucket name. Signed transfers worked independently.
