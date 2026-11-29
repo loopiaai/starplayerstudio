@@ -142,3 +142,23 @@ test("prefers natural speed; speeds up the whole take uniformly only when needed
   assert(squeezed.tempo > 1 && squeezed.tempo <= 1.18);
   assert.equal(squeezed.dropped.length, 0);
 });
+
+test("Player Spotlight: a featured player's action is never dropped as optional", () => {
+  const segments = [
+    line(0, "a long patient spell of possession across the back line and into midfield"),
+    line(0.6, "brilliant block on the line"),
+    goal(2.0, "Gooooal!"),
+  ];
+  const events = [{ kind: "block", timestampSeconds: 0.6, description: "block", confidence: 0.9,
+    actorRole: "featured", recipientRole: "unknown", attributionConfidence: 0.8 }];
+  const { text, phrases } = buildOneTakeScript(segments, "professional", "explosive");
+  const alignment = fakeAlignment(text, { secondsPerChar: 0.06 });
+  const plan = planOneTakePieces({ timings: locatePhrases(alignment, phrases), segments,
+    takeDuration: alignment.duration, clipDuration: 6, requiredNames: [], events });
+  // Either the featured block is kept, or the plan refuses and the caller falls back.
+  if (plan) assert(plan.pieces.some(p => p.index === 1), "featured action dropped");
+  const withoutFeature = planOneTakePieces({ timings: locatePhrases(alignment, phrases), segments,
+    takeDuration: alignment.duration, clipDuration: 6, requiredNames: [],
+    events: [{ ...events[0], actorRole: "other" }] });
+  assert(withoutFeature, "control: a non-featured line may be dropped to fit");
+});

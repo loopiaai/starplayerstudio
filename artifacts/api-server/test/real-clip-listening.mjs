@@ -8,8 +8,9 @@
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --generate
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --review
  *
- * One-take A/B (after --generate): re-voices the SAME saved script as one
- * continuous take, with the same voice and crowd. One extra voice call only.
+ * One-take A/B (after --generate): re-voices the baseline's FINAL spoken
+ * phrases (tracks.json, after fitting) as one continuous take, at the same
+ * start times, with the same voice and crowd. One extra voice call only.
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --compare-one-take
  */
 import assert from "node:assert/strict";
@@ -155,10 +156,13 @@ if (process.argv.includes("--generate")) {
     speechRatio: speechSeconds / metadata.durationSeconds, longestGapSeconds }));
 }
 if (process.argv.includes("--compare-one-take")) {
-  assert(await exists(path.join(out, "script.json")) && await exists(path.join(out, "events.json")),
-    "Run --generate first: the comparison must reuse the baseline's exact script.");
+  assert(await exists(path.join(out, "tracks.json")) && await exists(path.join(out, "events.json")),
+    "Run --generate first: the comparison must reuse the baseline's final spoken phrases.");
   const events = await read("events");
-  const segments = await read("script");
+  // Like-for-like: re-voice exactly the phrases the baseline actually spoke
+  // (after its shortening, moves and omissions), at the times it spoke them.
+  // The only variable is one continuous take versus separate takes.
+  const segments = (await read("tracks")).map(track => ({ ...track.segment, startSeconds: track.startSeconds }));
   const takeDir = path.join(out, "one-take");
   await mkdir(takeDir, { recursive: true });
   const planLog = [];

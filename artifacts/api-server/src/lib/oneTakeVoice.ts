@@ -127,8 +127,11 @@ export function planOneTakePieces({
     const segment = segments[index];
     return isGoal(segment) ||
       names.some(name => mentionsName(segment.spokenText, name)) ||
+      // Same protection as the per-line fitter (adaptiveVoiceTracks isEssential),
+      // including the selected player's featured actions in Player Spotlight.
       events.some(event => Math.abs(event.timestampSeconds - segment.startSeconds) <= 0.5 &&
-        /^(shot|save|tackle|interception)$/i.test(event.kind));
+        (/^(shot|save|tackle|interception|skill)$/i.test(event.kind) ||
+          event.actorRole === "featured" || event.recipientRole === "featured"));
   };
   // Cut points sit in the natural pause between phrases, capped so a long
   // breath in the take is not carried into the clip.
