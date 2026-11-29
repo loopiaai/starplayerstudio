@@ -13,6 +13,7 @@ import {
 } from "./commentaryStorage";
 import { retentionCutoff } from "./commentaryRetention";
 import { logger } from "./logger";
+import { getUncachableStripeClient } from "./stripeClient";
 
 async function deleteLocal(file: string | null): Promise<void> {
   if (file) await rm(file, { force: true });
@@ -23,7 +24,7 @@ export async function deleteOwnedJobMedia(
   jobId: string,
   ownerId: string,
   root: string,
-): Promise<"deleted" | "missing" | "processing"> {
+): Promise<"deleted" | "missing" | "processing" | "payment_confirming"> {
   return db.transaction(async (tx) => {
     const [initial] = await tx.select({ uploadId: commentaryJobsTable.uploadId })
       .from(commentaryJobsTable)
@@ -38,6 +39,12 @@ export async function deleteOwnedJobMedia(
     const job = jobs.find(item => item.id === jobId && item.ownerId === ownerId);
     if (!job) return "missing";
     if (job.status === "processing") return "processing";
+    if (job.status === "awaiting_payment" && job.stripeCheckoutSessionId) {
+      const stripe = await getUncachableStripeClient();
+      const checkout = await stripe.checkout.sessions.retrieve(job.stripeCheckoutSessionId);
+      if (checkout.status === "complete" && checkout.payment_status === "paid") return "payment_confirming";
+      if (checkout.status === "open") await stripe.checkout.sessions.expire(checkout.id);
+    }
     if (job.resultObjectPath) await deletePrivateObject(job.resultObjectPath);
     await deleteLocal(job.resultPath);
     await rm(path.join(root, "work", job.id), { recursive: true, force: true });

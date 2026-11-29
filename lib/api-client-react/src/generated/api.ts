@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CommentaryCheckout,
   CommentaryJob,
   CommentaryJobInput,
   CommentaryJobList,
@@ -446,9 +447,9 @@ export const getCreateCommentaryJobUrl = () => {
 }
 
 /**
- * @summary Queue a commentary job
+ * @summary Create a commentary job and start payment checkout
  */
-export const createCommentaryJob = async (commentaryJobInput: CommentaryJobInput, options?: Parameters<typeof customFetch>[1]): Promise<CommentaryJob> => {
+export const createCommentaryJob = async (commentaryJobInput: CommentaryJobInput, options?: Parameters<typeof customFetch>[1]): Promise<CommentaryCheckout> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -464,7 +465,7 @@ export const createCommentaryJob = async (commentaryJobInput: CommentaryJobInput
     }
     return headers;
   };
-return customFetch<CommentaryJob>(getCreateCommentaryJobUrl(),
+return customFetch<CommentaryCheckout>(getCreateCommentaryJobUrl(),
   {
     ...options,
     method: 'POST',
@@ -479,7 +480,7 @@ return customFetch<CommentaryJob>(getCreateCommentaryJobUrl(),
 
 export const getCreateCommentaryJobMutationKey = () => ['createCommentaryJob'] as const;
 
-export const getCreateCommentaryJobMutationOptions = <TError = ErrorType<unknown>,
+export const getCreateCommentaryJobMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommentaryJob>>, TError,CreateCommentaryJobMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createCommentaryJob>>, TError,CreateCommentaryJobMutationVariables, TContext> => {
 
@@ -508,13 +509,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateCommentaryJobMutationResult = NonNullable<Awaited<ReturnType<typeof createCommentaryJob>>>
     export type CreateCommentaryJobMutationBody = BodyType<CommentaryJobInput>
-    export type CreateCommentaryJobMutationError = ErrorType<unknown>
+    export type CreateCommentaryJobMutationError = ErrorType<void>
     export type CreateCommentaryJobMutationVariables = {data: BodyType<CommentaryJobInput>}
 
     /**
- * @summary Queue a commentary job
+ * @summary Create a commentary job and start payment checkout
  */
-export const useCreateCommentaryJob = <TError = ErrorType<unknown>,
+export const useCreateCommentaryJob = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommentaryJob>>, TError,CreateCommentaryJobMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createCommentaryJob>>,
@@ -523,6 +524,80 @@ export const useCreateCommentaryJob = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreateCommentaryJobMutationOptions(options), queryClient);
+    }
+
+export const getCreateCommentaryCheckoutUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/commentary-jobs/${jobId}/checkout`
+}
+
+/**
+ * @summary Retry payment for a clip waiting for checkout
+ */
+export const createCommentaryCheckout = async (jobId: string, options?: Parameters<typeof customFetch>[1]): Promise<CommentaryCheckout> => {
+
+  return customFetch<CommentaryCheckout>(getCreateCommentaryCheckoutUrl(jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateCommentaryCheckoutMutationKey = () => ['createCommentaryCheckout'] as const;
+
+export const getCreateCommentaryCheckoutMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommentaryCheckout>>, TError,CreateCommentaryCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCommentaryCheckout>>, TError,CreateCommentaryCheckoutMutationVariables, TContext> => {
+
+const mutationKey = getCreateCommentaryCheckoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCommentaryCheckout>>, CreateCommentaryCheckoutMutationVariables> = (props) => {
+          const {jobId} = props ?? {};
+
+          return  createCommentaryCheckout(jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCommentaryCheckoutMutationResult = NonNullable<Awaited<ReturnType<typeof createCommentaryCheckout>>>
+
+    export type CreateCommentaryCheckoutMutationError = ErrorType<void>
+    export type CreateCommentaryCheckoutMutationVariables = {jobId: string}
+
+    /**
+ * @summary Retry payment for a clip waiting for checkout
+ */
+export const useCreateCommentaryCheckout = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommentaryCheckout>>, TError,CreateCommentaryCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCommentaryCheckout>>,
+        TError,
+        CreateCommentaryCheckoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCommentaryCheckoutMutationOptions(options), queryClient);
     }
 
 export const getGetCommentarySummaryUrl = () => {

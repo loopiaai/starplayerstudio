@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './commentaryCheckout';
 export * from './commentaryJob';
 export * from './commentaryJobFocusMode';
 export * from './commentaryJobInput';

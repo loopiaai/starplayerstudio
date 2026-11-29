@@ -1,12 +1,11 @@
 import type Stripe from "stripe";
 import { pool } from "@workspace/db";
-import { getUncachableStripeClient } from "./stripeClient";
+import { getStripeSync, getUncachableStripeClient } from "./stripeClient";
 import { logger } from "./logger";
 
 export const COMMENTARY_PRICE_LOOKUP_KEY = "star_player_commentary_249_gbp";
 export const COMMENTARY_PRICE_AMOUNT = 249;
 export const COMMENTARY_PRICE_CURRENCY = "gbp";
-const CHECKOUT_SESSION_LIFETIME_SECONDS = 30 * 60;
 
 type CheckoutJob = {
   id: string;
@@ -65,14 +64,13 @@ export async function createOrReuseCommentaryCheckout(
   const session = await stripe.checkout.sessions.create(
     {
       mode: "payment",
-      payment_method_types: ["card"],
+      allowed_payment_method_types: ["card"],
       line_items: [{ price: price.id, quantity: 1 }],
       client_reference_id: job.id,
       metadata,
       payment_intent_data: { metadata },
       success_url: `${origin}/jobs/${encodeURIComponent(job.id)}?payment=success`,
       cancel_url: `${origin}/jobs/${encodeURIComponent(job.id)}?payment=cancelled`,
-      expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_SESSION_LIFETIME_SECONDS,
     },
     {
       idempotencyKey: `commentary-checkout-${job.id}-${previous?.id ?? "first"}`,
@@ -87,6 +85,7 @@ export function isVerifiedPaidCommentaryCheckout(input: {
   ownerId: string;
   uploadId: string;
   checkoutSessionId: string;
+  sessionId: string;
   expectedLivemode: boolean | null;
   status: string | null;
   paymentStatus: string | null;
@@ -101,6 +100,7 @@ export function isVerifiedPaidCommentaryCheckout(input: {
       ? (input.metadata as Record<string, unknown>)
       : {};
   return (
+    input.checkoutSessionId === input.sessionId &&
     input.status === "complete" &&
     input.paymentStatus === "paid" &&
     input.mode === "payment" &&
@@ -115,12 +115,44 @@ export function isVerifiedPaidCommentaryCheckout(input: {
   );
 }
 
+/** Recover delayed/missed webhooks from authenticated Stripe API data, never
+ * from the return URL. Sync owns the mirror; the same strict gate runs below. */
+export async function refreshPendingCommentaryPayments(): Promise<void> {
+  const { rows } = await pool.query<{ stripe_checkout_session_id: string }>(
+    `WITH pending AS (
+       SELECT id FROM commentary_jobs
+       WHERE status = 'awaiting_payment'
+         AND stripe_checkout_session_id IS NOT NULL
+         AND updated_at < NOW() - INTERVAL '30 seconds'
+       ORDER BY updated_at
+       LIMIT 10
+       FOR UPDATE SKIP LOCKED
+     )
+     UPDATE commentary_jobs AS job SET updated_at = NOW()
+     FROM pending WHERE job.id = pending.id
+     RETURNING job.stripe_checkout_session_id`,
+  );
+  if (!rows.length) return;
+  const sync = await getStripeSync();
+  for (const row of rows) {
+    try {
+      await sync.syncSingleEntity(row.stripe_checkout_session_id);
+    } catch (error) {
+      logger.error(
+        { errorName: error instanceof Error ? error.name : "UnknownError" },
+        "Authenticated Stripe checkout refresh will be retried",
+      );
+    }
+  }
+}
+
 export async function queueVerifiedPaidCommentaryJobs(): Promise<void> {
   const { rows } = await pool.query<{
     id: string;
     owner_id: string;
     upload_id: string;
     stripe_checkout_session_id: string;
+    checkout_id: string;
     stripe_checkout_livemode: boolean | null;
     status: string | null;
     payment_status: string | null;
@@ -137,6 +169,7 @@ export async function queueVerifiedPaidCommentaryJobs(): Promise<void> {
       job.upload_id,
       job.stripe_checkout_session_id,
       job.stripe_checkout_livemode,
+      checkout.id AS checkout_id,
       checkout.status,
       checkout.payment_status,
       checkout.mode,
@@ -159,6 +192,7 @@ export async function queueVerifiedPaidCommentaryJobs(): Promise<void> {
         ownerId: row.owner_id,
         uploadId: row.upload_id,
         checkoutSessionId: row.stripe_checkout_session_id,
+        sessionId: row.checkout_id,
         expectedLivemode: row.stripe_checkout_livemode,
         status: row.status,
         paymentStatus: row.payment_status,

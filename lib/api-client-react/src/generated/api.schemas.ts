@@ -141,6 +141,7 @@ export type CommentaryJobStatus = typeof CommentaryJobStatus[keyof typeof Commen
 
 export const CommentaryJobStatus = {
   uploaded: 'uploaded',
+  awaiting_payment: 'awaiting_payment',
   queued: 'queued',
   processing: 'processing',
   completed: 'completed',
@@ -152,6 +153,7 @@ export type CommentaryJobStage = typeof CommentaryJobStage[keyof typeof Commenta
 
 export const CommentaryJobStage = {
   upload: 'upload',
+  payment: 'payment',
   queued: 'queued',
   analysis: 'analysis',
   commentary: 'commentary',
@@ -273,6 +275,12 @@ export interface CommentaryJob {
   resultVideoUrl: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CommentaryCheckout {
+  job: CommentaryJob;
+  /** @nullable */
+  checkoutUrl: string | null;
 }
 
 export interface CommentaryJobList {

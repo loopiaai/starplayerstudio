@@ -713,6 +713,10 @@ importers:
         version: 25.9.9
 
   scripts:
+    dependencies:
+      '@replit/connectors-sdk':
+        specifier: ^0.7.0
+        version: 0.7.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

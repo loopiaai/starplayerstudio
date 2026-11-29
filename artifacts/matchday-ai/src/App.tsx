@@ -11,7 +11,7 @@ import { useAuth, useUser, useClerk } from '@clerk/react';
 import { StudioClerkProvider, SignInPage, SignUpPage, basePath } from '@/components/clerk-auth';
 import {
   useRequestCommentaryUpload, useCompleteCommentaryUpload, useListCommentaryJobs, getListCommentaryJobsQueryKey,
-  useCreateCommentaryJob, getGetCommentarySummaryQueryKey,
+  useCreateCommentaryJob, useCreateCommentaryCheckout, getGetCommentarySummaryQueryKey,
   useListCommentaryVoices, useGetCommentaryJob, getGetCommentaryJobQueryKey,
   useDeleteCommentaryJob, useRetryCommentaryJob, useRenameCommentaryJob,
   customFetch, useGetCommentarySummary, ApiError,
@@ -192,12 +192,16 @@ function Home() {
         setUploadingBytes(false);
       }
       const uploaded = await completeUpload.mutateAsync({ uploadId: session.uploadId });
-      const job = await create.mutateAsync({ data: { uploadId: uploaded.uploadId, language, personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId: selectedVoice, focusMode, ...(focusMode === 'player' ? { playerName: normalizedPlayerName, playerRole, ...(playerCue.trim() ? { playerCue: playerCue.trim() } : {}) } : {}), ...(focusNote.trim() ? { focusNote: focusNote.trim() } : {}), teamName: normalizedTeamName, rightsConfirmed: true } });
+      const checkout = await create.mutateAsync({ data: { uploadId: uploaded.uploadId, language, personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId: selectedVoice, focusMode, ...(focusMode === 'player' ? { playerName: normalizedPlayerName, playerRole, ...(playerCue.trim() ? { playerCue: playerCue.trim() } : {}) } : {}), ...(focusNote.trim() ? { focusNote: focusNote.trim() } : {}), teamName: normalizedTeamName, rightsConfirmed: true } });
       await Promise.all([
         qc.invalidateQueries({ queryKey: getListCommentaryJobsQueryKey({ limit: 20 }) }),
         qc.invalidateQueries({ queryKey: getGetCommentarySummaryQueryKey() }),
       ]);
-      setLocation(`/jobs/${encodeURIComponent(job.id)}`);
+      if (checkout.checkoutUrl) {
+        window.location.assign(checkout.checkoutUrl);
+      } else {
+        setLocation(`/jobs/${encodeURIComponent(checkout.job.id)}`);
+      }
     } catch (err) { setError(friendlyError(err)); }
   };
   const jobs = jobsQuery.data?.jobs ?? [];
@@ -283,6 +287,7 @@ function Home() {
           <button data-testid="button-start-processing" onClick={startJob} disabled={pending || checkingClip || !file || !namesReady || !selectedVoice || !rights || voicesQuery.isError} className="btn-primary flex h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-base">
             {pending ? <><LoaderCircle size={18} className="animate-spin" />{uploading ? 'Uploading your clip…' : 'Getting started…'}</> : <><Mic size={18} /> Create my commentary</>}
           </button>
+          <p className="text-center text-xs text-[#9fb0a4]">£2.49 once for one commentary video. Secure payment with Stripe before creation starts.</p>
           {missing && !pending && <p className="text-center text-xs text-[#83968a]" data-testid="text-missing-step">{missing}</p>}
         </div>
       </section>
@@ -338,7 +343,7 @@ function personalityLabel(id: string) { return personalities.find(p => p.id === 
 function InlineError({ message }: { message: string }) { return <div role="alert" className="rounded-lg border border-[#733c38] bg-[#3a201f] px-3 py-2.5 text-xs leading-5 text-[#ffb3a8]">{message}</div>; }
 function StatusTag({ status }: { status: string }) {
   const cls = status === 'completed' ? 'text-[#e2f58a] bg-[#d4f24a]/10' : status === 'failed' ? 'text-[#ff9c91] bg-[#f47568]/10' : 'text-[#b5bbc4] bg-[#22362b]';
-  return <span className={`rounded px-2 py-1 text-[9px] font-bold uppercase tracking-[.09em] ${cls}`}>{status}</span>;
+  return <span className={`rounded px-2 py-1 text-[9px] font-bold uppercase tracking-[.09em] ${cls}`}>{status === 'awaiting_payment' ? 'Payment required' : status}</span>;
 }
 
 function supportsVideoFileShare() {
@@ -393,6 +398,7 @@ function JobDetail() {
   const jobQuery = useGetCommentaryJob(jobId, { query: { queryKey: getGetCommentaryJobQueryKey(jobId), enabled: !!jobId, refetchInterval: 3000 } });
   const del = useDeleteCommentaryJob();
   const retry = useRetryCommentaryJob();
+  const checkout = useCreateCommentaryCheckout();
   const rename = useRenameCommentaryJob();
   const [editingName, setEditingName] = useState(false);
   const [clipName, setClipName] = useState('');
@@ -477,6 +483,14 @@ function JobDetail() {
     setError('');
     try { await retry.mutateAsync({ jobId }); await refreshLists(); } catch (e) { setError(friendlyError(e)); }
   };
+  const onCheckout = async () => {
+    setError('');
+    try {
+      const result = await checkout.mutateAsync({ jobId });
+      if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
+      else await jobQuery.refetch();
+    } catch (e) { setError(friendlyError(e)); }
+  };
   if (jobQuery.isLoading) return <div className="shell min-h-[100dvh]"><Header /><main className="mx-auto max-w-5xl p-5 pt-10"><div className="h-8 w-32 animate-pulse rounded bg-[#22362b]" /><div className="panel mt-7 h-72 animate-pulse" /><div className="panel mt-5 h-48 animate-pulse" /></main></div>;
   if (jobQuery.isError || !job) return <div className="shell min-h-[100dvh]"><Header /><main className="mx-auto max-w-5xl p-5 pt-10"><Link href="/" className="btn-secondary inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold"><ArrowLeft size={15} /> All clips</Link><div className="panel mt-7 p-6"><InlineError message={`Could not load this job: ${friendlyError(jobQuery.error)}`} /><button data-testid="button-retry-load" onClick={() => jobQuery.refetch()} className="btn-secondary mt-4 h-10 rounded-lg px-4 text-xs font-bold">Retry</button></div></main></div>;
   const created = new Date(job.createdAt);
@@ -503,8 +517,13 @@ function JobDetail() {
       </div>
       {error && <div className="mt-4"><InlineError message={error} /></div>}
       <div className="mx-auto mt-6 max-w-4xl space-y-5">
+        {job.status === 'awaiting_payment' && <section className="panel p-5" data-testid="payment-required">
+          <h2 className="display text-2xl font-bold">One clip. One payment. £2.49.</h2>
+          <p role="status" className="mt-2 text-sm text-[#a5b6aa]">{new URLSearchParams(window.location.search).get('payment') === 'success' ? 'We’re waiting for secure confirmation from Stripe. Your commentary will start automatically once payment is confirmed.' : new URLSearchParams(window.location.search).get('payment') === 'cancelled' ? 'Checkout was cancelled. Your clip and settings are saved. Nothing will be generated until payment is confirmed.' : 'Your clip and settings are saved. Complete secure checkout to start your commentary.'}</p>
+          <button data-testid="button-pay-for-clip" disabled={checkout.isPending} onClick={onCheckout} className="btn-primary mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-bold">{checkout.isPending ? 'Opening secure checkout…' : 'Continue to Stripe · £2.49'}</button>
+        </section>}
         <section className="panel overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">{job.status === 'completed' ? 'Your creation journey' : 'Making your video'}</p><h2 className="display text-2xl font-bold">{job.status === 'failed' ? 'Needs another try' : job.status === 'completed' ? 'Your clip is ready' : job.progress === 0 ? 'Ready to begin' : 'Bringing it to life'}</h2></div><StatusTag status={job.status} /></div>
+          <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">{job.status === 'awaiting_payment' ? 'Waiting for payment' : job.status === 'completed' ? 'Your creation journey' : 'Making your video'}</p><h2 className="display text-2xl font-bold">{job.status === 'awaiting_payment' ? 'Checkout before creation' : job.status === 'failed' ? 'Needs another try' : job.status === 'completed' ? 'Your clip is ready' : job.progress === 0 ? 'Ready to begin' : 'Bringing it to life'}</h2></div><StatusTag status={job.status} /></div>
           <div className="p-5">
             <div className="flex items-end justify-between"><span className="display text-5xl font-bold">{job.progress}<span className="text-2xl text-[#83968a]">%</span></span><span className="mono text-[10px] uppercase text-[#9fb0a4]">{job.stage}</span></div>
             <div className="meter mt-3 h-2 overflow-hidden rounded-full"><span className="block h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(0, Math.min(job.progress, 100))}%` }} /></div>
@@ -517,7 +536,7 @@ function JobDetail() {
           <div className="flex max-h-[80svh] min-h-[220px] justify-center overflow-hidden bg-[#050806]">
             {job.resultVideoUrl ? <video data-testid="video-result" src={job.resultVideoUrl} controls playsInline className="max-h-[80svh] max-w-full object-contain" /> : <div className="relative grid min-h-[220px] w-full place-items-center bg-[radial-gradient(ellipse_at_50%_90%,rgba(201,226,41,.13),transparent_60%),linear-gradient(140deg,#171b1d,#0d0f13_65%)]">
               <div className="absolute inset-0 opacity-25" style={{ backgroundImage: 'linear-gradient(transparent 49%,rgba(255,255,255,.12) 50%,transparent 51%),linear-gradient(90deg,transparent 49%,rgba(255,255,255,.12) 50%,transparent 51%)', backgroundSize: '44px 44px' }} />
-              <div className="relative text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-[#d4f24a]/40 bg-[#d4f24a]/10 text-[#d4f24a]">{job.status === 'failed' ? <RefreshCw size={19} /> : <LoaderCircle size={19} className="animate-spin" />}</div><p className="display mt-3 text-2xl font-bold">{job.status === 'failed' ? 'Something went wrong' : 'Being made'}</p><p className="mt-1 text-[10px] text-[#9096a0]">{job.progress}% · {job.stage}</p></div>
+              <div className="relative text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-[#d4f24a]/40 bg-[#d4f24a]/10 text-[#d4f24a]">{job.status === 'awaiting_payment' ? <Clapperboard size={19} /> : job.status === 'failed' ? <RefreshCw size={19} /> : <LoaderCircle size={19} className="animate-spin" />}</div><p className="display mt-3 text-2xl font-bold">{job.status === 'awaiting_payment' ? 'Waiting for payment' : job.status === 'failed' ? 'Something went wrong' : 'Being made'}</p><p className="mt-1 text-[10px] text-[#9096a0]">{job.progress}% · {job.stage}</p></div>
             </div>}
           </div>
           <div className="grid grid-cols-3 divide-x divide-[#22362b] border-t border-[#22362b]">

@@ -48,7 +48,6 @@ import {
 } from "../lib/commentaryStorage";
 import { voiceCatalogue } from "../lib/voiceCatalogue";
 import { createOrReuseCommentaryCheckout } from "../lib/commentaryPayments";
-import { getUncachableStripeClient } from "../lib/stripeClient";
 
 const router = Router();
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
@@ -768,29 +767,15 @@ router.delete(
     }
 
     try {
-      if (
-        row.job.status === "awaiting_payment" &&
-        row.job.stripeCheckoutSessionId
-      ) {
-        const stripe = await getUncachableStripeClient();
-        const session = await stripe.checkout.sessions.retrieve(
-          row.job.stripeCheckoutSessionId,
-        );
-        if (session.status === "complete" && session.payment_status === "paid") {
-          response.status(409).json({
-            message: "Payment is being confirmed. Refresh before deleting this clip.",
-          });
-          return;
-        }
-        if (session.status === "open") {
-          await stripe.checkout.sessions.expire(session.id);
-        }
-      }
       const result = await deleteOwnedJobMedia(
         row.job.id, authenticatedOwner(request), getMatchdayDataRoot(),
       );
       if (result === "processing") {
         response.status(409).json({ message: "Wait for processing to finish before deleting this job." });
+        return;
+      }
+      if (result === "payment_confirming") {
+        response.status(409).json({ message: "Payment is being confirmed. Refresh before deleting this clip." });
         return;
       }
       response.status(result === "missing" ? 404 : 204).end();
@@ -890,23 +875,25 @@ async function createCheckoutResult(
   upload: typeof commentaryUploadsTable.$inferSelect,
   request: Request,
 ) {
+  // Checkout lasts up to 24 hours; never take payment against expiring media.
+  if (upload.createdAt.getTime() < Date.now() - 6 * 24 * 60 * 60 * 1000) {
+    throw new Error("CHECKOUT_UPLOAD_TOO_OLD");
+  }
   const origin = trustedCheckoutOrigin(request);
-  const checkout = await createOrReuseCommentaryCheckout(
-    {
-      id: job.id,
-      ownerId: job.ownerId,
-      uploadId: job.uploadId,
-      stripeCheckoutSessionId: job.stripeCheckoutSessionId,
-    },
-    origin,
-  );
-
-  let latestJob = job;
-  if (
-    job.stripeCheckoutSessionId !== checkout.session.id ||
-    job.stripeCheckoutLivemode !== checkout.session.livemode
-  ) {
-    const [updated] = await db
+  return db.transaction(async (tx) => {
+    // Match media deletion's lock order to protect an upload while attaching
+    // its payable session. Concurrent checkout requests reuse the saved session.
+    const [lockedUpload] = await tx.select().from(commentaryUploadsTable)
+      .where(eq(commentaryUploadsTable.id, upload.id)).for("update");
+    const [currentJob] = await tx.select().from(commentaryJobsTable)
+      .where(and(eq(commentaryJobsTable.id, job.id), eq(commentaryJobsTable.ownerId, job.ownerId)))
+      .for("update");
+    if (!lockedUpload || !currentJob) throw new Error("COMMENTARY_JOB_NO_LONGER_EXISTS");
+    if (currentJob.status !== "awaiting_payment") {
+      return { job: await serializeJob(currentJob, lockedUpload), checkoutUrl: null };
+    }
+    const checkout = await createOrReuseCommentaryCheckout(currentJob, origin);
+    const [updated] = await tx
       .update(commentaryJobsTable)
       .set({
         stripeCheckoutSessionId: checkout.session.id,
@@ -914,38 +901,17 @@ async function createCheckoutResult(
         updatedAt: new Date(),
       })
       .where(and(
-        eq(commentaryJobsTable.id, job.id),
-        eq(commentaryJobsTable.ownerId, job.ownerId),
+        eq(commentaryJobsTable.id, currentJob.id),
+        eq(commentaryJobsTable.ownerId, currentJob.ownerId),
         eq(commentaryJobsTable.status, "awaiting_payment"),
       ))
       .returning();
-    if (updated) {
-      latestJob = updated;
-    } else {
-      const [current] = await db
-        .select()
-        .from(commentaryJobsTable)
-        .where(and(
-          eq(commentaryJobsTable.id, job.id),
-          eq(commentaryJobsTable.ownerId, job.ownerId),
-        ))
-        .limit(1);
-      if (!current) {
-        if (checkout.session.status === "open") {
-          await (await getUncachableStripeClient()).checkout.sessions
-            .expire(checkout.session.id)
-            .catch(() => undefined);
-        }
-        throw new Error("COMMENTARY_JOB_NO_LONGER_EXISTS");
-      }
-      latestJob = current;
-    }
-  }
-
-  return {
-    job: await serializeJob(latestJob, upload),
-    checkoutUrl: checkout.checkoutUrl,
-  };
+    if (!updated) throw new Error("COMMENTARY_JOB_NO_LONGER_EXISTS");
+    return {
+      job: await serializeJob(updated, lockedUpload),
+      checkoutUrl: checkout.checkoutUrl,
+    };
+  });
 }
 
 function trustedCheckoutOrigin(request: Request): string {
@@ -974,6 +940,9 @@ function trustedCheckoutOrigin(request: Request): string {
 }
 
 function checkoutErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message === "CHECKOUT_UPLOAD_TOO_OLD") {
+    return "This saved upload is nearing expiry. Please upload your clip again before paying.";
+  }
   if (error instanceof Error && error.message === "STRIPE_COMMENTARY_PRICE_UNAVAILABLE") {
     return "Secure checkout is not ready yet. Please try again shortly.";
   }

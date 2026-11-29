@@ -9,7 +9,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { logger } from "./logger";
-import { queueVerifiedPaidCommentaryJobs } from "./commentaryPayments";
+import { queueVerifiedPaidCommentaryJobs, refreshPendingCommentaryPayments } from "./commentaryPayments";
 import { cleanupExpiredMedia, migrateLegacyMedia } from "./commentaryMediaLifecycle";
 import { mediaExpired } from "./commentaryRetention";
 import {
@@ -63,7 +63,7 @@ let pollInFlight = false;
 let cleanupTimer: NodeJS.Timeout | undefined;
 let workerStarting = false;
 let nextRecoveryAt = 0;
-let nextPaymentReconcileAt = 0;
+let paymentReconcileInFlight = false;
 
 export function getMatchdayDataRoot(): string {
   return ROOT;
@@ -88,6 +88,9 @@ export function startCommentaryWorker(): void {
     pollTimer = setInterval(() => {
       void pollForJob();
     }, WORKER_POLL_MS);
+    // Payment confirmations must not wait for another clip's render to finish.
+    setInterval(() => { void reconcilePayments(); }, 5_000);
+    void reconcilePayments();
     cleanupTimer = setInterval(() => {
       void cleanupExpiredMedia(ROOT).catch((error: unknown) => {
         logger.error({ errorName: errorName(error) }, "Commentary file cleanup failed");
@@ -108,10 +111,6 @@ async function pollForJob(): Promise<void> {
     if (Date.now() >= nextRecoveryAt) {
       await recoverExpiredJobs();
       nextRecoveryAt = Date.now() + 30_000;
-    }
-    if (Date.now() >= nextPaymentReconcileAt) {
-      await queueVerifiedPaidCommentaryJobs();
-      nextPaymentReconcileAt = Date.now() + 5_000;
     }
     const claimed = await pool.query<{ id: string }>(
       `WITH candidate AS (
@@ -164,6 +163,22 @@ async function pollForJob(): Promise<void> {
   } finally {
     if (!pollInFlight) return;
     if (pollInFlight && !activeJobId) pollInFlight = false;
+  }
+}
+
+async function reconcilePayments(): Promise<void> {
+  if (paymentReconcileInFlight) return;
+  paymentReconcileInFlight = true;
+  try {
+    await refreshPendingCommentaryPayments();
+    await queueVerifiedPaidCommentaryJobs();
+  } catch (error) {
+    logger.error(
+      { errorName: errorName(error) },
+      "Stripe payment confirmation will be retried",
+    );
+  } finally {
+    paymentReconcileInFlight = false;
   }
 }
 
