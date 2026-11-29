@@ -4,6 +4,7 @@ import { startCommentaryWorker } from "./lib/commentaryPipeline";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./lib/stripeClient";
 import { configureProductionStripeWebhook } from "./lib/stripeWebhookConfig";
+import { verifyServerAudioAssets } from "./lib/serverAssets";
 
 const rawPort = process.env["PORT"];
 
@@ -42,6 +43,10 @@ async function initializeStripe(): Promise<void> {
       );
     });
 }
+
+// Fail fast: never accept payments if the video mix cannot be completed.
+const audioAssets = verifyServerAudioAssets();
+logger.info({ dir: audioAssets.dir }, "Commentary audio assets verified");
 
 await initializeStripe();
 

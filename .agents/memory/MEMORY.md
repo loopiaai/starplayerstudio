@@ -4,3 +4,4 @@
 - [Product brand and audience](product-brand.md) — Star Player AI is adult-operated; children may appear in clips but must not use the app directly.
 - [One-time clip pricing](one-time-clip-pricing.md) — £2.49 covers one commentary output; extra variations need a separate price.
 - [Stripe connector authentication](stripe-connector.md) — a ready connection may expose authenticated API access without a raw secret; preserve webhook signature verification.
+- [Production working directory](production-cwd.md) — published server runs from workspace root, dev from its own folder; never resolve bundled files from cwd.

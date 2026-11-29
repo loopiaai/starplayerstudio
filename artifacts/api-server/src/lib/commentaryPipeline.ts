@@ -52,6 +52,8 @@ import {
   uploadSourceToShotstack,
 } from "./shotstack";
 
+import { serverAudioAssetPath } from "./serverAssets";
+
 const ROOT = path.resolve(process.cwd(), ".data", "matchday-ai");
 const WORKER_POLL_MS = 2_500;
 const LEASE_MS = 2 * 60 * 1000;
@@ -145,6 +147,7 @@ async function pollForJob(): Promise<void> {
             jobId,
             errorName: errorName(error),
             errorCode: error instanceof Error ? error.message.slice(0, 200) : null,
+            toolStderr: toolStderrTail(error),
           },
           "Commentary job failed",
         );
@@ -316,15 +319,12 @@ async function processJob(jobId: string): Promise<void> {
         outputPath: mixedVideoPath,
         durationSeconds: loaded.upload.durationSeconds,
         hasAudio: (await probeVideo(sourcePath)).hasAudio,
-        ambiencePath: path.resolve(
-          process.cwd(),
-          "assets/audio/stadium-crowd-loop.mp3",
-        ),
+        ambiencePath: serverAudioAssetPath("stadiumCrowdLoop"),
         reactionTracks: planCrowdReactions(
           loaded.job.events,
           loaded.upload.durationSeconds,
         ).map((startSeconds) => ({
-            path: path.resolve(process.cwd(), "assets/audio/crowd-reaction.mp3"),
+            path: serverAudioAssetPath("crowdReaction"),
             startSeconds,
           })),
       });
@@ -803,6 +803,13 @@ async function fileExists(filePath: string): Promise<boolean> {
   }
 }
 
+function toolStderrTail(error: unknown): string | null {
+  const stderr = (error as { stderr?: unknown } | null)?.stderr;
+  if (typeof stderr === "string" && stderr.trim()) return stderr.trim().slice(-600);
+  if (Buffer.isBuffer(stderr) && stderr.length) return stderr.toString("utf8").trim().slice(-600);
+  return null;
+}
+
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : "UnknownError";
 }
@@ -832,6 +839,9 @@ function safeFailureMessage(error: unknown): string {
   }
   if (code.startsWith("SHOTSTACK_HTTP_") || code.startsWith("SHOTSTACK_")) {
     return "Shotstack could not render this video. Check its account access and retry.";
+  }
+  if (code === "SERVER_AUDIO_ASSETS_MISSING") {
+    return "Our crowd audio is temporarily unavailable. Your payment is safe; retry shortly at no extra cost.";
   }
   if (code === "VOICE_NO_LINES_FIT") {
     return "None of the commentary lines fit this clip's timing. Try a longer clip.";
