@@ -166,6 +166,7 @@ if (process.argv.includes("--compare-one-take")) {
   const takeDir = path.join(out, "one-take");
   await mkdir(takeDir, { recursive: true });
   const planLog = [];
+  let matchReport = null;
   const tracks = await stage("tracks-one-take", async () => {
     const result = await runtime.renderOneTakeVoice({
       language: input.language, workDir: takeDir, segments, voiceId: input.voiceId,
@@ -173,10 +174,15 @@ if (process.argv.includes("--compare-one-take")) {
       requiredNames: runtime.suppliedNames(input.subject.playerName, input.subject.teamName),
       events, synthesize: runtime.generateSpeechWithTimestamps, probeDuration: runtime.probeAudioDuration,
       onPlan: details => planLog.push(details),
+      // Matched A/B only: every baseline phrase, in order, within tolerance.
+      matchedComparison: { onReport: report => { matchReport = report; } },
     });
-    assert(result, `One-take could not be placed: ${JSON.stringify(planLog)}`);
+    await save("one-take-match-report", matchReport ?? { matched: false, reasons: planLog.map(d => d.reason) });
+    assert(result, `NOT a matched comparison; do not present it as one. ${JSON.stringify({ planLog, matchReport })}`);
     return result;
   });
+  const savedReport = await read("one-take-match-report");
+  assert(savedReport.matched, "Saved one-take result is not a matched comparison.");
   const outputPath = path.join(out, "commentary-sample-one-take.mp4");
   if (!(await exists(outputPath))) {
     const cues = runtime.planCrowdReactionCues(events, metadata.durationSeconds);
@@ -187,7 +193,8 @@ if (process.argv.includes("--compare-one-take")) {
       reactionTracks: cues.map(cue => ({ ...cue, path: path.join(root, "assets/audio/crowd-reaction.mp3") })),
     });
   }
-  console.log(JSON.stringify({ stage: "compared", plan: planLog,
+  console.log(JSON.stringify({ stage: "compared", matched: true,
+    speedAdjustment: savedReport.tempo, phraseOffsets: savedReport.phrases, plan: planLog,
     baseline: path.relative(workspace, path.join(out, "commentary-sample.mp4")),
     oneTake: path.relative(workspace, outputPath),
     pieces: tracks.map(track => ({ start: track.startSeconds, text: track.segment.spokenText })) }));

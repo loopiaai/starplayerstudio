@@ -201,6 +201,46 @@ export function planOneTakePieces({
   return best;
 }
 
+/** Default lateness allowed for a matched A/B: speech may start at most this long after the baseline. */
+export const MATCHED_START_TOLERANCE_SECONDS = 0.25;
+
+export type MatchedComparisonReport = {
+  matched: boolean;
+  reasons: string[];
+  tempo: number;
+  phrases: Array<{ index: number; baselineStart: number; oneTakeSpeechStart: number | null; offsetSeconds: number | null }>;
+};
+
+/**
+ * A/B-only gate (production planning is unchanged): a one-take result counts
+ * as a matched comparison only if EVERY baseline phrase survives, in order,
+ * and its alignment-derived speech start is within tolerance of the baseline.
+ * Any speed adjustment is reported, never hidden.
+ */
+export function checkMatchedComparison({
+  plan, timings, segments, toleranceSeconds = MATCHED_START_TOLERANCE_SECONDS,
+}: {
+  plan: OneTakePlan;
+  timings: PhraseTiming[];
+  segments: CommentarySegment[];
+  toleranceSeconds?: number;
+}): MatchedComparisonReport {
+  const reasons: string[] = [];
+  if (plan.dropped.length) reasons.push(`dropped_phrases:${plan.dropped.join(",")}`);
+  const order = plan.pieces.map(piece => piece.index);
+  if (order.some((index, i) => i > 0 && index <= order[i - 1])) reasons.push("phrases_out_of_order");
+  const phrases = segments.map((segment, index) => {
+    const piece = plan.pieces.find(p => p.index === index);
+    if (!piece) return { index, baselineStart: segment.startSeconds, oneTakeSpeechStart: null, offsetSeconds: null };
+    const speechStart = piece.placeAt + (timings[index].speechStart - piece.cutStart) / plan.tempo;
+    const offset = Math.round((speechStart - segment.startSeconds) * 1000) / 1000;
+    if (Math.abs(offset) > toleranceSeconds) reasons.push(`phrase_${index}_offset_${offset}s`);
+    return { index, baselineStart: segment.startSeconds, oneTakeSpeechStart: Math.round(speechStart * 1000) / 1000, offsetSeconds: offset };
+  });
+  if (plan.pieces.length !== segments.length) reasons.push(`kept_${plan.pieces.length}_of_${segments.length}`);
+  return { matched: reasons.length === 0, reasons: [...new Set(reasons)], tempo: plan.tempo, phrases };
+}
+
 export type OneTakeTrack = { path: string; startSeconds: number; segment: CommentarySegment };
 
 /**
@@ -210,7 +250,7 @@ export type OneTakeTrack = { path: string; startSeconds: number; segment: Commen
  */
 export async function renderOneTakeVoice({
   language, workDir, segments, voiceId, personality, clipDuration, requiredNames, events = [],
-  synthesize, probeDuration, onPlan,
+  synthesize, probeDuration, onPlan, matchedComparison,
 }: {
   language: CommentaryLanguage;
   workDir: string;
@@ -224,6 +264,8 @@ export async function renderOneTakeVoice({
     => Promise<{ audio: Buffer; alignment: Alignment }>;
   probeDuration: (filePath: string) => Promise<number>;
   onPlan?: (details: Record<string, unknown>) => void;
+  /** A/B only: refuse unless every phrase survives at matching times. */
+  matchedComparison?: { toleranceSeconds?: number; onReport: (report: MatchedComparisonReport) => void };
 }): Promise<OneTakeTrack[] | null> {
   const ordered = [...segments].filter(segment => cleanText(segment.spokenText))
     .sort((a, b) => a.startSeconds - b.startSeconds);
@@ -248,6 +290,16 @@ export async function renderOneTakeVoice({
   if (!plan) {
     onPlan?.({ outcome: "fallback", reason: "no_valid_placement", takeDuration });
     return null;
+  }
+  if (matchedComparison) {
+    const report = checkMatchedComparison({
+      plan, timings, segments: ordered, toleranceSeconds: matchedComparison.toleranceSeconds,
+    });
+    matchedComparison.onReport(report);
+    if (!report.matched) {
+      onPlan?.({ outcome: "not_a_matched_comparison", reasons: report.reasons, tempo: plan.tempo });
+      return null;
+    }
   }
 
   const tracks: OneTakeTrack[] = [];

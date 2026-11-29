@@ -12,7 +12,7 @@ await build({
   entryPoints: [path.resolve(import.meta.dirname, "../src/lib/oneTakeVoice.ts")],
   outdir: temp, bundle: true, platform: "node", format: "esm", packages: "external",
 });
-const { buildOneTakeScript, locatePhrases, planOneTakePieces, oneTakeVoiceEnabled } =
+const { buildOneTakeScript, locatePhrases, planOneTakePieces, oneTakeVoiceEnabled, checkMatchedComparison } =
   await import(pathToFileURL(path.join(temp, "oneTakeVoice.js")));
 
 const line = (startSeconds, spokenText, delivery = "flowing play-by-play") =>
@@ -161,4 +161,47 @@ test("Player Spotlight: a featured player's action is never dropped as optional"
     takeDuration: alignment.duration, clipDuration: 6, requiredNames: [],
     events: [{ ...events[0], actorRole: "other" }] });
   assert(withoutFeature, "control: a non-featured line may be dropped to fit");
+});
+
+function planFor(segments, clipDuration, alignmentOptions = {}) {
+  const { text, phrases } = buildOneTakeScript(segments, "professional", "explosive");
+  const alignment = fakeAlignment(text, alignmentOptions);
+  const timings = locatePhrases(alignment, phrases);
+  const plan = planOneTakePieces({ timings, segments, takeDuration: alignment.duration, clipDuration, requiredNames: [] });
+  return { plan, timings };
+}
+
+test("A/B gate: matched when every phrase survives in order at baseline times", () => {
+  const segments = [line(0, "Down the left"), line(2, "into the box"), goal(4, "Gooooal!")];
+  const { plan, timings } = planFor(segments, 8, { secondsPerChar: 0.04 });
+  const report = checkMatchedComparison({ plan, timings, segments });
+  assert.equal(report.matched, true, JSON.stringify(report.reasons));
+  assert.equal(report.tempo, 1);
+  assert.equal(report.phrases.length, 3);
+  for (const phrase of report.phrases) assert(Math.abs(phrase.offsetSeconds) <= 0.25);
+});
+
+test("A/B gate: a dropped phrase means NOT a matched comparison", () => {
+  const segments = [
+    line(0, "Here we go!"),
+    line(0.8, "a lovely long patient spell of possession across the back line and into midfield again"),
+    goal(2.5, "Gooooal!"),
+  ];
+  const { plan, timings } = planFor(segments, 6, { secondsPerChar: 0.06 });
+  assert(plan && plan.dropped.length, "fixture must force a drop");
+  const report = checkMatchedComparison({ plan, timings, segments });
+  assert.equal(report.matched, false);
+  assert(report.reasons.some(r => r.startsWith("dropped_phrases")));
+});
+
+test("A/B gate: a phrase delayed beyond tolerance means NOT a matched comparison, and tempo is reported", () => {
+  // Second phrase is scheduled before the first can finish, so it is pushed late.
+  const segments = [line(0, "Picks it up in midfield and carries it forward"), line(1.8, "shoots")];
+  const { plan, timings } = planFor(segments, 8, { secondsPerChar: 0.05 });
+  assert(plan, "planner (production rules) still accepts this");
+  const report = checkMatchedComparison({ plan, timings, segments });
+  assert.equal(report.matched, false);
+  assert(report.reasons.some(r => r.startsWith("phrase_1_offset_")), JSON.stringify(report.reasons));
+  assert.equal(typeof report.tempo, "number");
+  assert(report.phrases[1].offsetSeconds > 0.25);
 });
