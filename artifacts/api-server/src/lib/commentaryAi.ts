@@ -1,5 +1,4 @@
 import { anthropic } from "@workspace/integrations-anthropic-ai";
-import { batchProcess as batchAnthropic } from "@workspace/integrations-anthropic-ai/batch";
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { z } from "zod/v4";
 import { broadcastSpeechRequest, broadcastVoiceRank, isCommentaryVoice } from "./broadcastAudio";
@@ -10,6 +9,8 @@ import {
 } from "./voiceCatalogue";
 import { ensureVerifiedGoalCalls } from "./goalPerformance";
 import { languageDirection, type CommentaryLanguage } from "./commentaryLanguage";
+import { logger } from "./logger";
+import { resilientCall } from "./providerResilience";
 import type {
   CommentaryFocusMode,
   CommentaryPersonality,
@@ -19,6 +20,24 @@ import type {
 } from "@workspace/db";
 
 const connectors = new ReplitConnectors();
+
+const CLAUDE_ATTEMPT_TIMEOUT_MS = 120_000;
+const TTS_ATTEMPT_TIMEOUT_MS = 60_000;
+const VOICE_LIST_TIMEOUT_MS = 20_000;
+
+const logRetry = (label: string) => ({ attempt, error, delayMs }: { attempt: number; error: unknown; delayMs: number }) =>
+  logger.warn({
+    label, attempt, delayMs,
+    errorName: error instanceof Error ? error.name : "UnknownError",
+    errorCode: error instanceof Error ? error.message.slice(0, 160) : null,
+  }, "Retrying provider call");
+
+class ProviderHttpError extends Error {
+  constructor(code: string, readonly status: number) {
+    super(code);
+    this.name = "ProviderHttpError";
+  }
+}
 
 export { analyzeFootballFrames } from "./footballAnalysis";
 
@@ -52,20 +71,21 @@ type ProviderVoice = {
 };
 
 export async function listAvailableVoices({ curated = true } = {}): Promise<AvailableVoice[]> {
-  const response = await connectors.proxy(
-    "elevenlabs",
-    "/v1/voices?show_legacy=true",
-    { method: "GET" },
-  );
-
-  if (!response.ok) {
-    if (response.status === 401 || response.status === 403) {
-      throw new Error("ELEVENLABS_VOICES_PERMISSION_MISSING");
+  const payload = await resilientCall("elevenlabs:voices", async (signal) => {
+    const response = await connectors.proxy(
+      "elevenlabs",
+      "/v1/voices?show_legacy=true",
+      { method: "GET", signal },
+    );
+    if (!response.ok) {
+      await response.arrayBuffer().catch(() => undefined);
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("ELEVENLABS_VOICES_PERMISSION_MISSING");
+      }
+      throw new ProviderHttpError(`ELEVENLABS_HTTP_${response.status}`, response.status);
     }
-    throw new Error(`ELEVENLABS_HTTP_${response.status}`);
-  }
-
-  const payload = (await response.json()) as { voices?: ProviderVoice[] };
+    return (await response.json()) as { voices?: ProviderVoice[] };
+  }, { attempts: 4, timeoutMs: VOICE_LIST_TIMEOUT_MS, onRetry: logRetry("elevenlabs:voices") });
   return (payload.voices ?? [])
     .filter(
       (voice): voice is ProviderVoice & { voice_id: string; name: string } =>
@@ -125,21 +145,8 @@ export async function generateCommentarySegments({
   if (events.length === 0) return [];
   const voicePerformance = getCommentaryVoicePerformance(voiceId);
 
-  const [response] = await batchAnthropic(
-    [
-      {
-        events,
-        durationSeconds,
-        personality,
-        focusMode,
-        playerName,
-        teamName,
-        playerRole,
-        playerCue,
-        focusNote,
-      },
-    ],
-    async (input) => {
+  const input = { events, durationSeconds, personality, focusMode, playerName, teamName, playerRole, playerCue, focusNote };
+  const response = await resilientCall("claude:commentary", async (signal) => {
       const message = await anthropic.messages.create({
         model: "claude-sonnet-5-5",
         max_tokens: 8192,
@@ -172,20 +179,13 @@ export async function generateCommentarySegments({
             ].join("\n"),
           },
         ],
-      });
+      }, { signal, timeout: CLAUDE_ATTEMPT_TIMEOUT_MS, maxRetries: 0 });
       const text = message.content
         .filter((block) => block.type === "text")
         .map((block) => block.text)
         .join("\n");
       return segmentResponseSchema.parse(parseModelJson(text)).segments;
-    },
-    {
-      concurrency: 1,
-      retries: 3,
-      minTimeout: 1_000,
-      maxTimeout: 8_000,
-    },
-  );
+    }, { attempts: 4, timeoutMs: CLAUDE_ATTEMPT_TIMEOUT_MS + 5_000, onRetry: logRetry("claude:commentary") });
 
   // Sanitize rather than reject: drop lines outside the clip or stacked on
   // the same instant. Real speaking windows are enforced at the voice stage.
@@ -237,9 +237,8 @@ export async function shortenCommentarySegment({
   protectedNames?: string[];
   language?: CommentaryLanguage;
 }): Promise<string> {
-  const [shortened] = await batchAnthropic(
-    [{ text, maxWords, personality }],
-    async (input) => {
+  const input = { text, maxWords, personality };
+  const shortened = await resilientCall("claude:shorten", async (signal) => {
       const message = await anthropic.messages.create({
         model: "claude-sonnet-5-5",
         max_tokens: 8192,
@@ -249,15 +248,13 @@ export async function shortenCommentarySegment({
             content: `Shorten this ${input.personality} football line to at most ${input.maxWords} words. Voice identity: ${getCommentaryVoicePerformance(voiceId).direction} Keep it in ${languageDirection[language]} Do not translate to English. Keep only its verified meaning, with no new facts. Preserve these supplied names exactly and in full: ${JSON.stringify(protectedNames)}. Names take priority over all other words. Return the spoken line only:\n${input.text}`,
           },
         ],
-      });
+      }, { signal, timeout: 60_000, maxRetries: 0 });
       return message.content
         .filter((block) => block.type === "text")
         .map((block) => block.text.trim())
         .join(" ")
         .replace(/^["“]|["”]$/g, "");
-    },
-    { concurrency: 1, retries: 2, minTimeout: 1_000, maxTimeout: 5_000 },
-  );
+    }, { attempts: 3, timeoutMs: 65_000, onRetry: logRetry("claude:shorten") });
 
   // Do not truncate mechanically: that can cut a club name in half.
   return shortened;
@@ -285,32 +282,25 @@ export async function generateSpeech({
     goalCallStyle: voicePerformance.goalCallStyle,
     voiceSpeed: voicePerformance.speed,
   }));
-  let response: Response | undefined;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    response = await connectors.proxy(
+  return resilientCall("elevenlabs:tts", async (signal) => {
+    const response = await connectors.proxy(
       "elevenlabs",
       `/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body,
+        signal,
       },
     );
-    const retryable = response.status === 429 || response.status >= 500;
-    if (response.ok || !retryable || attempt === 3) break;
-    await response.arrayBuffer().catch(() => undefined);
-    await new Promise((resolve) =>
-      setTimeout(resolve, 1_000 * 2 ** attempt + Math.random() * 400),
-    );
-  }
-
-  if (!response || !response.ok) {
-    throw new Error(`ELEVENLABS_HTTP_${response?.status ?? 0}`);
-  }
-
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length === 0) throw new Error("ELEVENLABS_EMPTY_AUDIO");
-  return bytes;
+    if (!response.ok) {
+      await response.arrayBuffer().catch(() => undefined);
+      throw new ProviderHttpError(`ELEVENLABS_HTTP_${response.status}`, response.status);
+    }
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length === 0) throw new Error("ELEVENLABS_EMPTY_AUDIO");
+    return bytes;
+  }, { attempts: 4, timeoutMs: TTS_ATTEMPT_TIMEOUT_MS, onRetry: logRetry("elevenlabs:tts") });
 }
 
 function parseModelJson(text: string): unknown {

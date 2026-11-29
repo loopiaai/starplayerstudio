@@ -117,3 +117,10 @@ test("player spotlight requires a subject and preserves role, cue and request", 
     playerRole: "defender", playerCue: "number 4", focusNote: "key tackles",
   });
 });
+
+test("modest-confidence amateur footage is kept by the relaxed paid fallback only", () => {
+  const modest = { ...reception, confidence: 0.45 };
+  assert.equal(groundFootballEvents([modest], 15).length, 0, "strict pass ignores it");
+  assert.equal(groundFootballEvents([modest], 15, "player", 0.35).length, 1, "relaxed pass keeps it");
+  assert.equal(groundFootballEvents([{ ...modest, confidence: 0.2 }], 15, "player", 0.35).length, 0);
+});

@@ -81,11 +81,21 @@ test("an omitted goal is repaired at its original timestamp, not silently lost",
   verify(result.lines, 10, []);
 });
 
-test("impossible last-frame goals fail explicitly instead of inventing earlier speech", async () => {
+test("impossible last-frame goals degrade without inventing earlier speech", async () => {
+  const result = await run({
+    requiredNames: [], segments: [line(2, "Driving forward!"), goal(9.8)], clipDuration: 10,
+    fit: async slot => slot.segment.delivery.startsWith("CONFIRMED_GOAL_CALL") ? rejected : success(slot, 1.2),
+  });
+  assert(!result.lines.some(l => l.segment.delivery.startsWith("CONFIRMED_GOAL_CALL")));
+  assert(result.degraded.some(item => item.startsWith("goal_call_omitted_at_9.8")));
+  verify(result.lines, 10, []);
+});
+
+test("a clip with no speakable lines at all still fails explicitly", async () => {
   await assert.rejects(run({
     requiredNames: [], segments: [goal(9.8)], clipDuration: 10,
     fit: async () => rejected,
-  }), /VOICE_GOAL_DID_NOT_FIT/);
+  }), /VOICE_NO_LINES_FIT/);
 });
 
 test("provider failures propagate instead of silently substituting another voice", async () => {
@@ -95,7 +105,21 @@ test("provider failures propagate instead of silently substituting another voice
 test("names cannot be claimed by an invalid cache or a fallback omitting them", async () => {
   await assert.rejects(run({
     fit: async slot => success(slot, 0.3, "Anonymous commentary"),
-  }), /VOICE_GOAL_DID_NOT_FIT|PERSONALISATION_DID_NOT_FIT/);
+  }), /PERSONALISATION_DID_NOT_FIT/);
+});
+
+test("a name displaces a non-goal action call when no other airtime exists", async () => {
+  // Shot calls fill every gap; the name label only fits by replacing one.
+  const segments = [line(0, "Shot!"), line(2, "Shot again!"), line(4, "Another shot!"), line(6, "Saved!")];
+  const events = segments.map(s => ({ kind: "shot", timestampSeconds: s.startSeconds, confidence: 0.9, description: "shot" }));
+  const result = await run({
+    requiredNames: ["Alex"], segments, events, clipDuration: 8,
+    fit: async slot => {
+      const duration = slot.segment.delivery.startsWith("PERSONALISATION_LABEL") ? 1.2 : Math.min(1.85, slot.slotSeconds);
+      return duration <= slot.slotSeconds ? success(slot, duration) : rejected;
+    },
+  });
+  verify(result.lines, 8, ["Alex"]);
 });
 
 test("overlong audio is rejected even if a speech adapter incorrectly marks it successful", async () => {

@@ -46,10 +46,11 @@ export function groundFootballEvents(
   events: SportEvent[],
   duration: number,
   focusMode: "team" | "player" = "player",
+  minConfidence = 0.55,
 ): SportEvent[] {
   const result: SportEvent[] = [];
   for (const input of [...events].sort((a, b) => a.timestampSeconds - b.timestampSeconds)) {
-    if (input.timestampSeconds < 0 || input.timestampSeconds >= duration || input.confidence < 0.55) continue;
+    if (input.timestampSeconds < 0 || input.timestampSeconds >= duration || input.confidence < minConfidence) continue;
     const attributionConfidence = focusMode === "player"
       ? input.attributionConfidence ?? 0
       : 0;

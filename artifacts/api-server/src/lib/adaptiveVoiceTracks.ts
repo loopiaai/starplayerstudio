@@ -41,11 +41,18 @@ export async function fitAdaptiveVoiceTracks({
   events?: SportEvent[];
   fit: (slot: VoiceSlot, protectedNames: string[]) => Promise<VoiceFitResult>;
   onProgress?: (completed: number, total: number) => Promise<void>;
-}): Promise<{ lines: FittedVoiceLine[]; omitted: Array<{ index: number; reason: string }>; recovered: number }> {
+}): Promise<{
+  lines: FittedVoiceLine[];
+  omitted: Array<{ index: number; reason: string }>;
+  recovered: number;
+  /** Quality compromises accepted instead of failing a paid clip. */
+  degraded: string[];
+}> {
   const slots = planVoiceSlots(segments, clipDuration);
   let lines: FittedVoiceLine[] = [];
   const omitted: Array<{ index: number; reason: string }> = [];
   let recovered = 0;
+  const degraded: string[] = [];
   let rescueIndex = segments.length + 100;
   const names = [...new Set(requiredNames.filter(name => name.trim()))];
   const missingNames = () => names.filter(name => !lines.some(line => mentionsName(line.segment.spokenText, name)));
@@ -87,12 +94,21 @@ export async function fitAdaptiveVoiceTracks({
     const nextGoal = slots.filter(other => isGoal(other.segment) && other.segment.startSeconds > start)
       .reduce((end, other) => Math.min(end, other.segment.startSeconds - LINE_GAP_SECONDS), nextAction);
     const seconds = nextGoal - start;
-    if (seconds < MIN_SLOT_SECONDS) throw new Error("VOICE_GOAL_DID_NOT_FIT");
+    // Never move a goal call earlier. If no airtime exists at its real moment
+    // (e.g. a goal on the final frame), deliver the clip with the crowd
+    // reaction alone rather than failing a paid order.
+    if (seconds < MIN_SLOT_SECONDS) {
+      degraded.push(`goal_call_omitted_at_${start}`);
+      continue;
+    }
     const result = await checkedFit({
       index: rescueIndex++, slotSeconds: seconds,
       segment: { ...slot.segment, spokenText: verifiedGoalCall(language, getCommentaryVoicePerformance(voiceId).goalCallStyle, seconds) },
     }, []);
-    if (!result.ok) throw new Error("VOICE_GOAL_DID_NOT_FIT");
+    if (!result.ok) {
+      degraded.push(`goal_call_omitted_at_${start}`);
+      continue;
+    }
     const end = start + result.value.duration;
     lines = lines.filter(line => line.segment.startSeconds + line.duration + LINE_GAP_SECONDS <= start ||
       line.segment.startSeconds >= end + LINE_GAP_SECONDS);
@@ -100,15 +116,22 @@ export async function fitAdaptiveVoiceTracks({
     recovered++;
   }
 
-  const placeNames = async (group: string[], essentialOnly: boolean): Promise<boolean> => {
-    const anchors = essentialOnly
-      ? lines.filter(isEssential)
-      : lines;
+  // Recovery levels: use free air only; then displace optional chatter; as a
+  // last resort displace any line that is neither a goal call nor carries a
+  // supplied name (e.g. a shot or tackle call). Names outrank those calls.
+  type Level = "free" | "essential" | "names_and_goals";
+  const carriesName = (line: FittedVoiceLine) => names.some(name => mentionsName(line.segment.spokenText, name));
+  const placeNames = async (group: string[], level: Level): Promise<boolean> => {
+    const anchors = level === "free"
+      ? lines
+      : level === "essential"
+        ? lines.filter(isEssential)
+        : lines.filter(line => isGoal(line.segment) || carriesName(line));
     const gaps = freeVoiceGaps(anchors, clipDuration);
     if (primaryPlayerName && group.includes(primaryPlayerName)) {
       gaps.sort((a, b) => a.start - b.start || b.seconds - a.seconds);
     }
-    for (const gap of gaps.slice(0, 2)) {
+    for (const gap of gaps.slice(0, level === "names_and_goals" ? 6 : 2)) {
       const result = await checkedFit({
         index: rescueIndex++, slotSeconds: gap.seconds,
         segment: {
@@ -127,23 +150,35 @@ export async function fitAdaptiveVoiceTracks({
     }
     return false;
   };
-  for (const essentialOnly of [false, true]) {
+  for (const level of ["free", "essential", "names_and_goals"] as const) {
     const missing = missingNames();
     if (!missing.length) break;
-    if (await placeNames(missing, essentialOnly)) break;
+    if (await placeNames(missing, level)) break;
     if (missing.length > 1) {
       for (const name of missing) {
-        if (missingNames().includes(name)) await placeNames([name], essentialOnly);
+        if (missingNames().includes(name)) await placeNames([name], level);
       }
     }
   }
 
   if (!lines.length) throw new Error("VOICE_NO_LINES_FIT");
-  if (missingNames().length) throw new Error("PERSONALISATION_DID_NOT_FIT");
   lines.sort((a, b) => a.segment.startSeconds - b.segment.startSeconds);
-  for (let index = 1; index < lines.length; index++) {
-    if (lines[index - 1].segment.startSeconds + lines[index - 1].duration >
-      lines[index].segment.startSeconds - LINE_GAP_SECONDS + 0.01) throw new Error("VOICE_TIMELINE_OVERLAP");
+  // Final safety net: resolve any overlap by keeping the more essential line
+  // (earlier wins a tie) instead of failing the whole clip.
+  const resolved: FittedVoiceLine[] = [];
+  for (const line of lines) {
+    const previous = resolved.at(-1);
+    if (!previous || previous.segment.startSeconds + previous.duration <=
+      line.segment.startSeconds - LINE_GAP_SECONDS + 0.01) {
+      resolved.push(line);
+      continue;
+    }
+    degraded.push(`overlap_resolved_at_${line.segment.startSeconds}`);
+    if (isEssential(line) && !isEssential(previous)) resolved[resolved.length - 1] = line;
   }
-  return { lines, omitted, recovered };
+  lines = resolved;
+  // Spoken names are a paid requirement: never deliver an anonymous clip as
+  // a success. The customer can retry free of charge.
+  if (missingNames().length) throw new Error("PERSONALISATION_DID_NOT_FIT");
+  return { lines, omitted, recovered, degraded };
 }

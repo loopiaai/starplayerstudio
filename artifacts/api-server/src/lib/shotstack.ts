@@ -1,11 +1,12 @@
 import { ReplitConnectors } from "@replit/connectors-sdk";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import path from "node:path";
 import { logger } from "./logger";
+import { resilientCall, withDeadline } from "./providerResilience";
 
 const connectors = new ReplitConnectors();
 
@@ -97,18 +98,18 @@ export async function uploadSourceToShotstack(
   filePath: string,
   onPoll: () => Promise<void>,
 ): Promise<{ sourceId: string; sourceUrl: string }> {
-  const uploadResponse = await requestShotstack("/ingest/v1/upload", {
+  // Requesting an upload URL is side-effect free, so it is safe to retry.
+  const uploadResponse = await requestShotstackWithRetry("/ingest/v1/upload", {
     method: "POST",
   });
   if (!uploadResponse.ok) {
-    const detail = await uploadResponse.text().catch(() => "");
     logger.error(
-      { status: uploadResponse.status, shotstackError: detail.slice(0, 500) },
+      { status: uploadResponse.status, shotstackError: uploadResponse.text.slice(0, 500) },
       "Shotstack refused the ingest upload request",
     );
     throw new Error(`SHOTSTACK_HTTP_${uploadResponse.status}`);
   }
-  const upload = (await uploadResponse.json()) as IngestEnvelope;
+  const upload = uploadResponse.json as IngestEnvelope;
   const sourceId = upload.data?.attributes?.id ?? upload.data?.id;
   const signedUrl = upload.data?.attributes?.url;
   if (!sourceId || !signedUrl) throw new Error("SHOTSTACK_INGEST_URL_MISSING");
@@ -133,12 +134,12 @@ export async function uploadSourceToShotstack(
 
   const startedAt = Date.now();
   while (Date.now() - startedAt < 5 * 60 * 1000) {
-    const response = await requestShotstack(
+    const response = await requestShotstackWithRetry(
       `/ingest/v1/sources/${encodeURIComponent(sourceId)}`,
       { method: "GET" },
     );
     if (!response.ok) throw new Error(`SHOTSTACK_HTTP_${response.status}`);
-    const source = (await response.json()) as IngestEnvelope;
+    const source = response.json as IngestEnvelope;
     const status = source.data?.attributes?.status;
     const sourceUrl = source.data?.attributes?.source;
     if (status === "ready" && sourceUrl) return { sourceId, sourceUrl };
@@ -158,7 +159,7 @@ export async function uploadSourceToShotstack(
 /** Best-effort removal of the ingested copy once rendering is finished. */
 export async function deleteShotstackSource(sourceId: string): Promise<void> {
   try {
-    const response = await requestShotstack(
+    const response = await requestShotstackWithRetry(
       `/ingest/v1/sources/${encodeURIComponent(sourceId)}`,
       { method: "DELETE" },
     );
@@ -274,20 +275,24 @@ export async function renderWithShotstack({
       },
     };
 
-    const response = await requestShotstack("/edit/v1/render", {
-      method: "POST",
-      body: JSON.stringify(request),
-    });
+    // Not retried (a duplicate POST could start a second paid render), but
+    // bounded end to end, including reading the body.
+    const response = await withDeadline("shotstack:render", SHOTSTACK_REQUEST_TIMEOUT_MS, async (signal) =>
+      readShotstackResponse(await requestShotstack("/edit/v1/render", {
+        method: "POST",
+        body: JSON.stringify(request),
+        signal,
+      })));
     if (!response.ok) {
-      const detail = await response.text().catch(() => "");
       logger.error(
-        { status: response.status, shotstackError: detail.slice(0, 500) },
+        { status: response.status, shotstackError: response.text.slice(0, 500) },
         "Shotstack rejected the render request",
       );
       throw new Error(`SHOTSTACK_HTTP_${response.status}`);
     }
+    if (response.json === null) throw new Error("SHOTSTACK_RENDER_RESPONSE_INVALID");
 
-    const envelope = (await response.json()) as ShotstackEnvelope<RenderResponse>;
+    const envelope = response.json as ShotstackEnvelope<RenderResponse>;
     if (envelope.success === false) throw new Error("SHOTSTACK_RENDER_REJECTED");
     renderId = envelope.response?.id ?? "";
     if (!renderId) throw new Error("SHOTSTACK_RENDER_ID_MISSING");
@@ -296,13 +301,13 @@ export async function renderWithShotstack({
 
   const startedAt = Date.now();
   while (Date.now() - startedAt < 15 * 60 * 1000) {
-    const response = await requestShotstack(
+    const response = await requestShotstackWithRetry(
       `/edit/v1/render/${encodeURIComponent(renderId)}?data=false`,
       { method: "GET" },
     );
     if (!response.ok) throw new Error(`SHOTSTACK_HTTP_${response.status}`);
 
-    const envelope = (await response.json()) as ShotstackEnvelope<RenderResponse>;
+    const envelope = response.json as ShotstackEnvelope<RenderResponse>;
     if (envelope.success === false) throw new Error("SHOTSTACK_RENDER_STATUS_FAILED");
     const result = envelope.response;
     if (result?.status === "done" && result.url) return result.url;
@@ -321,16 +326,71 @@ export async function renderWithShotstack({
   throw new Error("SHOTSTACK_RENDER_TIMEOUT");
 }
 
+const SHOTSTACK_REQUEST_TIMEOUT_MS = 60_000;
+
+class ShotstackTransientStatus extends Error {
+  constructor(readonly status: number) {
+    super(`SHOTSTACK_HTTP_${status}`);
+    this.name = "ShotstackTransientStatus";
+  }
+}
+
+type ShotstackResult = { ok: boolean; status: number; text: string; json: unknown };
+
+async function readShotstackResponse(response: Response): Promise<ShotstackResult> {
+  const text = await response.text();
+  let json: unknown = null;
+  if (text.trim()) {
+    try { json = JSON.parse(text); } catch { json = null; }
+  }
+  return { ok: response.ok, status: response.status, text, json };
+}
+
+/**
+ * For idempotent requests only (status polls, upload-URL requests, deletes).
+ * The body is read and parsed inside the deadline, so a stalled body is
+ * cut off and retried. Network errors, timeouts, 429, 5xx and malformed
+ * successful JSON are retried; other statuses are returned unchanged.
+ */
+export async function requestShotstackWithRetry(
+  apiPath: string,
+  init: RequestInit,
+  send: (apiPath: string, init: RequestInit) => Promise<Response> = requestShotstack,
+  options: { timeoutMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<ShotstackResult> {
+  return resilientCall(`shotstack:${init.method ?? "GET"}`, async (signal) => {
+    const result = await readShotstackResponse(await send(apiPath, { ...init, signal }));
+    if (result.status === 429 || result.status >= 500) {
+      throw new ShotstackTransientStatus(result.status);
+    }
+    if (result.ok && init.method !== "DELETE" && result.json === null) {
+      throw new SyntaxError("SHOTSTACK_INVALID_JSON");
+    }
+    return result;
+  }, {
+    sleep: options.sleep,
+    attempts: 4,
+    timeoutMs: options.timeoutMs ?? SHOTSTACK_REQUEST_TIMEOUT_MS,
+    onRetry: ({ attempt, error, delayMs }) => logger.warn(
+      { apiPath: apiPath.split("/").slice(0, 4).join("/"), attempt, delayMs,
+        errorCode: error instanceof Error ? error.message.slice(0, 120) : null },
+      "Retrying Shotstack request",
+    ),
+  });
+}
+
 async function requestShotstack(
   apiPath: string,
   init: RequestInit,
 ): Promise<Response> {
   const apiKey = process.env.SHOTSTACK_API_KEY;
+  const signal = init.signal ?? AbortSignal.timeout(SHOTSTACK_REQUEST_TIMEOUT_MS);
   if (!apiKey) {
     const headers = Object.fromEntries(new Headers(init.headers).entries());
     return connectors.proxy("shotstack", apiPath, {
       method: init.method as "GET" | "POST" | "DELETE",
       headers,
+      signal,
       ...(typeof init.body === "string" ? { body: init.body } : {}),
     });
   }
@@ -343,13 +403,40 @@ async function requestShotstack(
     ...init,
     headers,
     redirect: "error",
-    signal: AbortSignal.timeout(60_000),
+    signal,
   });
 }
 
+/**
+ * Downloads the render to a file unique to this call, so a cancelled attempt
+ * that is still winding down can never write over a successor's output.
+ * The parent signal stops the transfer and any further retries.
+ */
 export async function downloadShotstackOutput(
   url: string,
   jobId: string,
+  { signal: parentSignal, resultDir = path.resolve(process.cwd(), ".data", "matchday-ai", "renders"),
+    fetchImpl = fetch, sleep }: {
+    signal?: AbortSignal;
+    resultDir?: string;
+    fetchImpl?: typeof fetch;
+    sleep?: (ms: number) => Promise<void>;
+  } = {},
+): Promise<string> {
+  return resilientCall("shotstack:download", (signal) => downloadOnce(url, jobId, signal, resultDir, fetchImpl), {
+    attempts: 3,
+    timeoutMs: 9 * 60 * 1000,
+    parentSignal,
+    sleep,
+  });
+}
+
+async function downloadOnce(
+  url: string,
+  jobId: string,
+  signal: AbortSignal,
+  resultDir: string,
+  fetchImpl: typeof fetch,
 ): Promise<string> {
   const parsed = new URL(url);
   if (
@@ -360,8 +447,8 @@ export async function downloadShotstackOutput(
     throw new Error("SHOTSTACK_OUTPUT_URL_INVALID");
   }
 
-  const response = await fetch(parsed, {
-    signal: AbortSignal.timeout(8 * 60 * 1000),
+  const response = await fetchImpl(parsed, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8 * 60 * 1000)]),
   });
   if (!response.ok || !response.body) {
     throw new Error(`SHOTSTACK_OUTPUT_HTTP_${response.status}`);
@@ -372,9 +459,8 @@ export async function downloadShotstackOutput(
     throw new Error("SHOTSTACK_OUTPUT_TOO_LARGE");
   }
 
-  const resultDir = path.resolve(process.cwd(), ".data", "matchday-ai", "renders");
   await mkdir(resultDir, { recursive: true });
-  const outputPath = path.join(resultDir, `${jobId}.mp4`);
+  const outputPath = path.join(resultDir, `${jobId}-${randomUUID()}.mp4`);
   let receivedBytes = 0;
   const sizeGuard = new Transform({
     transform(chunk: Buffer, _encoding, callback) {
@@ -387,12 +473,18 @@ export async function downloadShotstackOutput(
     },
   });
 
-  await pipeline(
-    Readable.fromWeb(response.body as never),
-    sizeGuard,
-    createWriteStream(outputPath, { flags: "w" }),
-  );
-  if (receivedBytes === 0) throw new Error("SHOTSTACK_OUTPUT_EMPTY");
+  try {
+    await pipeline(
+      Readable.fromWeb(response.body as never),
+      sizeGuard,
+      createWriteStream(outputPath, { flags: "wx" }),
+      { signal },
+    );
+    if (receivedBytes === 0) throw new Error("SHOTSTACK_OUTPUT_EMPTY");
+  } catch (error) {
+    await rm(outputPath, { force: true }).catch(() => undefined);
+    throw error;
+  }
   return outputPath;
 }
 

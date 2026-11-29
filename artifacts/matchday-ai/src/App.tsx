@@ -285,9 +285,9 @@ function Home() {
           </details>
           {error && <InlineError message={error} />}
           <button data-testid="button-start-processing" onClick={startJob} disabled={pending || checkingClip || !file || !namesReady || !selectedVoice || !rights || voicesQuery.isError} className="btn-primary flex h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-base">
-            {pending ? <><LoaderCircle size={18} className="animate-spin" />{upload.isPending || uploadingBytes ? 'Uploading your clip…' : completeUpload.isPending ? 'Checking your clip…' : 'Opening secure checkout…'}</> : <><Mic size={18} /> Continue to payment · £2.49</>}
+            {pending ? <><LoaderCircle size={18} className="animate-spin" />{upload.isPending || uploadingBytes ? 'Uploading your clip…' : completeUpload.isPending ? 'Checking your clip…' : 'Checking for football play, then opening checkout…'}</> : <><Mic size={18} /> Continue to payment · £2.49</>}
           </button>
-          <p className="text-center text-xs text-[#9fb0a4]">£2.49 once for one commentary video. Secure payment with Stripe before creation starts.</p>
+          <p className="text-center text-xs text-[#9fb0a4]">£2.49 once for one commentary video. We check for football play first, so you’re never charged for a clip we can’t commentate.</p>
           {missing && !pending && <p className="text-center text-xs text-[#83968a]" data-testid="text-missing-step">{missing}</p>}
         </div>
       </section>

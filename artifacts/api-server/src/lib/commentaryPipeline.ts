@@ -5,8 +5,8 @@ import {
   db,
   type CommentarySegment,
 } from "@workspace/db";
-import { and, eq, lt } from "drizzle-orm";
-import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { and, eq, inArray, lt } from "drizzle-orm";
+import { access, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { logger } from "./logger";
 import { queueVerifiedPaidCommentaryJobs, refreshPendingCommentaryPayments } from "./commentaryPayments";
@@ -53,14 +53,37 @@ import {
 } from "./shotstack";
 
 import { serverAudioAssetPath } from "./serverAssets";
+import { RELAXED_EVENT_CONFIDENCE } from "./footballAnalysis";
+import { withDeadline } from "./providerResilience";
 
 const ROOT = path.resolve(process.cwd(), ".data", "matchday-ai");
 const WORKER_POLL_MS = 2_500;
 const LEASE_MS = 2 * 60 * 1000;
 const MAX_PROCESSING_ATTEMPTS = 3;
 const MIN_CONFIDENCE = 0.55;
+/** Hard ceiling for one processing attempt; every provider call is also bounded. */
+const JOB_ATTEMPT_DEADLINE_MS = 45 * 60 * 1000;
+/** Scratch files older than this, with no active job, are swept. */
+const SCRATCH_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+const WORK_DIR_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/** After a deadline, how long the queue waits for the cancelled attempt to stop. */
+const ATTEMPT_GRACE_MS = 5 * 60 * 1000;
+const FAILURE_RECORD_TIMEOUT_MS = 15_000;
+
+/** Identifies the exact claim a worker holds; stale workers cannot write. */
+type JobClaim = { jobId: string; attempt: number };
 
 let pollTimer: NodeJS.Timeout | undefined;
+/**
+ * Jobs whose timed-out attempt is still winding down in this process. They
+ * are not re-claimed until that work settles, so late file activity in the
+ * job's work folder can never overlap a successor attempt.
+ */
+const windingDown = new Map<string, Promise<unknown>>();
+
+export function jobsWindingDown(): string[] {
+  return [...windingDown.keys()];
+}
 let pollInFlight = false;
 let cleanupTimer: NodeJS.Timeout | undefined;
 let workerStarting = false;
@@ -97,7 +120,11 @@ export function startCommentaryWorker(): void {
       void cleanupExpiredMedia(ROOT).catch((error: unknown) => {
         logger.error({ errorName: errorName(error) }, "Commentary file cleanup failed");
       });
+      void sweepScratchFiles().catch((error: unknown) => {
+        logger.warn({ errorName: errorName(error) }, "Scratch file sweep failed");
+      });
     }, 15 * 60 * 1000);
+    void sweepScratchFiles().catch(() => undefined);
     pollTimer.unref();
     cleanupTimer.unref();
     logger.info("Commentary job worker started");
@@ -120,6 +147,7 @@ async function pollForJob(): Promise<void> {
         FROM commentary_jobs
         WHERE status = 'queued'
           AND processing_attempts < $1
+          AND NOT (id = ANY($2::uuid[]))
         ORDER BY created_at
         LIMIT 1
         FOR UPDATE SKIP LOCKED
@@ -134,28 +162,16 @@ async function pollForJob(): Promise<void> {
           updated_at = NOW()
       FROM candidate
       WHERE job.id = candidate.id
-      RETURNING job.id`,
-      [MAX_PROCESSING_ATTEMPTS],
+      RETURNING job.id, job.processing_attempts`,
+      [MAX_PROCESSING_ATTEMPTS, jobsWindingDown()],
     );
-    const jobId = claimed.rows[0]?.id;
-    if (!jobId) return;
+    const row = claimed.rows[0] as { id: string; processing_attempts: number } | undefined;
+    if (!row) return;
+    const claim: JobClaim = { jobId: row.id, attempt: row.processing_attempts };
 
-    void processJob(jobId)
-      .catch(async (error: unknown) => {
-        logger.error(
-          {
-            jobId,
-            errorName: errorName(error),
-            errorCode: error instanceof Error ? error.message.slice(0, 200) : null,
-            toolStderr: toolStderrTail(error),
-          },
-          "Commentary job failed",
-        );
-        if (error instanceof Error && error.message === "SHOTSTACK_RENDER_FAILED") {
-          await db.update(commentaryJobsTable).set({ shotstackRenderId: null })
-            .where(eq(commentaryJobsTable.id, jobId));
-        }
-        await markJobFailed(jobId, safeFailureMessage(error));
+    void superviseAttempt(claim)
+      .catch((error: unknown) => {
+        logger.error({ jobId: claim.jobId, errorName: errorName(error) }, "Commentary attempt supervisor failed");
       })
       .finally(() => {
         pollInFlight = false;
@@ -167,6 +183,109 @@ async function pollForJob(): Promise<void> {
     if (!pollInFlight) return;
     if (pollInFlight && !activeJobId) pollInFlight = false;
   }
+}
+
+type Settled = { settled: true; error: unknown | null } | { settled: false };
+
+function settleWithin(work: Promise<void>, ms: number): Promise<Settled> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve({ settled: false }), ms);
+    timer.unref?.();
+    work.then(
+      () => { clearTimeout(timer); resolve({ settled: true, error: null }); },
+      (error: unknown) => { clearTimeout(timer); resolve({ settled: true, error }); },
+    );
+  });
+}
+
+/**
+ * Owns one claimed attempt: the lease heartbeat, the attempt deadline and
+ * failure recording. On deadline the attempt is cancelled (its next
+ * checkpoint throws), the heartbeat stops, the failure is recorded with a
+ * bounded write, and the queue stays paused for a grace period so the old
+ * attempt's local file work cannot overlap a successor in this process.
+ * Fenced writes stop a late attempt from changing the database regardless.
+ */
+export async function superviseAttempt(
+  claim: JobClaim,
+  {
+    run = processJob,
+    deadlineMs = JOB_ATTEMPT_DEADLINE_MS,
+    graceMs = ATTEMPT_GRACE_MS,
+    recordFailureMs = FAILURE_RECORD_TIMEOUT_MS,
+    heartbeatMs = 25_000,
+    onFailure = handleJobFailure,
+  }: {
+    run?: (claim: JobClaim, signal: AbortSignal) => Promise<void>;
+    deadlineMs?: number;
+    graceMs?: number;
+    recordFailureMs?: number;
+    heartbeatMs?: number;
+    onFailure?: (claim: JobClaim, error: unknown) => Promise<void>;
+  } = {},
+): Promise<void> {
+  const controller = new AbortController();
+  const heartbeat = setInterval(() => {
+    if (controller.signal.aborted) return;
+    void extendLease(claim).catch((error: unknown) => {
+      logger.warn({ jobId: claim.jobId, errorName: errorName(error) }, "Commentary worker lease refresh failed");
+    });
+  }, heartbeatMs);
+  heartbeat.unref?.();
+
+  let work: Promise<void>;
+  try {
+    work = run(claim, controller.signal);
+  } catch (error) {
+    work = Promise.reject(error);
+  }
+  const outcome = await settleWithin(work, deadlineMs);
+  let failure: unknown | null = outcome.settled ? outcome.error : new Error("JOB_ATTEMPT_DEADLINE");
+  if (!outcome.settled) controller.abort(failure);
+  clearInterval(heartbeat);
+
+  if (failure) {
+    try {
+      await withDeadline("record-job-failure", recordFailureMs, () => onFailure(claim, failure));
+    } catch (error) {
+      // The lease is no longer refreshed, so recovery requeues or fails it.
+      logger.error({ jobId: claim.jobId, errorName: errorName(error) }, "Could not record commentary job failure");
+    }
+    failure = null;
+  }
+  if (!outcome.settled) {
+    const late = await settleWithin(work, graceMs);
+    if (!late.settled) {
+      logger.error({ jobId: claim.jobId }, "Timed-out commentary attempt is still running; other clips continue, this one waits");
+      const settled = work.catch(() => undefined).finally(() => {
+        if (windingDown.get(claim.jobId) === settled) windingDown.delete(claim.jobId);
+      });
+      windingDown.set(claim.jobId, settled);
+    }
+  }
+}
+
+async function handleJobFailure(claim: JobClaim, error: unknown): Promise<void> {
+  const code = error instanceof Error ? error.message : "";
+  if (code === "JOB_SUPERSEDED") {
+    logger.warn({ jobId: claim.jobId, attempt: claim.attempt }, "Stale commentary worker stopped");
+    return;
+  }
+  logger.error(
+    {
+      jobId: claim.jobId,
+      attempt: claim.attempt,
+      errorName: errorName(error),
+      errorCode: code.slice(0, 200) || null,
+      toolStderr: toolStderrTail(error),
+    },
+    "Commentary job failed",
+  );
+  if (code === "SHOTSTACK_RENDER_FAILED") {
+    await db.update(commentaryJobsTable).set({ shotstackRenderId: null })
+      .where(claimFilter(claim));
+  }
+  await markJobFailed(claim, safeFailureMessage(error));
 }
 
 async function reconcilePayments(): Promise<void> {
@@ -187,17 +306,24 @@ async function reconcilePayments(): Promise<void> {
 
 let activeJobId: string | null = null;
 
-async function processJob(jobId: string): Promise<void> {
+async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
+  const { jobId } = claim;
   activeJobId = jobId;
-  let heartbeatTimer: NodeJS.Timeout | undefined;
+  const assertClaimActive = async (active: JobClaim) => {
+    if (signal.aborted) throw new Error("JOB_ATTEMPT_DEADLINE");
+    await assertClaimActiveInDb(active);
+  };
+  // Every write below is fenced to this claim (see claimFilter).
+  const updateJob = (id: string, values: Partial<typeof commentaryJobsTable.$inferInsert>) =>
+    updateClaimedJob({ ...claim, jobId: id }, values);
+  const setStage = (id: string, stage: string, progress: number) => updateJob(id, { stage, progress });
+  const assertJobStillProcessing = (_id: string) => assertClaimActive(claim);
+  const reportProgress = (progress: number) => {
+    void updateJob(jobId, { progress }).catch((error: unknown) => {
+      logger.warn({ jobId, errorName: errorName(error) }, "Progress update skipped");
+    });
+  };
   try {
-    heartbeatTimer = setInterval(() => {
-      void extendLease(jobId).catch((error: unknown) => {
-        logger.warn({ jobId, errorName: errorName(error) }, "Commentary worker lease refresh failed");
-      });
-    }, 25_000);
-    heartbeatTimer.unref();
-
     await mkdir(path.join(ROOT, "work"), { recursive: true });
     const workDir = path.join(ROOT, "work", jobId);
     await mkdir(workDir, { recursive: true });
@@ -223,12 +349,11 @@ async function processJob(jobId: string): Promise<void> {
         sourcePath,
         path.join(workDir, "frames"),
       );
-      const events = await analyzeFootballFrames(
+      let events = await analyzeFootballFrames(
         frames,
         loaded.upload.durationSeconds,
         (completed, total) => {
-          const progress = 10 + Math.round((completed / Math.max(total, 1)) * 22);
-          void updateJob(jobId, { progress });
+          reportProgress(10 + Math.round((completed / Math.max(total, 1)) * 22));
         },
         {
           focusMode,
@@ -239,6 +364,14 @@ async function processJob(jobId: string): Promise<void> {
           focusNote: loaded.job.focusNote,
         },
       );
+      if (events.length === 0) {
+        // The customer paid after a successful pre-payment check. Narrate the
+        // moments that check actually saw rather than refusing the clip.
+        events = loaded.upload.footballCheck?.passed ? loaded.upload.footballCheck.events : [];
+        if (events.length) {
+          logger.warn({ jobId, events: events.length }, "Detailed analysis empty; using pre-payment check events");
+        }
+      }
       if (events.length === 0) {
         throw new Error("NO_VERIFIED_FOOTBALL_ACTION");
       }
@@ -255,9 +388,7 @@ async function processJob(jobId: string): Promise<void> {
       const segments = await generateCommentarySegments({
         language: commentaryLanguage(loaded.job.language),
         voiceId: loaded.job.voiceId,
-        events: loaded.job.events.filter(
-          (event) => event.confidence >= MIN_CONFIDENCE,
-        ),
+        events: commentaryEvents(loaded.job.events),
         durationSeconds: loaded.upload.durationSeconds,
         personality: loaded.job.personality as
           | "professional"
@@ -311,6 +442,8 @@ async function processJob(jobId: string): Promise<void> {
         requiredNames: suppliedNames(loaded.job.playerName, loaded.job.teamName),
         primaryPlayerName: focusMode === "player" ? loaded.job.playerName : null,
         events: loaded.job.events,
+        checkActive: () => assertClaimActive(claim),
+        onProgress: async (completed, total) => reportProgress(45 + Math.round(completed / Math.max(total, 1) * 20)),
       });
 
       await mixNarrationIntoVideo({
@@ -343,10 +476,20 @@ async function processJob(jobId: string): Promise<void> {
       // Re-uploading is only needed when there is no render in flight to resume.
       let ingested: { sourceId: string; sourceUrl: string } | null = null;
       if (!loaded.job.shotstackRenderId) {
+        if (loaded.job.shotstackSourceId) await deleteShotstackSource(loaded.job.shotstackSourceId);
         ingested = await uploadSourceToShotstack(mixedVideoPath, async () => {
           await assertJobStillProcessing(jobId);
         });
+        await updateJob(jobId, { shotstackSourceId: ingested.sourceId });
       }
+      // The ingested copy must outlive transient poll failures: a resumed
+      // attempt re-polls the same render, which still reads this source.
+      const sourceId = ingested?.sourceId ?? loaded.job.shotstackSourceId;
+      const releaseSource = async () => {
+        if (!sourceId) return;
+        await deleteShotstackSource(sourceId);
+        await updateJob(jobId, { shotstackSourceId: null }).catch(() => undefined);
+      };
       let remoteOutputUrl: string;
       try {
         remoteOutputUrl = await renderWithShotstack({
@@ -366,19 +509,31 @@ async function processJob(jobId: string): Promise<void> {
             await updateJob(jobId, { progress: 76 });
           },
         });
-      } finally {
-        if (ingested) await deleteShotstackSource(ingested.sourceId);
+      } catch (error) {
+        // Only a final render outcome releases the source.
+        const code = error instanceof Error ? error.message : "";
+        if (code === "SHOTSTACK_RENDER_FAILED" || code === "SHOTSTACK_RENDER_REJECTED") {
+          await releaseSource();
+        }
+        throw error;
       }
+      await releaseSource();
 
       await assertJobStillProcessing(jobId);
       await setStage(jobId, "delivery", 93);
       let resultObjectPath = loaded.job.resultObjectPath;
       let resultPath: string | null = null;
       if (!resultObjectPath || !(await privateObjectExists(resultObjectPath))) {
-        resultPath = await downloadShotstackOutput(remoteOutputUrl, jobId);
-        resultObjectPath = await uploadLocalFileToPrivateStorage(
-          resultPath, loaded.job.ownerId, "video/mp4",
-        );
+        resultPath = await downloadShotstackOutput(remoteOutputUrl, jobId, { signal });
+        try {
+          await assertJobStillProcessing(jobId);
+          resultObjectPath = await uploadLocalFileToPrivateStorage(
+            resultPath, loaded.job.ownerId, "video/mp4", "rendered", signal,
+          );
+        } catch (error) {
+          await rm(resultPath, { force: true }).catch(() => undefined);
+          throw error;
+        }
       }
       try {
         await updateJob(jobId, {
@@ -402,7 +557,6 @@ async function processJob(jobId: string): Promise<void> {
       await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
     }
   } finally {
-    if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (activeJobId === jobId) activeJobId = null;
   }
 }
@@ -427,10 +581,8 @@ export async function makeAudioTracks({
   requiredNames,
   primaryPlayerName = null,
   events = [],
-  checkActive = () => assertJobStillProcessing(jobId),
-  onProgress = (completed: number, total: number) => updateJob(jobId, {
-    progress: 45 + Math.round(completed / Math.max(total, 1) * 20),
-  }),
+  checkActive,
+  onProgress,
 }: {
   language: CommentaryLanguage;
   jobId: string;
@@ -442,10 +594,10 @@ export async function makeAudioTracks({
   requiredNames: string[];
   primaryPlayerName?: string | null;
   events?: import("@workspace/db").SportEvent[];
-  checkActive?: () => Promise<void>;
+  checkActive: () => Promise<void>;
   onProgress?: (completed: number, total: number) => Promise<void>;
 }): Promise<Array<{ path: string; startSeconds: number; segment: CommentarySegment }>> {
-  const { lines: fitted, omitted, recovered } = await fitAdaptiveVoiceTracks({
+  const { lines: fitted, omitted, recovered, degraded } = await fitAdaptiveVoiceTracks({
     segments, clipDuration, requiredNames, primaryPlayerName, language, voiceId, events, onProgress,
     fit: async (slot, protectedNames) => {
       await checkActive();
@@ -453,9 +605,9 @@ export async function makeAudioTracks({
     },
   });
 
-  if (omitted.length > 0) {
+  if (omitted.length > 0 || degraded.length > 0) {
     logger.warn(
-      { jobId, omitted, kept: fitted.length, total: segments.length, recovered },
+      { jobId, omitted, degraded, kept: fitted.length, total: segments.length, recovered },
       "Voice timing adapted; essential names and goal calls verified",
     );
   }
@@ -702,17 +854,32 @@ async function requireJob(jobId: string) {
   return row;
 }
 
-async function assertJobStillProcessing(jobId: string): Promise<void> {
-  const [job] = await db
-    .select({ status: commentaryJobsTable.status })
-    .from(commentaryJobsTable)
-    .where(eq(commentaryJobsTable.id, jobId))
-    .limit(1);
-  if (job?.status !== "processing") throw new Error("JOB_DELETED");
+/** Rows this worker may write: same job, still processing, same attempt. */
+function claimFilter(claim: JobClaim) {
+  return and(
+    eq(commentaryJobsTable.id, claim.jobId),
+    eq(commentaryJobsTable.status, "processing"),
+    eq(commentaryJobsTable.processingAttempts, claim.attempt),
+  );
 }
 
-async function updateJob(
-  jobId: string,
+async function claimLostError(jobId: string): Promise<Error> {
+  const [job] = await db.select({ id: commentaryJobsTable.id })
+    .from(commentaryJobsTable).where(eq(commentaryJobsTable.id, jobId)).limit(1);
+  return new Error(job ? "JOB_SUPERSEDED" : "JOB_DELETED");
+}
+
+async function assertClaimActiveInDb(claim: JobClaim): Promise<void> {
+  const [job] = await db
+    .select({ id: commentaryJobsTable.id })
+    .from(commentaryJobsTable)
+    .where(claimFilter(claim))
+    .limit(1);
+  if (!job) throw await claimLostError(claim.jobId);
+}
+
+export async function updateClaimedJob(
+  claim: JobClaim,
   values: Partial<typeof commentaryJobsTable.$inferInsert>,
 ): Promise<void> {
   const [updated] = await db
@@ -722,29 +889,16 @@ async function updateJob(
       leaseExpiresAt: new Date(Date.now() + LEASE_MS),
       ...values,
     })
-    .where(eq(commentaryJobsTable.id, jobId))
+    .where(claimFilter(claim))
     .returning({ id: commentaryJobsTable.id });
-  if (!updated) throw new Error("JOB_DELETED");
+  if (!updated) throw await claimLostError(claim.jobId);
 }
 
-async function setStage(
-  jobId: string,
-  stage: string,
-  progress: number,
-): Promise<void> {
-  await updateJob(jobId, { stage, progress });
-}
-
-async function extendLease(jobId: string): Promise<void> {
+async function extendLease(claim: JobClaim): Promise<void> {
   await db
     .update(commentaryJobsTable)
     .set({ leaseExpiresAt: new Date(Date.now() + LEASE_MS) })
-    .where(
-      and(
-        eq(commentaryJobsTable.id, jobId),
-        eq(commentaryJobsTable.status, "processing"),
-      ),
-    );
+    .where(claimFilter(claim));
 }
 
 async function recoverExpiredJobs(): Promise<void> {
@@ -781,7 +935,7 @@ async function recoverExpiredJobs(): Promise<void> {
     );
 }
 
-async function markJobFailed(jobId: string, message: string): Promise<void> {
+async function markJobFailed(claim: JobClaim, message: string): Promise<void> {
   await db
     .update(commentaryJobsTable)
     .set({
@@ -790,7 +944,50 @@ async function markJobFailed(jobId: string, message: string): Promise<void> {
       errorMessage: message,
       updatedAt: new Date(),
     })
-    .where(eq(commentaryJobsTable.id, jobId));
+    .where(claimFilter(claim));
+}
+
+/** Events used for script writing: confident ones, else the relaxed set. */
+function commentaryEvents(events: import("@workspace/db").SportEvent[]) {
+  const confident = events.filter((event) => event.confidence >= MIN_CONFIDENCE);
+  return confident.length
+    ? confident
+    : events.filter((event) => event.confidence >= RELAXED_EVENT_CONFIDENCE);
+}
+
+async function removeIfOlder(target: string, maxAgeMs: number): Promise<void> {
+  try {
+    const info = await stat(target);
+    if (Date.now() - info.mtimeMs > maxAgeMs) await rm(target, { recursive: true, force: true });
+  } catch { /* Already gone. */ }
+}
+
+/**
+ * Local `.data` is a disposable cache: sources and results live in object
+ * storage. Remove abandoned scratch files so disk use stays bounded.
+ */
+export async function sweepScratchFiles(root = ROOT): Promise<void> {
+  for (const folder of ["renders", "upload-checks", "prechecks"]) {
+    const dir = path.join(root, folder);
+    const names = await readdir(dir).catch(() => [] as string[]);
+    for (const name of names) await removeIfOlder(path.join(dir, name), SCRATCH_MAX_AGE_MS);
+  }
+  const workRoot = path.join(root, "work");
+  const workIds = (await readdir(workRoot).catch(() => [] as string[]))
+    .filter((name) => /^[0-9a-f-]{36}$/i.test(name));
+  if (!workIds.length) return;
+  const live = await db.select({ id: commentaryJobsTable.id, status: commentaryJobsTable.status })
+    .from(commentaryJobsTable).where(inArray(commentaryJobsTable.id, workIds));
+  const statusById = new Map(live.map((job) => [job.id, job.status]));
+  for (const id of workIds) {
+    const status = statusById.get(id);
+    if (status === "processing" || status === "queued") continue;
+    const target = path.join(workRoot, id);
+    // Completed/deleted jobs need no cache; failed ones keep theirs for a
+    // free retry until the work folder goes stale.
+    if (!status || status === "completed") await rm(target, { recursive: true, force: true });
+    else await removeIfOlder(target, WORK_DIR_MAX_AGE_MS);
+  }
 }
 
 async function fileExists(filePath: string): Promise<boolean> {
@@ -819,6 +1016,9 @@ function safeFailureMessage(error: unknown): string {
   if (code === "SOURCE_CLIP_EXPIRED") return "This clip has passed its storage period. Upload it again to create commentary.";
   if (code === "SOURCE_CLIP_UNAVAILABLE") return "The original clip is no longer available. Please upload it again.";
   if (code === "JOB_DELETED") return "This clip was deleted while it was processing.";
+  if (code === "JOB_ATTEMPT_DEADLINE") {
+    return "A service took too long to respond. Your payment is safe; tap Try again at no extra cost.";
+  }
   if (code === "NO_VERIFIED_FOOTBALL_ACTION") {
     return "No clear football action could be verified. Try a clip with more visible play.";
   }

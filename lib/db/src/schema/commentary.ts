@@ -33,6 +33,15 @@ export type CommentarySegment = {
   delivery: string;
 };
 
+/** Pre-payment screening result; events are a fallback for paid analysis. */
+export type FootballPrecheckResult = {
+  passed: boolean;
+  reason: string;
+  events: SportEvent[];
+  model: string;
+  checkedAt: string;
+};
+
 export type CommentaryFocusMode = "team" | "player";
 export type CommentaryPlayerRole = "goalkeeper" | "defender" | "midfielder" | "forward" | "unspecified";
 
@@ -52,6 +61,8 @@ export const commentaryUploadsTable = pgTable(
     width: integer("width").notNull(),
     height: integer("height").notNull(),
     frameRate: real("frame_rate").notNull(),
+    footballCheck: jsonb("football_check").$type<FootballPrecheckResult>(),
+    footballCheckedAt: timestamp("football_checked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -131,6 +142,7 @@ export const commentaryJobsTable = pgTable(
     resultPath: text("result_path"),
     resultObjectPath: text("result_object_path"),
     shotstackRenderId: text("shotstack_render_id"),
+    shotstackSourceId: text("shotstack_source_id"),
     errorMessage: text("error_message"),
     processingAttempts: integer("processing_attempts").notNull().default(0),
     startedAt: timestamp("started_at", { withTimezone: true }),

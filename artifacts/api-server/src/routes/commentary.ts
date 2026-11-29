@@ -24,7 +24,7 @@ import {
   commentaryUploadsTable,
   db,
 } from "@workspace/db";
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { Router, type Request, type Response } from "express";
 import { requireAuth } from "../middlewares/requireAuth";
 import { randomUUID } from "node:crypto";
@@ -49,6 +49,7 @@ import {
 } from "../lib/commentaryStorage";
 import { voiceCatalogue } from "../lib/voiceCatalogue";
 import { createOrReuseCommentaryCheckout } from "../lib/commentaryPayments";
+import { ensureFootballPrecheck, startFootballPrecheck } from "../lib/footballPrecheck";
 
 const router = Router();
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
@@ -258,6 +259,8 @@ router.post(
       }
       sealedPath = null; // Database now owns the immutable object.
       // Keep the staged path recorded until the PUT capability expires.
+      // Screen for football while the customer fills in names and voice.
+      startFootballPrecheck(upload.id, { root: getMatchdayDataRoot() });
 
       response.status(201).json(
         CompleteCommentaryUploadResponse.parse({
@@ -422,7 +425,7 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
           { errorName: getErrorName(error) },
           "Could not create Stripe Checkout for commentary job",
         );
-        response.status(502).json({ message: checkoutErrorMessage(error) });
+        response.status(checkoutErrorStatus(error)).json({ message: checkoutErrorMessage(error) });
       }
       return;
     }
@@ -434,6 +437,7 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
   }
 
   try {
+    await requireFootballClip(upload.id);
     const voices = await getVoices();
     const voice = voices.find((item) => item.voiceId === body.voiceId);
     if (!voice) {
@@ -498,7 +502,7 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
               { errorName: getErrorName(checkoutError) },
               "Could not create Stripe Checkout for commentary job",
             );
-            response.status(502).json({ message: checkoutErrorMessage(checkoutError) });
+            response.status(checkoutErrorStatus(checkoutError)).json({ message: checkoutErrorMessage(checkoutError) });
           }
         } else {
           response.json(CreateCommentaryJobResponse.parse({
@@ -513,7 +517,7 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
       { errorName: getErrorName(error) },
       "Could not prepare commentary checkout",
     );
-    response.status(502).json({
+    response.status(checkoutErrorStatus(error)).json({
       message: checkoutErrorMessage(error),
     });
   }
@@ -549,7 +553,7 @@ router.post(
         { errorName: getErrorName(error) },
         "Could not create Stripe Checkout for commentary job",
       );
-      response.status(502).json({ message: checkoutErrorMessage(error) });
+      response.status(checkoutErrorStatus(error)).json({ message: checkoutErrorMessage(error) });
     }
   },
 );
@@ -695,14 +699,28 @@ router.post(
       return;
     }
 
-    await db
+    // Conditional on the state we just validated: concurrent taps or a
+    // late-writing worker cannot double-queue or revive a non-failed job.
+    const [requeued] = await db
       .update(commentaryJobsTable)
       .set({
         status: "queued",
         errorMessage: null,
+        leaseExpiresAt: null,
         updatedAt: new Date(),
       })
-      .where(eq(commentaryJobsTable.id, job.id));
+      .where(and(
+        eq(commentaryJobsTable.id, job.id),
+        eq(commentaryJobsTable.ownerId, authenticatedOwner(request)),
+        eq(commentaryJobsTable.status, "failed"),
+        sql`${commentaryJobsTable.paidAt} IS NOT NULL`,
+        lt(commentaryJobsTable.processingAttempts, 3),
+      ))
+      .returning({ id: commentaryJobsTable.id });
+    if (!requeued) {
+      response.status(409).json({ message: "This clip is already being retried or can no longer be retried." });
+      return;
+    }
     const row = await getOwnedJob(job.id, authenticatedOwner(request));
     if (!row) {
       response.status(404).json({ message: "Job not found." });
@@ -881,6 +899,8 @@ async function createCheckoutResult(
   if (upload.createdAt.getTime() < Date.now() - 6 * 24 * 60 * 60 * 1000) {
     throw new Error("CHECKOUT_UPLOAD_TOO_OLD");
   }
+  // Never open Stripe for a clip without narratable football.
+  if (job.status === "awaiting_payment") await requireFootballClip(upload.id);
   const origin = trustedCheckoutOrigin(request);
   return db.transaction(async (tx) => {
     // Match media deletion's lock order to protect an upload while attaching
@@ -941,7 +961,35 @@ function trustedCheckoutOrigin(request: Request): string {
   return origin.origin;
 }
 
+class NoFootballActionError extends Error {
+  constructor(readonly reason: string) {
+    super("NO_FOOTBALL_BEFORE_PAYMENT");
+    this.name = "NoFootballActionError";
+  }
+}
+
+async function requireFootballClip(uploadId: string): Promise<void> {
+  const verdict = await ensureFootballPrecheck(uploadId, { root: getMatchdayDataRoot() });
+  if (!verdict.passed) throw new NoFootballActionError(verdict.reason);
+}
+
+function checkoutErrorStatus(error: unknown): number {
+  if (error instanceof NoFootballActionError) return 422;
+  if (error instanceof Error && (
+    error.name === "PrecheckUnavailableError" ||
+    error.message === "SOURCE_CLIP_UNAVAILABLE" ||
+    error.message === "UPLOAD_NOT_FOUND"
+  )) return 503;
+  return 502;
+}
+
 function checkoutErrorMessage(error: unknown): string {
+  if (error instanceof NoFootballActionError) {
+    return "We couldn’t see clear football play in this clip, so you haven’t been charged. Try a clip where the ball and players are visible.";
+  }
+  if (error instanceof Error && error.name === "PrecheckUnavailableError") {
+    return "We couldn’t finish checking your clip just now. You haven’t been charged; please try again in a moment.";
+  }
   if (error instanceof Error && error.message === "CHECKOUT_UPLOAD_TOO_OLD") {
     return "This saved upload is nearing expiry. Please upload your clip again before paying.";
   }

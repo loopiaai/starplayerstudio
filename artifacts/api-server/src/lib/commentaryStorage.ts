@@ -103,7 +103,9 @@ export async function uploadLocalFileToPrivateStorage(
   ownerId: string,
   contentType: string,
   purpose: "sources" | "rendered" = "rendered",
+  signal?: AbortSignal,
 ): Promise<string> {
+  if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("OPERATION_CANCELLED");
   // Ownership is authoritative in the upload/job row, never inferred from a
   // caller-provided object path. This bucket namespace has no public serving route.
   if (!ownerId) throw new Error("PRIVATE_MEDIA_OWNER_REQUIRED");
@@ -120,7 +122,9 @@ export async function uploadLocalFileToPrivateStorage(
       },
       body: Readable.toWeb(createReadStream(localPath)),
       duplex: "half",
-      signal: AbortSignal.timeout(5 * 60 * 1000),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(5 * 60 * 1000)])
+        : AbortSignal.timeout(5 * 60 * 1000),
     } as RequestInit);
     await response.body?.cancel();
     if (!response.ok) throw new Error(`PRIVATE_MEDIA_WRITE_HTTP_${response.status}`);
