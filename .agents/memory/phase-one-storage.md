@@ -9,11 +9,11 @@ Treat local media files as disposable processing scratch space, never the durabl
 
 **How to apply:** Keep media private and do not equate server checks with an end-to-end launch sign-off.
 
-The user expects original and finished clips to remain in the account until the user deletes them; do not promise this until backend expiry and cleanup behavior matches.
+The user accepts the existing automatic cleanup behavior and expects people to download or share finished clips promptly; do not describe the retention duration in the simple upload-panel copy.
 
-**Why:** The user explicitly corrected the product promise and forbade stating an automatic expiry period.
+**Why:** The user confirmed automatic cleanup is fine because users are expected to download finished clips right away, and asked not to show the retention duration in the UI.
 
-**How to apply:** Treat user-deleted retention as a product requirement. Explain that storage use and cost will grow with retained clips before changing the backend, then align access, cleanup, and UI copy together.
+**How to apply:** Leave backend cleanup unchanged. Keep the upload-panel disclosure short, do not imply clips are retained forever, and avoid showing the automatic retention duration there.
 
 Do not assume provisioning a bucket proves the storage client's authentication works. Verify real read, write and delete operations using workspace-managed authorization.
 
