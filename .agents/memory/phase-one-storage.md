@@ -15,11 +15,17 @@ The user accepts the existing automatic cleanup behavior and expects people to d
 
 **How to apply:** Leave backend cleanup unchanged. Keep the upload-panel disclosure short, do not imply clips are retained forever, and avoid showing the automatic retention duration there.
 
-Do not assume provisioning a bucket proves the storage client's authentication works. Verify real read, write and delete operations using workspace-managed authorization.
+Do not assume provisioning a bucket proves the storage client's authentication or default-bucket discovery works. Prefer the explicitly configured bucket over a failed default lookup.
 
-**Why:** Storage provisioning succeeded while the supplied SDK still failed credential/project discovery; signed transfers worked independently.
+**Why:** Storage provisioning succeeded while an earlier SDK configuration failed credential/project discovery. Later, SDK maintenance operations worked with an explicit bucket, while default-bucket discovery returned an empty bucket name. Signed transfers worked independently.
 
 **How to apply:** Keep read capabilities server-side and save validated uploads separately from the still-writable staged object. Do not persist temporary access URLs as durable file references.
+
+Clean up test media through the application lifecycle before removing its database references.
+
+**Why:** Direct database deletion by a browser test lost the randomized paths for staged and canonical test objects, requiring a separate storage inventory and exact-byte comparison to identify them safely.
+
+**How to apply:** Delete cloud objects while their paths and ownership are still recorded, then remove fixture rows. Never guess paths or delete by age alone.
 
 Only verified complete downloads may become reusable processing cache entries.
 
