@@ -3,6 +3,7 @@ import { logger } from "./lib/logger";
 import { startCommentaryWorker } from "./lib/commentaryPipeline";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./lib/stripeClient";
+import { configureProductionStripeWebhook } from "./lib/stripeWebhookConfig";
 
 const rawPort = process.env["PORT"];
 
@@ -26,15 +27,9 @@ async function initializeStripe(): Promise<void> {
 
   await runMigrations({ databaseUrl });
   const stripeSync = await getStripeSync();
-  const domain = process.env.REPLIT_DOMAINS
-    ?.split(",")
-    .map((value) => value.trim())
-    .find(Boolean);
-  if (!domain) {
-    throw new Error("A Replit app domain is required to configure Stripe webhooks.");
-  }
-  const webhookUrl = `https://${domain.replace(/^https?:\/\//, "")}/api/stripe/webhook`;
-  await stripeSync.findOrCreateManagedWebhook(webhookUrl);
+  await configureProductionStripeWebhook(
+    stripeSync, process.env.NODE_ENV, process.env.REPLIT_DOMAINS,
+  );
   void stripeSync
     .syncBackfill({ object: "all" })
     .then((result) => {

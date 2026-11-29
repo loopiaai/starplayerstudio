@@ -38,6 +38,7 @@ import { deleteOwnedJobMedia } from "../lib/commentaryMediaLifecycle";
 import { mediaExpired, retentionCutoff } from "../lib/commentaryRetention";
 import { getMatchdayDataRoot } from "../lib/commentaryPipeline";
 import { probeVideo } from "../lib/mediaTools";
+import { describeUploadFailure, type UploadValidationStage } from "../lib/commentaryUploadErrors";
 import { sendPrivateObject } from "../lib/servePrivateMedia";
 import {
   createPrivateUploadUrl,
@@ -170,6 +171,7 @@ router.post(
       `${intent.id}-${randomUUID()}${path.extname(intent.fileName).toLowerCase()}`,
     );
     let sealedPath: string | null = null;
+    let validationStage: UploadValidationStage = "metadata";
     try {
       const metadata = await getPrivateObjectMetadata(intent.objectPath);
       const actualSize = Number(metadata.size);
@@ -186,10 +188,12 @@ router.post(
       }
 
       await mkdir(temporaryDirectory, { recursive: true });
+      validationStage = "download";
       await downloadPrivateObject(intent.objectPath, temporaryPath, intent.sizeBytes);
       if ((await stat(temporaryPath)).size !== intent.sizeBytes) {
         throw new Error("PRIVATE_MEDIA_SIZE_MISMATCH");
       }
+      validationStage = "probe";
       const media = await probeVideo(temporaryPath);
       if (media.durationSeconds < 10 || media.durationSeconds > 30) {
         await discardUploadIntent(intent.id, intent.objectPath);
@@ -204,9 +208,11 @@ router.post(
 
       // Never use the staged object as the durable source: its PUT URL can be
       // reused until it expires. Persist only the exact bytes we just probed.
+      validationStage = "seal";
       sealedPath = await uploadLocalFileToPrivateStorage(
         temporaryPath, intent.ownerId, intent.mimeType, "sources",
       );
+      validationStage = "save";
       const upload = await db.transaction(async (tx) => {
         // Serialize duplicate completion and invalidation without ever trusting
         // a caller-supplied path. All expensive validation happened beforehand.
@@ -267,13 +273,9 @@ router.post(
       if (sealedPath) {
         await deletePrivateObject(sealedPath).catch(() => undefined);
       }
-      request.log.error(
-        { errorName: getErrorName(error) },
-        "Could not validate private commentary upload",
-      );
-      response.status(422).json({
-        message: "The uploaded file could not be validated as a playable video. Try again.",
-      });
+      const failure = describeUploadFailure(error, validationStage);
+      request.log.error(failure.log, "Could not validate private commentary upload");
+      response.status(failure.status).json({ message: failure.message });
     } finally {
       await rm(temporaryPath, { force: true }).catch(() => undefined);
     }

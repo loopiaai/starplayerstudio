@@ -14,3 +14,15 @@ Payment delivery must not depend exclusively on webhook arrival.
 **Why:** A real sandbox checkout completed successfully while its Stripe webhook remained pending for several minutes and the development app received no notification.
 
 **How to apply:** Keep bounded server-authenticated checkout reconciliation as a backup. Apply the same ownership, clip, amount, currency, mode and paid-status checks to either confirmation path; never trust the return URL.
+
+Do not assume development and production use different Stripe accounts after a connector is reconnected.
+
+**Why:** After the live Stripe account was connected, restarting the development server made managed-webhook discovery delete the published app's webhook as an orphan. Environment separation in Clerk and PostgreSQL did not isolate the connected Stripe account.
+
+**How to apply:** Development must not replace the live account's managed webhook. Leave published-endpoint management to production, preserve authenticated reconciliation, and never submit test card payments until the actual checkout's mode is confirmed.
+
+Check the installed Stripe SDK contract before treating a parameter from a newer API version as a typo.
+
+**Why:** The current SDK accepts checkout parameters absent from older Stripe examples. Relying on historical names produced a false diagnosis during payment troubleshooting.
+
+**How to apply:** Inspect the installed types and actual API response before renaming checkout fields or changing API versions.

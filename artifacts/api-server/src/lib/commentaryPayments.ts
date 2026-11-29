@@ -46,13 +46,18 @@ export async function createOrReuseCommentaryCheckout(
     if (
       previous.status === "open" &&
       previous.expires_at > Math.floor(Date.now() / 1000) &&
-      previous.url
+      previous.url &&
+      !previous.managed_payments?.enabled &&
+      !previous.adaptive_pricing?.enabled
     ) {
       return { session: previous, checkoutUrl: previous.url };
     }
     if (previous.status === "complete" && previous.payment_status === "paid") {
       return { session: previous, checkoutUrl: null };
     }
+    // Retire incompatible open sessions before offering a replacement, so
+    // customers never have two payable checkouts for the same clip.
+    if (previous.status === "open") await stripe.checkout.sessions.expire(previous.id);
   }
 
   const metadata = {
@@ -64,6 +69,11 @@ export async function createOrReuseCommentaryCheckout(
   const session = await stripe.checkout.sessions.create(
     {
       mode: "payment",
+      // This product uses standard fixed-price Checkout. The connected account
+      // may default to Managed Payments, which rejects our card-only policy
+      // and can change tax/total handling beyond the verified £2.49 contract.
+      managed_payments: { enabled: false },
+      adaptive_pricing: { enabled: false },
       allowed_payment_method_types: ["card"],
       line_items: [{ price: price.id, quantity: 1 }],
       client_reference_id: job.id,
@@ -73,7 +83,8 @@ export async function createOrReuseCommentaryCheckout(
       cancel_url: `${origin}/jobs/${encodeURIComponent(job.id)}?payment=cancelled`,
     },
     {
-      idempotencyKey: `commentary-checkout-${job.id}-${previous?.id ?? "first"}`,
+      // Do not reuse a cached failure from the former account-default policy.
+      idempotencyKey: `commentary-checkout-gbp-${job.id}-${previous?.id ?? "first"}`,
     },
   );
   if (!session.url) throw new Error("STRIPE_CHECKOUT_URL_MISSING");

@@ -50,7 +50,9 @@ export async function probeVideo(filePath: string): Promise<VideoMetadata> {
     width < 1 ||
     height < 1
   ) {
-    throw new Error("Could not read valid video metadata.");
+    throw Object.assign(new Error("Could not read valid video metadata."), {
+      code: "INVALID_VIDEO_METADATA",
+    });
   }
 
   return {

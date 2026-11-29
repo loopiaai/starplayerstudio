@@ -8,12 +8,13 @@ const { code } = transformSync(readFileSync(
 ), { loader: "ts", format: "cjs" });
 
 function harness({ existing = null, rows = [], pending = [] } = {}) {
-  const calls = { created: [], updates: [], retrieved: [], synced: [] };
+  const calls = { created: [], updates: [], retrieved: [], synced: [], expired: [] };
   let queued = false;
   const stripe = {
     prices: { list: async () => ({ data: [{ id: "price_fixed", active: true, unit_amount: 249, currency: "gbp", recurring: null }] }) },
     checkout: { sessions: {
       retrieve: async (id) => { calls.retrieved.push(id); return existing; },
+      expire: async (id) => { calls.expired.push(id); },
       create: async (params, options) => {
         calls.created.push({ params, options });
         return { id: "cs_new", url: "https://checkout.stripe.com/test", status: "open", livemode: false };
@@ -78,11 +79,13 @@ test("checkout uses fixed server price, quantity one and stable idempotency", as
   const { params, options } = h.calls.created[0];
   assert.deepEqual(params.line_items, [{ price: "price_fixed", quantity: 1 }]);
   assert.equal(params.mode, "payment");
+  assert.deepEqual(params.managed_payments, { enabled: false });
+  assert.deepEqual(params.adaptive_pricing, { enabled: false });
   assert.deepEqual(params.allowed_payment_method_types, ["card"]);
   assert.equal(params.metadata.owner_id, job.ownerId);
   assert.equal(params.success_url, "https://example.com/jobs/job_1?payment=success");
   assert.equal(params.cancel_url, "https://example.com/jobs/job_1?payment=cancelled");
-  assert.equal(options.idempotencyKey, "commentary-checkout-job_1-first");
+  assert.equal(options.idempotencyKey, "commentary-checkout-gbp-job_1-first");
   await h.createOrReuseCommentaryCheckout(job, "https://example.com");
   assert.deepEqual(h.calls.created[0], h.calls.created[1]);
 });
@@ -99,12 +102,29 @@ test("completed payment never opens a second checkout", async () => {
   const result = await h.createOrReuseCommentaryCheckout({ ...job, stripeCheckoutSessionId: "cs_paid" }, "https://example.com");
   assert.equal(result.checkoutUrl, null);
   assert.equal(h.calls.created.length, 0);
+  assert.equal(h.calls.expired.length, 0);
+});
+
+test("replaces incompatible open sessions without leaving two payable checkouts", async () => {
+  for (const policy of [
+    { adaptive_pricing: { enabled: true } },
+    { managed_payments: { enabled: true } },
+  ]) {
+    const h = harness({ existing: {
+      id: "cs_policy", status: "open", url: "https://checkout.stripe.com/existing",
+      expires_at: 9999999999, ...policy,
+    } });
+    await h.createOrReuseCommentaryCheckout({ ...job, stripeCheckoutSessionId: "cs_policy" }, "https://example.com");
+    assert.deepEqual(h.calls.expired, ["cs_policy"]);
+    assert.equal(h.calls.created.length, 1);
+    assert.deepEqual(h.calls.created[0].params.adaptive_pricing, { enabled: false });
+  }
 });
 
 test("expired checkout receives a distinct deterministic replacement", async () => {
   const h = harness({ existing: { id: "cs_expired", status: "expired" } });
   await h.createOrReuseCommentaryCheckout({ ...job, stripeCheckoutSessionId: "cs_expired" }, "https://example.com");
-  assert.equal(h.calls.created[0].options.idempotencyKey, "commentary-checkout-job_1-cs_expired");
+  assert.equal(h.calls.created[0].options.idempotencyKey, "commentary-checkout-gbp-job_1-cs_expired");
 });
 
 test("missing or incorrect fixed price fails closed", async () => {
