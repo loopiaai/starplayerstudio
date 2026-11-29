@@ -13,7 +13,7 @@ await build({
     path.resolve(import.meta.dirname, `../src/lib/${name}.ts`)),
   bundle: true, platform: "node", format: "esm", outdir: temp,
 });
-const { continuityWindows, overviewFrames, groundFootballEvents } =
+const { continuityWindows, overviewFrames, groundFootballEvents, reconcilePlayerAttributions } =
   await import(pathToFileURL(path.join(temp, "footballContinuity.js")));
 const { normalizeStoryFocus } = await import(pathToFileURL(path.join(temp, "commentaryFocus.js")));
 const frames = Array.from({ length: 120 }, (_, i) => ({ path: `frame-${i}`, timestampSeconds: i / 4 }));
@@ -73,6 +73,30 @@ test("team focus keeps the sequence but removes individual labels", () => {
   assert.equal(result[0].actorRole, "unknown");
   assert.equal(result[0].recipientRole, "unknown");
   assert.equal(result[0].attributionConfidence, 0);
+});
+test("whole-play identity review corrects roles without changing action facts", () => {
+  const unknown = { ...reception, actorRole: "unknown", attributionConfidence: 0.48 };
+  const reviewed = reconcilePlayerAttributions([unknown], [{
+    eventIndex: 0, actorRole: "featured", recipientRole: "unknown",
+    attributionConfidence: 0.83, visualEvidence: "Continuous tracking of the same selected receiver.",
+    kind: "goal", timestampSeconds: 0, confidence: 1,
+  }]);
+  assert.equal(reviewed[0].actorRole, "featured");
+  assert.equal(reviewed[0].kind, "reception");
+  assert.equal(reviewed[0].timestampSeconds, reception.timestampSeconds);
+  assert.equal(reviewed[0].confidence, reception.confidence);
+  assert.equal(unknown.actorRole, "unknown");
+});
+test("whole-play review can correct a wrong assignment without claiming to know an ambiguous player", () => {
+  const reviewed = reconcilePlayerAttributions([reception, { ...reception, timestampSeconds: 6 }], [{
+    eventIndex: 0, actorRole: "other", recipientRole: "unknown",
+    attributionConfidence: 0.92, visualEvidence: "Passer and featured receiver are different people.",
+  }, {
+    eventIndex: 1, actorRole: "featured", recipientRole: "unknown",
+    attributionConfidence: 0.9, visualEvidence: "",
+  }]);
+  assert.equal(reviewed[0].actorRole, "other");
+  assert.equal(reviewed[1].actorRole, "unknown");
 });
 test("team story needs a club but does not require or retain a player identity", () => {
   assert.deepEqual(normalizeStoryFocus({

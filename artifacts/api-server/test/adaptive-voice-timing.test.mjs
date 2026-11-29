@@ -141,7 +141,8 @@ test("the model's chosen name moment is kept without a forced extra reception ca
       attributionConfidence: 0.68, visualEvidence: "The same selected attacker controls the pass in stride.",
     }],
     fit: async slot => {
-      const duration = slot.segment.delivery.startsWith("CONFIRMED_GOAL_CALL") ? 4.83
+      const duration = slot.segment.delivery === "FEATURED_PLAYER_MOMENT" ? 0.85
+        : slot.segment.delivery.startsWith("CONFIRMED_GOAL_CALL") ? 4.83
           : slot.segment.startSeconds === 1.5 ? 1.83
             : slot.segment.startSeconds === 4.55 ? 1.57 : 1.1;
       return duration <= slot.slotSeconds ? success(slot, duration) : rejected;
@@ -153,6 +154,22 @@ test("the model's chosen name moment is kept without a forced extra reception ca
     line.segment.spokenText === "Mandy takes it!" &&
     line.segment.startSeconds === 3.5));
   assert(!result.lines.some(line => line.segment.delivery.startsWith("FEATURED_PLAYER_FIRST_TOUCH")));
+});
+
+test("a reception does not override the model's choice to name a later key contribution", async () => {
+  const result = await run({
+    primaryPlayerName: "Alex",
+    segments: [line(0, "Forward!"), line(3, "He controls it!"), goal(6.5, "Gooooal! Alex! Riverside Rangers!")],
+    events: [{
+      kind: "reception", timestampSeconds: 3, actorRole: "featured",
+      confidence: 0.9, attributionConfidence: 0.8, visualEvidence: "The selected attacker controls the pass.",
+    }],
+    fit: async slot => success(slot, 1),
+  });
+  verify(result.lines, 15.022589);
+  assert.equal(result.lines.length, 3);
+  assert.equal(result.lines[1].segment.spokenText, "He controls it!");
+  assert(result.lines[2].segment.spokenText.includes("Alex"));
 });
 
 for (const [voiceId, voice] of Object.entries(voiceCatalogue)) {

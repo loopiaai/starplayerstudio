@@ -2,7 +2,7 @@ import { ai } from "@workspace/integrations-gemini-ai";
 import { batchProcess } from "@workspace/integrations-gemini-ai/batch";
 import { readFile } from "node:fs/promises";
 import { z } from "zod/v4";
-import { continuityWindows, groundFootballEvents, overviewFrames, type VideoFrame } from "./footballContinuity";
+import { continuityWindows, groundFootballEvents, overviewFrames, reconcilePlayerAttributions, type VideoFrame } from "./footballContinuity";
 import type { CommentaryFocusMode, CommentaryPlayerRole, SportEvent } from "@workspace/db";
 
 const role = z.enum(["featured", "other", "unknown"]);
@@ -20,6 +20,15 @@ const eventsSchema = z.object({
     timestampSeconds: z.number().finite().min(0),
     description: z.string().min(1).max(240),
     confidence: z.number().min(0).max(1),
+    actorRole: role,
+    recipientRole: role,
+    attributionConfidence: z.number().min(0).max(1),
+    visualEvidence: z.string().max(600),
+  })).max(50),
+});
+const attributionReviewSchema = z.object({
+  attributions: z.array(z.object({
+    eventIndex: z.number().int().min(0),
     actorRole: role,
     recipientRole: role,
     attributionConfidence: z.number().min(0).max(1),
@@ -67,7 +76,7 @@ export async function analyzeFootballFrames(
 ): Promise<SportEvent[]> {
   if (!frames.length) return [];
   const windows = continuityWindows(frames);
-  const total = windows.length + 1;
+  const total = windows.length + (subject.focusMode === "player" ? 2 : 1);
   const [overview] = await batchProcess([overviewFrames(frames)], async selected =>
     overviewSchema.parse(await inspectFrames(selected, [
       "Review the entire football highlight in chronological order. Build a macro sequence of possession, key actions, scene cuts, and outcome.",
@@ -97,9 +106,23 @@ export async function analyzeFootballFrames(
       event.timestampSeconds <= chunk.at(-1)!.timestampSeconds,
     );
   }, { ...retryOptions, onProgress: (completed: number) => onProgress(completed + 1, total) });
-  return groundFootballEvents(
+  const events = groundFootballEvents(
     batches.flat(),
     durationSeconds,
     subject.focusMode,
   );
+  if (subject.focusMode !== "player" || !events.length) return events;
+
+  const [review] = await batchProcess([overviewFrames(frames)], async selected =>
+    attributionReviewSchema.parse(await inspectFrames(selected, [
+      "Review the selected player's identity and contributions across the entire football sequence, using these overview frames and the detailed event observations.",
+      `Selected subject and optional details: ${JSON.stringify(subject)}.`,
+      `Whole-play understanding: ${JSON.stringify(overview)}.`,
+      `Detailed events with stable eventIndex: ${JSON.stringify(events.map((event, eventIndex) => ({ eventIndex, ...event })))}`,
+      "Connect visual continuity across the local windows. Use the role, cue and note to help identify the chosen subject, not to assume they are always the scorer or always in possession. They may be the keeper, defender, midfielder, creator or finisher.",
+      "For every event, decide independently who acts and who receives: featured, other or unknown. Keep passer, receiver and scorer distinct. You may confirm or correct a local identification based on the whole sequence, with specific visual evidence; do not transfer the name to another player across a cut or ambiguous transition.",
+      "Return JSON {\"attributions\":[{\"eventIndex\":0,\"actorRole\":\"featured|other|unknown\",\"recipientRole\":\"featured|other|unknown\",\"attributionConfidence\":0.0,\"visualEvidence\":\"evidence connecting this event's actor/recipient to the selected subject\"}]}. Review identity only: do not add events, alter actions, change timestamps or invent an outcome.",
+    ].join("\n"))), retryOptions);
+  onProgress(total, total);
+  return reconcilePlayerAttributions(events, review.attributions);
 }

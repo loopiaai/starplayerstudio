@@ -2,6 +2,28 @@ import type { SportEvent } from "@workspace/db";
 
 export type VideoFrame = { path: string; timestampSeconds: number };
 
+export type PlayerAttributionReview = Pick<SportEvent,
+  "actorRole" | "recipientRole" | "attributionConfidence" | "visualEvidence"> & { eventIndex: number };
+
+/** Review identity across the play without rewriting actions or their timestamps. */
+export function reconcilePlayerAttributions(
+  events: SportEvent[],
+  reviews: PlayerAttributionReview[],
+): SportEvent[] {
+  return events.map((event, eventIndex) => {
+    const review = reviews.find(review => review.eventIndex === eventIndex);
+    if (!review) return event;
+    const evidenced = Boolean(review.visualEvidence?.trim());
+    return {
+      ...event,
+      actorRole: evidenced ? review.actorRole ?? "unknown" : "unknown",
+      recipientRole: evidenced ? review.recipientRole ?? "unknown" : "unknown",
+      attributionConfidence: review.attributionConfidence ?? 0,
+      visualEvidence: review.visualEvidence,
+    };
+  });
+}
+
 /** Overlap prevents a pass at a batch boundary losing its receiver. */
 export function continuityWindows(frames: VideoFrame[]): VideoFrame[][] {
   const windows: VideoFrame[][] = [];
