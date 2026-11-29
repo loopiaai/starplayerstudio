@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "Star Player AI"
+title = "Star Player Studio"
 description = "Turn your football clips into big-match commentary, celebrating a player or the whole team with original commentator voices."
 version = "1.0.0"
 id = "artifacts/matchday-ai"

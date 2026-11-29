@@ -45,7 +45,7 @@ function AuthGate() {
     <div className="panel fade-up max-w-md p-8 text-center">
       <Brand />
       <h1 className="display mt-10 text-5xl font-extrabold leading-[.9]">Your clip.<br /><span className="text-[#d4f24a]">Big-match commentary.</span></h1>
-      <p className="mt-4 text-sm leading-6 text-[#b4c2b8]">Turn a moment from the pitch into commentary starring the player or team you care about. Sign in to get started.</p>
+      <p className="mt-4 text-sm leading-6 text-[#b4c2b8]">AI-powered football commentary turns your clip into a big-match moment starring the player or team you care about. Sign in to get started.</p>
       <button data-testid="button-login" onClick={login} className="btn-primary mt-7 flex h-12 w-full items-center justify-center gap-2 rounded-xl px-5"><ArrowUpRight size={17} /> Sign in to continue</button>
     </div>
   </main>;
@@ -54,7 +54,7 @@ function AuthGate() {
 function Brand() {
   return <Link href="/" className="inline-flex items-center gap-2.5 text-left" data-testid="link-home">
     <span className="grid h-9 w-9 place-items-center rounded-full bg-[#d4f24a] text-[#0d1a12]"><Star size={18} strokeWidth={2.5} fill="currentColor" /></span>
-    <span className="display block text-[22px] font-extrabold leading-none tracking-wide">STAR PLAYER <i className="not-italic text-[#d4f24a]">AI</i></span>
+    <span className="display block text-[clamp(16px,5vw,22px)] font-extrabold leading-none tracking-wide">STAR PLAYER <i className="not-italic text-[#d4f24a]">STUDIO</i></span>
   </Link>;
 }
 
@@ -203,9 +203,9 @@ function Home() {
     <Header />
     <main className="mx-auto max-w-[860px] px-4 pb-20 pt-8 sm:px-8 sm:pt-12">
       <div className="fade-up text-center sm:text-left">
-        <p className="eyebrow">Star Player AI</p>
+        <p className="eyebrow">AI-powered football commentary</p>
         <h1 className="display mt-2 text-[clamp(3rem,10vw,5.6rem)] font-extrabold leading-[.86]">Your clip.<br /><span className="text-[#d4f24a]">Big-match commentary.</span></h1>
-        <p className="mx-auto mt-4 max-w-md text-[15px] leading-7 text-[#b4c2b8] sm:mx-0">Upload a moment from the weekend, tell us who to cheer for, and hear it called like a cup final.</p>
+        <p className="mx-auto mt-4 max-w-md text-[15px] leading-7 text-[#b4c2b8] sm:mx-0">Upload a moment from the weekend, tell us who to cheer for, and let AI call it like a cup final.</p>
       </div>
 
       <section className="mt-9 space-y-4">
