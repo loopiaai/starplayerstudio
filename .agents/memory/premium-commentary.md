@@ -39,6 +39,12 @@ The user wants high-energy Spanish, Arabic and Brazilian-style commentary in bot
 
 **How to apply:** Use original voices and native-language football phrasing, with distinct native-language and English auditions. Treat language, performance energy and graphics style as separate choices; do not assume a named commentator's identity or permission to clone them.
 
+The user listened to the new Spanish, Brazilian Portuguese and Arabic voices and approved them for use.
+
+**Why:** The user said they tested and liked the voices, then asked to lock them in.
+
+**How to apply:** Retain these three original voices and their native-language/English options unless the user requests a change or a real-clip test finds a quality issue.
+
 Keep the current clean dashboard and upload workflow simple while adding international commentary. Deliver international commentary before broadcast graphics and replays.
 
 **Why:** The user said they like the clean workflow and explicitly chose international commentary first.
