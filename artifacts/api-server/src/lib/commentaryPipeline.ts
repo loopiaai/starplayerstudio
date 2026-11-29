@@ -22,7 +22,7 @@ import { BROADCAST_VOICE_VERSION, planCrowdReactionCues } from "./broadcastAudio
 import { compactGoalPhrases, goalCry, hasCelebratoryGoalCall } from "./goalPerformance";
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import { fitAdaptiveVoiceTracks } from "./adaptiveVoiceTracks";
-import { simpleCommentaryEnabled, voiceSimpleLines, writeCommentaryFromVideo } from "./simpleCommentary";
+import { crowdCuesFromTracks, simpleCommentaryEnabled, voiceSimpleLines, writeCommentaryFromVideo } from "./simpleCommentary";
 import { commentaryLanguage, type CommentaryLanguage } from "./commentaryLanguage";
 import {
   analyzeFootballFrames,
@@ -54,7 +54,7 @@ import {
   uploadSourceToShotstack,
 } from "./shotstack";
 
-import { serverAudioAssetPath } from "./serverAssets";
+import { crowdSoundPath, serverAudioAssetPath } from "./serverAssets";
 import { RELAXED_EVENT_CONFIDENCE } from "./footballAnalysis";
 import { withDeadline } from "./providerResilience";
 
@@ -492,13 +492,22 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         durationSeconds: loaded.upload.durationSeconds,
         hasAudio: (await probeVideo(sourcePath)).hasAudio,
         ambiencePath: serverAudioAssetPath("stadiumCrowdLoop"),
-        reactionTracks: planCrowdReactionCues(
-          loaded.job.events,
-          loaded.upload.durationSeconds,
-        ).map((cue) => ({
+        reactionTracks: (() => {
+          // Premium: the crowd follows the commentator's own cues.
+          const premiumCues = simpleCommentaryEnabled()
+            ? crowdCuesFromTracks(audioTracks, loaded.upload.durationSeconds)
+            : [];
+          if (premiumCues.length) {
+            return premiumCues.map((cue) => ({ ...cue, path: crowdSoundPath(cue.kind) }));
+          }
+          return planCrowdReactionCues(
+            loaded.job.events,
+            loaded.upload.durationSeconds,
+          ).map((cue) => ({
             ...cue,
             path: serverAudioAssetPath("crowdReaction"),
-          })),
+          }));
+        })(),
       });
       await updateJob(jobId, {
         segments: audioTracks.map((track) => track.segment),

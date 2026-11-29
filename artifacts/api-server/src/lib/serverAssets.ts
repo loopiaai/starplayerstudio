@@ -60,3 +60,22 @@ export function serverAudioAssetPath(asset: ServerAudioAsset): string {
 export function verifyServerAudioAssets(): { dir: string } {
   return { dir: resolveAssetDir() };
 }
+
+/**
+ * Optional crowd reactions for premium commentary. Each falls back to an
+ * existing bed when its file has not been generated yet, so a missing
+ * optional sound never blocks a paid clip.
+ * Generate them once with: node test/generate-crowd-sounds.mjs --live
+ */
+export const OPTIONAL_CROWD_SOUNDS = {
+  swell: { file: "audio/crowd-swell.mp3", fallback: "stadiumCrowdLoop" },
+  ooh: { file: "audio/crowd-ooh.mp3", fallback: "crowdReaction" },
+  roar: { file: "audio/crowd-roar.mp3", fallback: "crowdReaction" },
+  applause: { file: "audio/crowd-applause.mp3", fallback: "crowdReaction" },
+} as const satisfies Record<string, { file: string; fallback: ServerAudioAsset }>;
+
+export function crowdSoundPath(kind: keyof typeof OPTIONAL_CROWD_SOUNDS): string {
+  const sound = OPTIONAL_CROWD_SOUNDS[kind];
+  const candidate = path.join(resolveAssetDir(), sound.file);
+  return isReadableFile(candidate) ? candidate : serverAudioAssetPath(sound.fallback);
+}

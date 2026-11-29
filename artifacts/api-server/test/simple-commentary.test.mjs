@@ -16,30 +16,50 @@ await build({
     b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const ai = {};", loader: "js" }));
   } }],
 });
-const { tidyLines, placeLines, simpleCommentaryPrompt, simpleCommentaryEnabled } =
+const { tidyPerformance, placeLines, premiumCommentaryPrompt, simpleCommentaryEnabled, crowdCuesFromTracks, voiceDelivery } =
   await import(pathToFileURL(path.join(temp, "simpleCommentary.js")));
 
-test("off unless switched on", () => {
+test("premium is on by default; legacy only when explicitly requested", () => {
   delete process.env.COMMENTARY_MODE;
+  assert.equal(simpleCommentaryEnabled(), true);
+  process.env.COMMENTARY_MODE = "legacy";
   assert.equal(simpleCommentaryEnabled(), false);
+  delete process.env.COMMENTARY_MODE;
 });
 
-test("prompt makes the selected player the hero and keeps rules short", () => {
-  const prompt = simpleCommentaryPrompt({ durationSeconds: 18, personality: "epic", focusMode: "player",
+test("brief makes the selected player the hero, at their biggest moment", () => {
+  const prompt = premiumCommentaryPrompt({ durationSeconds: 18, personality: "epic", focusMode: "player",
     playerName: "Mandy", teamName: "Southall Rangers", language: "en", voiceId: "x", focusNote: null });
-  assert.match(prompt, /"Mandy"/);
+  assert.match(prompt, /THE STAR: "Mandy" of "Southall Rangers"/);
+  assert.match(prompt, /never tacked on as a label/);
   assert.match(prompt, /Only call a goal if you see the ball go in/);
-  assert(prompt.split("\n").length <= 12, "keep the brief short");
+  assert.match(prompt, /let the crowd roar/);
+  assert.match(prompt, /"crowd":\[/);
 });
 
-test("lines are kept in order inside the clip, unchanged", () => {
-  const out = tidyLines([
+test("lines keep their exact words, in order, inside the clip", () => {
+  const out = tidyPerformance({ lines: [
     { startSeconds: 6.7, text: "GOOOAL! Mandy!", energy: "peak" },
     { startSeconds: 0.2, text: "Rangers break forward", energy: "building" },
     { startSeconds: 17.8, text: "too late", energy: "calm" },
-  ], 18);
+  ], crowd: [] }, 18);
   assert.deepEqual(out.map(s => s.spokenText), ["Rangers break forward", "GOOOAL! Mandy!"]);
   assert.equal(out[1].delivery, "explosive");
+});
+
+test("crowd follows the commentator's cues, and moves with the line it belongs to", () => {
+  const segments = tidyPerformance({ lines: [
+    { startSeconds: 0.3, text: "Rangers on the attack", energy: "building" },
+    { startSeconds: 6.7, text: "GOOOAL! Mandy!", energy: "peak" },
+  ], crowd: [{ atSeconds: 2, kind: "swell" }, { atSeconds: 6.8, kind: "roar" }] }, 18);
+  assert.equal(voiceDelivery(segments[1].delivery), "explosive", "crowd tags never reach the voice");
+  // The goal line ended up placed 0.4s later than written; its roar follows it.
+  const tracks = [{ startSeconds: 0.3, segment: segments[0] }, { startSeconds: 7.1, segment: segments[1] }];
+  const cues = crowdCuesFromTracks(tracks, 18);
+  assert.deepEqual(cues.map(c => c.kind), ["swell", "roar"]);
+  assert.equal(cues[0].startSeconds, 2);
+  assert(Math.abs(cues[1].startSeconds - 7.2) < 0.001);
+  assert(cues[1].gain > cues[0].gain, "the goal roar is the loudest moment");
 });
 
 test("overlapping lines wait their turn; a line past the end is dropped, never cut", () => {

@@ -44,7 +44,8 @@ export { commentaryEvents } from './src/lib/commentaryPipeline.ts';
 export { suppliedNames, mentionsName } from './src/lib/commentaryPersonalisation.ts';
 export { mixNarrationIntoVideo, extractFrames, probeVideo, probeAudioDuration } from './src/lib/mediaTools.ts';
 export { planCrowdReactionCues } from './src/lib/broadcastAudio.ts';
-export { writeCommentaryFromVideo, voiceSimpleLines } from './src/lib/simpleCommentary.ts';
+export { writeCommentaryFromVideo, voiceSimpleLines, crowdCuesFromTracks } from './src/lib/simpleCommentary.ts';
+export { crowdSoundPath } from './src/lib/serverAssets.ts';
 export { generateSpeech } from './src/lib/commentaryAi.ts';
 export { resilientCall } from './src/lib/providerResilience.ts';
 export { ai } from '@workspace/integrations-gemini-ai';`,
@@ -177,8 +178,12 @@ if (process.argv.includes("--simple")) {
       videoPath: sourcePath, audioTracks: tracks, outputPath,
       durationSeconds: metadata.durationSeconds, hasAudio: metadata.hasAudio,
       ambiencePath: path.join(root, "assets/audio/stadium-crowd-loop.mp3"),
-      reactionTracks: runtime.planCrowdReactionCues(events, metadata.durationSeconds)
-        .map(cue => ({ ...cue, path: path.join(root, "assets/audio/crowd-reaction.mp3") })),
+      reactionTracks: (() => {
+        const cues = runtime.crowdCuesFromTracks(tracks, metadata.durationSeconds);
+        return cues.length ? cues.map(cue => ({ ...cue, path: runtime.crowdSoundPath(cue.kind) }))
+          : runtime.planCrowdReactionCues(events, metadata.durationSeconds)
+            .map(cue => ({ ...cue, path: path.join(root, "assets/audio/crowd-reaction.mp3") }));
+      })(),
     });
   }
   console.log(JSON.stringify({ stage: "simple-done", outputPath: path.relative(workspace, outputPath),
