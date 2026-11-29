@@ -2,26 +2,35 @@ import type {
   CommentaryPersonality,
   SportEvent,
 } from "@workspace/db";
+import type { GoalCallStyle } from "./voiceCatalogue";
 
 /** Bump whenever speech model, settings, or direction changes. */
-export const BROADCAST_VOICE_VERSION = 6;
+export const BROADCAST_VOICE_VERSION = 7;
 
 export function broadcastSpeechRequest({
   text,
   personality,
   delivery,
   language = "en",
+  goalCallStyle = "classic",
+  voiceSpeed = 1.04,
 }: {
   text: string;
   personality: CommentaryPersonality;
   delivery: string;
   language?: string;
+  goalCallStyle?: GoalCallStyle;
+  voiceSpeed?: number;
 }) {
-  const peak = /explosive|crescendo|soaring|shout|ecstatic|sudden burst/i.test(delivery);
+  const verifiedGoalCall = /CONFIRMED_GOAL_CALL/i.test(delivery);
+  const peak = verifiedGoalCall || /explosive|crescendo|soaring|shout|ecstatic|sudden burst/i.test(delivery);
   const building = /urgent|rising|anticipat|dramatic|building|excit/i.test(delivery);
   const tags: string[] = [];
   if (peak || building) tags.push("[excited]");
-  if (peak && personality === "epic") tags.push("[shouts]");
+  const highEnergyGoalStyle = ["explosive", "rapid", "gritty", "dramatic"].includes(goalCallStyle);
+  if ((verifiedGoalCall && highEnergyGoalStyle) || (peak && personality === "epic")) {
+    tags.push("[shouts]");
+  }
   if (!peak && !building && personality === "hilarious") tags.push("[mischievously]");
 
   return {
@@ -34,7 +43,7 @@ export function broadcastSpeechRequest({
       // V3's Natural setting; arbitrary intermediate values are not supported.
       stability: 0.5,
       similarity_boost: 0.75,
-      speed: personality === "professional" ? 1.05 : 1.1,
+      speed: verifiedGoalCall ? Math.min(voiceSpeed, 1.02) : voiceSpeed,
     },
   };
 }

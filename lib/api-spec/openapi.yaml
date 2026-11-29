@@ -144,6 +144,34 @@ paths:
           description: Job and files deleted
         "404":
           description: Job not found
+  /commentary-jobs/{jobId}/name:
+    patch:
+      operationId: renameCommentaryJob
+      tags: [commentary]
+      summary: Rename a commentary clip
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentaryJobNameInput"
+      responses:
+        "200":
+          description: Renamed commentary job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentaryJob"
+        "400":
+          description: The clip name is invalid
+        "404":
+          description: Job not found
   /commentary-jobs/{jobId}/retry:
     post:
       operationId: retryCommentaryJob
@@ -328,11 +356,17 @@ components:
           enum: [goalkeeper, defender, midfielder, forward, unspecified]
         playerCue: { type: string, maxLength: 100 }
         focusNote: { type: string, maxLength: 240 }
+    CommentaryJobNameInput:
+      type: object
+      required: [displayName]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 80 }
     CommentaryJob:
       type: object
       required:
         - id
         - fileName
+        - displayName
         - personality
         - language
         - voiceId
@@ -359,6 +393,7 @@ components:
       properties:
         id: { type: string }
         fileName: { type: string }
+        displayName: { type: string, minLength: 1, maxLength: 80 }
         language: { type: string, enum: [en, es, pt-BR, ar] }
         personality:
           type: string

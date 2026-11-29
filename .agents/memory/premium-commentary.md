@@ -80,3 +80,9 @@ Current ElevenLabs policy requires written assessment and approval before apps o
 **Why:** The live official policy dated 9 October 2026 is stricter and newer than an older skill excerpt that only discussed under-13 restrictions.
 
 **How to apply:** Treat written provider approval or a confirmed adult-only audience as a pre-launch gate. Recheck the current policy and do not assume parental consent alone authorizes a product aimed at minors.
+
+The selected voice must keep its own recognizable performance across the style choices. In particular, an energetic international commentator must still deliver an emphatic, extended call on a verified goal when the user selects Classic; the user should not have to choose Big Moment to hear the voice's signature goal reaction. Traditional English voices can remain more restrained.
+
+**Why:** The user confirmed this distinction after reviewing a Spanish Stadium/Classic goal clip whose script said “Real Madrid score!” instead of delivering the expected “Gooooal!” moment.
+
+**How to apply:** Pass voice-specific delivery direction into both script generation and synthesis, independent of the broad style setting. Test the same verified event across voice profiles and languages, and never inject a goal call without a verified goal event.

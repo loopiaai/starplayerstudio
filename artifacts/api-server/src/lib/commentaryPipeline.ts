@@ -205,6 +205,7 @@ async function processJob(jobId: string): Promise<void> {
       await assertJobStillProcessing(jobId);
       const segments = await generateCommentarySegments({
         language: commentaryLanguage(loaded.job.language),
+        voiceId: loaded.job.voiceId,
         events: loaded.job.events.filter(
           (event) => event.confidence >= MIN_CONFIDENCE,
         ),
@@ -381,7 +382,12 @@ async function makeAudioTracks({
       slot,
       voiceId,
       personality,
-      protectedNames: requiredNames.filter((name) => mentionsName(slot.segment.spokenText, name)),
+        protectedNames: [
+          ...requiredNames.filter((name) => mentionsName(slot.segment.spokenText, name)),
+          ...(slot.segment.delivery.startsWith("CONFIRMED_GOAL_CALL")
+            ? [slot.segment.spokenText.trim().split(/\s+/)[0]]
+            : []),
+        ],
     });
     if (line.ok) fitted.push(line.value);
     else omitted.push({ index: slot.index, reason: line.reason });

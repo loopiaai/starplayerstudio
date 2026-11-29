@@ -94,6 +94,7 @@ export const commentaryJobsTable = pgTable(
     playerRole: text("player_role"),
     playerCue: varchar("player_cue", { length: 100 }),
     focusNote: varchar("focus_note", { length: 240 }),
+    displayName: varchar("display_name", { length: 80 }),
     resultPath: text("result_path"),
     shotstackRenderId: text("shotstack_render_id"),
     errorMessage: text("error_message"),

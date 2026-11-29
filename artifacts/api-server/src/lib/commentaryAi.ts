@@ -4,7 +4,11 @@ import { ReplitConnectors } from "@replit/connectors-sdk";
 import { z } from "zod/v4";
 import { broadcastSpeechRequest, broadcastVoiceRank, isCommentaryVoice } from "./broadcastAudio";
 import { ensurePersonalisation, suppliedNames } from "./commentaryPersonalisation";
-import { voiceCatalogue } from "./voiceCatalogue";
+import {
+  getCommentaryVoicePerformance,
+  verifiedGoalCall,
+  voiceCatalogue,
+} from "./voiceCatalogue";
 import { languageDirection, type CommentaryLanguage } from "./commentaryLanguage";
 import type {
   CommentaryFocusMode,
@@ -96,6 +100,7 @@ export async function listAvailableVoices({ curated = true } = {}): Promise<Avai
 export async function generateCommentarySegments({
   events,
   durationSeconds,
+  voiceId,
   personality,
   focusMode,
   playerName,
@@ -107,6 +112,7 @@ export async function generateCommentarySegments({
 }: {
   events: SportEvent[];
   durationSeconds: number;
+  voiceId: string;
   personality: CommentaryPersonality;
   focusMode: CommentaryFocusMode;
   playerName: string | null;
@@ -117,6 +123,7 @@ export async function generateCommentarySegments({
   language?: CommentaryLanguage;
 }): Promise<CommentarySegment[]> {
   if (events.length === 0) return [];
+  const voicePerformance = getCommentaryVoicePerformance(voiceId);
 
   const [response] = await batchAnthropic(
     [
@@ -142,7 +149,9 @@ export async function generateCommentarySegments({
             content: [
               "Write short, natural football commentary for the verified events below.",
               `Write EVERY spokenText in ${languageDirection[language]} Keep delivery instructions in English for the speech engine. Preserve supplied player and club names exactly, including accents and their original script; do not translate them.`,
-              "Match the language's authentic football-broadcast rhythm. For epic or savage style, build anticipation then use a brief explosive reaction at a verified goal, save or tackle, never before it. Spanish may use ¡Gooool!, Brazilian Portuguese Goooool!, Arabic يا سلام! or هدف!; only use a goal call for a confirmed goal. Avoid excessive repeated letters, fake outcomes and full-volume shouting throughout. Celebration must fit the remaining speaking window; a tackle, assist or save can be the main moment without a goal.",
+              `Voice identity: ${voicePerformance.direction} Keep this selected voice's performance distinct even when the broad style is Classic. Use the language the user selected, not the voice's native language unless it is selected.`,
+              "For every verified goal (kind goal, confidence at least 0.7), say the word goal or the natural equivalent in the selected language; do not substitute only 'scores' or 'finds the net'. The voice's own goal-call energy applies in every broad style, including Classic. High-energy voices must stretch the goal cry and celebrate; traditional voices stay measured but clearly say Goal. Do not call a goal before its timestamp, and never invent one. Leave room for the crowd after the goal instead of repeating the outcome.",
+              "For Spanish use authentic football calls such as ¡Gooooool!; Brazilian Portuguese can use Gooooool!; Arabic can use جوووول! or هدف!. Match the selected voice's profile and selected language. Keep elongated calls short enough for their real speaking slot; a save, tackle, assist or dribble is not a goal.",
               "Return JSON only: {\"segments\":[{\"startSeconds\":0,\"targetDurationSeconds\":1.8,\"spokenText\":\"...\",\"delivery\":\"...\"}]}",
               "React only to the event at or before each segment's start. Never announce a later event early. Do not invent a score, identity, action, or outcome. The team name is supplied personalization metadata and must be spoken naturally at least once. The player name, when supplied in player focus, must also be spoken naturally at least once.",
               input.focusMode === "team"
@@ -198,9 +207,17 @@ export async function generateCommentarySegments({
       (segment, index, all) =>
         index === 0 || segment.startSeconds - all[index - 1].startSeconds >= 0.5,
     );
-  if (ordered.length === 0) throw new Error("COMMENTARY_TIMING_INVALID");
+  const withGoalCalls = ensureVerifiedGoalCalls(
+    ordered,
+    events,
+    durationSeconds,
+    language,
+    voicePerformance.goalCallStyle,
+    voicePerformance.direction,
+  );
+  if (withGoalCalls.length === 0) throw new Error("COMMENTARY_TIMING_INVALID");
 
-  const personalised = ensurePersonalisation(ordered, suppliedNames(playerName, teamName), language);
+  const personalised = ensurePersonalisation(withGoalCalls, suppliedNames(playerName, teamName), language);
   return personalised.map((segment, index) => {
     const nextStart = personalised[index + 1]?.startSeconds ?? durationSeconds;
     return {
@@ -214,6 +231,61 @@ export async function generateCommentarySegments({
       ),
     };
   });
+}
+
+function ensureVerifiedGoalCalls(
+  segments: CommentarySegment[],
+  events: SportEvent[],
+  durationSeconds: number,
+  language: CommentaryLanguage,
+  goalCallStyle: ReturnType<typeof getCommentaryVoicePerformance>["goalCallStyle"],
+  voiceDirection: string,
+): CommentarySegment[] {
+  const goals = events
+    .filter((event) => {
+      const kind = event.kind.toLowerCase().replace(/[_-]/g, " ").trim();
+      return event.confidence >= 0.7 &&
+        Number.isFinite(event.timestampSeconds) &&
+        event.timestampSeconds >= 0 &&
+        event.timestampSeconds < durationSeconds - 0.4 &&
+        /^(goal|goal scored)$/.test(kind);
+    })
+    .sort((a, b) => a.timestampSeconds - b.timestampSeconds);
+
+  let result = [...segments];
+  for (const [goalIndex, event] of goals.entries()) {
+    const goalTime = event.timestampSeconds;
+    const nearbyIndex = result.findIndex((segment) =>
+      segment.startSeconds >= goalTime - 0.25 &&
+      segment.startSeconds <= goalTime + 1.1 &&
+      !segment.delivery.startsWith("CONFIRMED_GOAL_CALL"),
+    );
+    const availableAfterGoal = Math.min(
+      durationSeconds - goalTime - 0.05,
+      2.5,
+    );
+    const call = verifiedGoalCall(language, goalCallStyle, availableAfterGoal);
+    const goalSegment: CommentarySegment = {
+      ...(nearbyIndex >= 0 ? result[nearbyIndex] : {
+        targetDurationSeconds: Math.max(0.3, Math.min(2.2, availableAfterGoal)),
+      }),
+      startSeconds: goalTime,
+      spokenText: call,
+      delivery: `CONFIRMED_GOAL_CALL; ${goalCallStyle}; ${voiceDirection}`,
+    };
+
+    result = result.filter((segment, index) => {
+      if (index === nearbyIndex) return false;
+      if (segment.startSeconds < goalTime) return true;
+      if (segment.startSeconds >= goalTime + 2.35) return true;
+      return goals.some((other, otherIndex) =>
+        otherIndex !== goalIndex &&
+        Math.abs(other.timestampSeconds - segment.startSeconds) <= 0.2,
+      );
+    });
+    result.push(goalSegment);
+  }
+  return result.sort((a, b) => a.startSeconds - b.startSeconds);
 }
 
 export async function shortenCommentarySegment({
@@ -268,7 +340,15 @@ export async function generateSpeech({
   delivery: string;
   language?: CommentaryLanguage;
 }): Promise<Buffer> {
-  const body = JSON.stringify(broadcastSpeechRequest({ text, personality, delivery, language }));
+  const voicePerformance = getCommentaryVoicePerformance(voiceId);
+  const body = JSON.stringify(broadcastSpeechRequest({
+    text,
+    personality,
+    delivery,
+    language,
+    goalCallStyle: voicePerformance.goalCallStyle,
+    voiceSpeed: voicePerformance.speed,
+  }));
   let response: Response | undefined;
   for (let attempt = 0; attempt < 4; attempt += 1) {
     response = await connectors.proxy(
