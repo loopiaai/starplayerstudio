@@ -9,6 +9,14 @@ import { and, eq, lt } from "drizzle-orm";
 import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { logger } from "./logger";
+import { cleanupExpiredMedia, migrateLegacyMedia } from "./commentaryMediaLifecycle";
+import { mediaExpired } from "./commentaryRetention";
+import {
+  ensureLocalPrivateSource,
+  deletePrivateObject,
+  privateObjectExists,
+  uploadLocalFileToPrivateStorage,
+} from "./commentaryStorage";
 import { BROADCAST_VOICE_VERSION, planCrowdReactions } from "./broadcastAudio";
 import { goalCry } from "./goalPerformance";
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
@@ -53,6 +61,7 @@ let pollTimer: NodeJS.Timeout | undefined;
 let pollInFlight = false;
 let cleanupTimer: NodeJS.Timeout | undefined;
 let workerStarting = false;
+let nextRecoveryAt = 0;
 
 export function getMatchdayDataRoot(): string {
   return ROOT;
@@ -64,8 +73,9 @@ export function startCommentaryWorker(): void {
 
   void (async () => {
     try {
+      await migrateLegacyMedia();
       await recoverExpiredJobs();
-      await cleanupExpiredData();
+      await cleanupExpiredMedia(ROOT);
     } catch (error) {
       logger.error(
         { errorName: errorName(error) },
@@ -77,10 +87,10 @@ export function startCommentaryWorker(): void {
       void pollForJob();
     }, WORKER_POLL_MS);
     cleanupTimer = setInterval(() => {
-      void cleanupExpiredData().catch((error: unknown) => {
+      void cleanupExpiredMedia(ROOT).catch((error: unknown) => {
         logger.error({ errorName: errorName(error) }, "Commentary file cleanup failed");
       });
-    }, 12 * 60 * 60 * 1000);
+    }, 15 * 60 * 1000);
     pollTimer.unref();
     cleanupTimer.unref();
     logger.info("Commentary job worker started");
@@ -91,6 +101,12 @@ async function pollForJob(): Promise<void> {
   if (pollInFlight) return;
   pollInFlight = true;
   try {
+    // A restart can happen before the old two-minute lease expires. Recover
+    // again later, not only once at startup, or that job would stay stuck.
+    if (Date.now() >= nextRecoveryAt) {
+      await recoverExpiredJobs();
+      nextRecoveryAt = Date.now() + 30_000;
+    }
     const claimed = await pool.query<{ id: string }>(
       `WITH candidate AS (
         SELECT id
@@ -164,6 +180,14 @@ async function processJob(jobId: string): Promise<void> {
 
     let loaded = await loadJob(jobId);
     if (!loaded) return;
+    if (mediaExpired(loaded.upload.createdAt)) throw new Error("SOURCE_CLIP_EXPIRED");
+    const sourcePath = path.join(workDir, "source-video");
+    if (!loaded.upload.sourceObjectPath) throw new Error("SOURCE_CLIP_UNAVAILABLE");
+    await ensureLocalPrivateSource(
+      loaded.upload.sourceObjectPath,
+      loaded.upload.sizeBytes,
+      sourcePath,
+    );
     const focusMode = loaded.job.focusMode === "team" || !loaded.job.playerName
       ? "team"
       : "player";
@@ -172,7 +196,7 @@ async function processJob(jobId: string): Promise<void> {
     if (loaded.job.stage === "analysis" || loaded.job.events.length === 0) {
       await setStage(jobId, "analysis", 10);
       const frames = await extractFrames(
-        loaded.upload.sourcePath,
+        sourcePath,
         path.join(workDir, "frames"),
       );
       const events = await analyzeFootballFrames(
@@ -235,7 +259,10 @@ async function processJob(jobId: string): Promise<void> {
     }
 
     const mixedVideoPath = path.join(workDir, "mixed.mp4");
-    if (loaded.job.stage === "voice" || !(await fileExists(mixedVideoPath))) {
+    if (
+      loaded.job.stage === "voice" ||
+      (!(await fileExists(mixedVideoPath)) && !loaded.job.shotstackRenderId)
+    ) {
       await assertJobStillProcessing(jobId);
       await setStage(jobId, "voice", Math.max(42, loaded.job.progress));
       // A historical choice must remain renderable even when removed from
@@ -261,11 +288,11 @@ async function processJob(jobId: string): Promise<void> {
       });
 
       await mixNarrationIntoVideo({
-        videoPath: loaded.upload.sourcePath,
+        videoPath: sourcePath,
         audioTracks,
         outputPath: mixedVideoPath,
         durationSeconds: loaded.upload.durationSeconds,
-        hasAudio: (await probeVideo(loaded.upload.sourcePath)).hasAudio,
+        hasAudio: (await probeVideo(sourcePath)).hasAudio,
         ambiencePath: path.resolve(
           process.cwd(),
           "assets/audio/stadium-crowd-loop.mp3",
@@ -322,19 +349,34 @@ async function processJob(jobId: string): Promise<void> {
 
       await assertJobStillProcessing(jobId);
       await setStage(jobId, "delivery", 93);
-      let resultPath = loaded.job.resultPath;
-      if (!resultPath || !(await fileExists(resultPath))) {
+      let resultObjectPath = loaded.job.resultObjectPath;
+      let resultPath: string | null = null;
+      if (!resultObjectPath || !(await privateObjectExists(resultObjectPath))) {
         resultPath = await downloadShotstackOutput(remoteOutputUrl, jobId);
+        resultObjectPath = await uploadLocalFileToPrivateStorage(
+          resultPath, loaded.job.ownerId, "video/mp4",
+        );
       }
-      await updateJob(jobId, {
-        resultPath,
-        status: "completed",
-        stage: "done",
-        progress: 100,
-        completedAt: new Date(),
-        leaseExpiresAt: null,
-        errorMessage: null,
-      });
+      try {
+        await updateJob(jobId, {
+          resultPath: null,
+          resultObjectPath,
+          status: "completed",
+          stage: "done",
+          progress: 100,
+          completedAt: new Date(),
+          leaseExpiresAt: null,
+          errorMessage: null,
+        });
+      } catch (error) {
+        // Expiry/deletion must never strand a newly uploaded result.
+        if (resultObjectPath !== loaded.job.resultObjectPath) {
+          await deletePrivateObject(resultObjectPath).catch(() => undefined);
+        }
+        throw error;
+      }
+      if (resultPath) await rm(resultPath, { force: true }).catch(() => undefined);
+      await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
     }
   } finally {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
@@ -713,50 +755,6 @@ async function markJobFailed(jobId: string, message: string): Promise<void> {
     .where(eq(commentaryJobsTable.id, jobId));
 }
 
-async function cleanupExpiredData(): Promise<void> {
-  const retentionDays = configuredRetentionDays();
-  const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
-  const expired = await db
-    .select()
-    .from(commentaryUploadsTable)
-    .where(lt(commentaryUploadsTable.createdAt, cutoff));
-
-  for (const upload of expired) {
-    const [activeJob] = await db
-      .select({ id: commentaryJobsTable.id })
-      .from(commentaryJobsTable)
-      .where(
-        and(
-          eq(commentaryJobsTable.uploadId, upload.id),
-          eq(commentaryJobsTable.status, "processing"),
-        ),
-      )
-      .limit(1);
-    if (activeJob) continue;
-
-    const relatedJobs = await db
-      .select({ id: commentaryJobsTable.id, resultPath: commentaryJobsTable.resultPath })
-      .from(commentaryJobsTable)
-      .where(eq(commentaryJobsTable.uploadId, upload.id));
-    for (const job of relatedJobs) {
-      if (job.resultPath) await rm(job.resultPath, { force: true }).catch(() => undefined);
-      await rm(path.join(ROOT, "work", job.id), { recursive: true, force: true }).catch(() => undefined);
-    }
-    await db
-      .delete(commentaryJobsTable)
-      .where(eq(commentaryJobsTable.uploadId, upload.id));
-    await rm(upload.sourcePath, { force: true }).catch(() => undefined);
-    await db
-      .delete(commentaryUploadsTable)
-      .where(eq(commentaryUploadsTable.id, upload.id));
-  }
-}
-
-function configuredRetentionDays(): number {
-  const parsed = Number(process.env.MATCHDAY_RETENTION_DAYS ?? "7");
-  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 30 ? parsed : 7;
-}
-
 async function fileExists(filePath: string): Promise<boolean> {
   try {
     await access(filePath);
@@ -773,6 +771,8 @@ function errorName(error: unknown): string {
 
 function safeFailureMessage(error: unknown): string {
   const code = error instanceof Error ? error.message : "";
+  if (code === "SOURCE_CLIP_EXPIRED") return "This clip has passed its storage period. Upload it again to create commentary.";
+  if (code === "SOURCE_CLIP_UNAVAILABLE") return "The original clip is no longer available. Please upload it again.";
   if (code === "JOB_DELETED") return "This clip was deleted while it was processing.";
   if (code === "NO_VERIFIED_FOOTBALL_ACTION") {
     return "No clear football action could be verified. Try a clip with more visible play.";

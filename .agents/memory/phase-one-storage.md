@@ -1,10 +1,22 @@
 ---
-name: Phase 1 storage boundary
-description: Why the commentary studio uses temporary local media storage and what must change before production.
+name: Private media storage constraints
+description: Storage verification boundaries and a Replit storage-client compatibility constraint.
 ---
 
-Treat local media storage as an internal-testing fallback only. Do not describe the studio as production-ready or its files as durably stored until private persistent storage is configured.
+Treat local media files as disposable processing scratch space, never the durable source of truth. Storage setup alone is not launch approval: verify a real clip through generation and a physical-phone save separately.
 
-**Why:** The user requested Phase 1 first. The Cloudflare R2 connection was dismissed, and provisioning the alternative object store failed, so the build continued without that integration.
+**Why:** Internal testing originally used local files. A working synthetic storage round trip proves persistence and access control, but cannot prove provider rendering or native Photos behavior.
 
-**How to apply:** Keep media access restricted and disclose provider transfers and local retention. Before publishing for real users, replace the temporary storage with a configured private durable store and verify the complete upload-to-download flow.
+**How to apply:** Keep media private, preserve the disclosed seven-day retention, and do not equate server checks with an end-to-end launch sign-off.
+
+Do not assume provisioning a bucket proves the storage client's authentication works. Verify real read, write and delete operations using workspace-managed authorization.
+
+**Why:** Storage provisioning succeeded while the supplied SDK still failed credential/project discovery; signed transfers worked independently.
+
+**How to apply:** Keep read capabilities server-side and save validated uploads separately from the still-writable staged object. Do not persist temporary access URLs as durable file references.
+
+Only verified complete downloads may become reusable processing cache entries.
+
+**Why:** A hard process stop bypasses cleanup handlers. Streaming directly to a reusable cache filename can leave incomplete bytes that subsequent retries mistake for a valid original.
+
+**How to apply:** Download to a separate temporary file, check the expected source byte count, then atomically rename. Check the size of any pre-existing cache before reusing it.

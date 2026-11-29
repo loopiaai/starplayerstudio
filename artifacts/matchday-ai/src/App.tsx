@@ -9,7 +9,7 @@ import NotFound from '@/pages/not-found';
 import { Route, Switch, useLocation, useParams, Link, Router as WouterRouter } from 'wouter';
 import { useAuth } from '@workspace/replit-auth-web';
 import {
-  useUploadCommentaryVideo, useListCommentaryJobs, getListCommentaryJobsQueryKey,
+  useRequestCommentaryUpload, useCompleteCommentaryUpload, useListCommentaryJobs, getListCommentaryJobsQueryKey,
   useCreateCommentaryJob, getGetCommentarySummaryQueryKey,
   useListCommentaryVoices, useGetCommentaryJob, getGetCommentaryJobQueryKey,
   useDeleteCommentaryJob, useRetryCommentaryJob, useRegenerateCommentaryJob, useRenameCommentaryJob,
@@ -116,7 +116,9 @@ function LoadingRows() { return <div className="space-y-3 p-5">{[0, 1, 2].map(i 
 function Home() {
   const [, setLocation] = useLocation();
   const qc = useQueryClient();
-  const upload = useUploadCommentaryVideo();
+  const upload = useRequestCommentaryUpload();
+  const completeUpload = useCompleteCommentaryUpload();
+  const [uploadingBytes, setUploadingBytes] = useState(false);
   const create = useCreateCommentaryJob();
   const jobsQuery = useListCommentaryJobs({ limit: 20 }, { query: { refetchInterval: 5000 } });
   const voicesQuery = useListCommentaryVoices();
@@ -140,7 +142,8 @@ function Home() {
   const voices = (voicesQuery.data?.voices ?? []).filter(voice => voice.languages.includes(language));
   const selectedVoice = voices.some(voice => voice.voiceId === voiceId) ? voiceId : voices[0]?.voiceId || '';
   const selectedVoiceObj = voices.find(v => v.voiceId === selectedVoice);
-  const pending = upload.isPending || create.isPending;
+  const uploading = upload.isPending || uploadingBytes || completeUpload.isPending;
+  const pending = uploading || create.isPending;
   const namesReady = !!teamName.trim() && (focusMode === 'team' || !!playerName.trim());
   const chooseFile = async (next?: File) => {
     setError('');
@@ -171,7 +174,21 @@ function Home() {
     }
     if (!file || !selectedVoice || !rights) return;
     try {
-      const uploaded = await upload.mutateAsync({ data: { video: file } });
+      const session = await upload.mutateAsync({
+        data: { name: file.name.slice(0, 180), size: file.size, contentType: file.type.toLowerCase() as 'video/mp4' | 'video/quicktime' | 'video/x-m4v' },
+      });
+      setUploadingBytes(true);
+      try {
+        const put = await fetch(session.uploadURL, {
+          method: 'PUT',
+          headers: { 'Content-Type': file.type.toLowerCase() },
+          body: file,
+        });
+        if (!put.ok) throw new Error('The video upload did not finish. Please try again.');
+      } finally {
+        setUploadingBytes(false);
+      }
+      const uploaded = await completeUpload.mutateAsync({ uploadId: session.uploadId });
       const job = await create.mutateAsync({ data: { uploadId: uploaded.uploadId, language, personality: personality as 'professional' | 'epic' | 'hilarious' | 'savage', voiceId: selectedVoice, focusMode, ...(focusMode === 'player' ? { playerName: normalizedPlayerName, playerRole, ...(playerCue.trim() ? { playerCue: playerCue.trim() } : {}) } : {}), ...(focusNote.trim() ? { focusNote: focusNote.trim() } : {}), teamName: normalizedTeamName, rightsConfirmed: true } });
       await Promise.all([
         qc.invalidateQueries({ queryKey: getListCommentaryJobsQueryKey({ limit: 20 }) }),
@@ -260,13 +277,13 @@ function Home() {
             <ul className="mt-2 list-disc space-y-1 pl-4">
               <li>Your clip is sent to third-party AI services to analyse the play, write the commentary and create the voice.</li>
               <li>The final video is made by a rendering service that keeps a temporary public link for up to 24 hours. We download the result straight away and never show you that link.</li>
-              <li>Files stored by this app expire after 7 days. This is not permanent storage, so download anything you want to keep.</li>
+              <li>Your original and finished clips are stored privately and are available only to your signed-in account. They expire 7 days after the original upload; a new variation does not extend that period. Expired files are removed during automatic cleanup. Save anything you want to keep.</li>
               <li>You can delete a clip at any time. Copies held by the outside services follow their own retention rules.</li>
             </ul>
           </details>
           {error && <InlineError message={error} />}
           <button data-testid="button-start-processing" onClick={startJob} disabled={pending || checkingClip || !file || !namesReady || !selectedVoice || !rights || voicesQuery.isError} className="btn-primary flex h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-base">
-            {pending ? <><LoaderCircle size={18} className="animate-spin" />{upload.isPending ? 'Uploading your clip…' : 'Getting started…'}</> : <><Mic size={18} /> Create my commentary</>}
+            {pending ? <><LoaderCircle size={18} className="animate-spin" />{uploading ? 'Uploading your clip…' : 'Getting started…'}</> : <><Mic size={18} /> Create my commentary</>}
           </button>
           {missing && !pending && <p className="text-center text-xs text-[#83968a]" data-testid="text-missing-step">{missing}</p>}
         </div>

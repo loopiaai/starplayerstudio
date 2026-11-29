@@ -28,22 +28,24 @@ import {
 } from "@workspace/db";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { Router, type NextFunction, type Request, type Response } from "express";
+import { randomUUID } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import {
   listAvailableVoices,
 } from "../lib/commentaryAi";
 import { normalizeStoryFocus } from "../lib/commentaryFocus";
+import { deleteOwnedJobMedia } from "../lib/commentaryMediaLifecycle";
+import { mediaExpired, retentionCutoff } from "../lib/commentaryRetention";
 import { getMatchdayDataRoot } from "../lib/commentaryPipeline";
 import { probeVideo } from "../lib/mediaTools";
-import { verifySignedSource } from "../lib/shotstack";
+import { sendPrivateObject } from "../lib/servePrivateMedia";
 import {
   createPrivateUploadUrl,
   deletePrivateObject,
   downloadPrivateObject,
-  getPrivateObjectFile,
-  privateObjectExists,
-  setPrivateObjectOwner,
+  getPrivateObjectMetadata,
+  uploadLocalFileToPrivateStorage,
 } from "../lib/commentaryStorage";
 import { voiceCatalogue } from "../lib/voiceCatalogue";
 
@@ -61,79 +63,6 @@ const allowedMimeTypes = new Set([
 
 let voiceCache: { expiresAt: number; voices: Awaited<ReturnType<typeof listAvailableVoices>> } | null =
   null;
-
-router.get(
-  "/commentary-jobs/uploads/:uploadId/source",
-  async (request, response) => {
-    const uploadId = request.params.uploadId;
-    const jobId = readQueryString(request.query.job);
-    const kind = readQueryString(request.query.kind);
-    const expiresAt = readQueryString(request.query.expires);
-    const signature = readQueryString(request.query.signature);
-    if (
-      !isUuid(uploadId) ||
-      !isUuid(jobId) ||
-      (kind !== "source" && kind !== "mixed") ||
-      !expiresAt ||
-      !signature ||
-      !verifySignedSource({ uploadId, jobId, kind, expiresAt, signature })
-    ) {
-      response.status(404).end();
-      return;
-    }
-
-    const [rows] = await db
-      .select({
-        sourcePath: commentaryUploadsTable.sourcePath,
-        sourceObjectPath: commentaryUploadsTable.sourceObjectPath,
-      })
-      .from(commentaryJobsTable)
-      .innerJoin(
-        commentaryUploadsTable,
-        eq(commentaryJobsTable.uploadId, commentaryUploadsTable.id),
-      )
-      .where(
-        and(
-          eq(commentaryJobsTable.id, jobId),
-          eq(commentaryJobsTable.uploadId, uploadId),
-        ),
-      )
-      .limit(1);
-    if (!rows) {
-      response.status(404).end();
-      return;
-    }
-
-    if (kind === "source" && rows.sourceObjectPath) {
-      response.setHeader("Cache-Control", "private, no-store, max-age=0");
-      await sendPrivateObject(request, response, rows.sourceObjectPath);
-      return;
-    }
-
-    const mediaPath =
-      kind === "mixed"
-        ? path.join(getMatchdayDataRoot(), "work", jobId, "mixed.mp4")
-        : rows.sourcePath;
-    if (!mediaPath) {
-      response.status(404).end();
-      return;
-    }
-    try {
-      const file = await stat(mediaPath);
-      if (!file.isFile() || file.size === 0) {
-        response.status(404).end();
-        return;
-      }
-    } catch {
-      response.status(404).end();
-      return;
-    }
-
-    response.setHeader("Cache-Control", "private, no-store, max-age=0");
-    response.setHeader("Content-Type", "video/mp4");
-    sendPrivateMedia(request, response, mediaPath);
-  },
-);
 
 router.post(
   "/commentary-jobs/uploads/request",
@@ -156,6 +85,16 @@ router.post(
     }
 
     try {
+      const [recent] = await db.select({ count: sql<number>`count(*)::int` })
+        .from(commentaryUploadIntentsTable)
+        .where(and(
+          eq(commentaryUploadIntentsTable.ownerId, authenticatedOwner(request)),
+          gt(commentaryUploadIntentsTable.createdAt, new Date(Date.now() - 30 * 60 * 1000)),
+        ));
+      if ((recent?.count ?? 0) >= 10) {
+        response.status(429).json({ message: "Too many uploads. Please wait before uploading again." });
+        return;
+      }
       const { uploadURL, objectPath } = await createPrivateUploadUrl();
       const [intent] = await db
         .insert(commentaryUploadIntentsTable)
@@ -196,6 +135,18 @@ router.post(
       return;
     }
 
+    const [registered] = await db.select().from(commentaryUploadsTable)
+      .where(and(
+        eq(commentaryUploadsTable.id, params.data.uploadId),
+        eq(commentaryUploadsTable.ownerId, authenticatedOwner(request)),
+      )).limit(1);
+    if (registered && !mediaExpired(registered.createdAt)) {
+      response.status(201).json(CompleteCommentaryUploadResponse.parse({
+        uploadId: registered.id, ...registered,
+      }));
+      return;
+    }
+
     const [intent] = await db
       .select()
       .from(commentaryUploadIntentsTable)
@@ -203,6 +154,7 @@ router.post(
         and(
           eq(commentaryUploadIntentsTable.id, params.data.uploadId),
           eq(commentaryUploadIntentsTable.ownerId, authenticatedOwner(request)),
+          eq(commentaryUploadIntentsTable.status, "pending"),
           gt(commentaryUploadIntentsTable.expiresAt, new Date()),
         ),
       )
@@ -215,11 +167,11 @@ router.post(
     const temporaryDirectory = path.join(getMatchdayDataRoot(), "upload-checks");
     const temporaryPath = path.join(
       temporaryDirectory,
-      `${intent.id}${path.extname(intent.fileName).toLowerCase()}`,
+      `${intent.id}-${randomUUID()}${path.extname(intent.fileName).toLowerCase()}`,
     );
+    let sealedPath: string | null = null;
     try {
-      const storedFile = await getPrivateObjectFile(intent.objectPath);
-      const [metadata] = await storedFile.getMetadata();
+      const metadata = await getPrivateObjectMetadata(intent.objectPath);
       const actualSize = Number(metadata.size);
       if (
         !Number.isSafeInteger(actualSize) ||
@@ -234,7 +186,10 @@ router.post(
       }
 
       await mkdir(temporaryDirectory, { recursive: true });
-      await downloadPrivateObject(intent.objectPath, temporaryPath);
+      await downloadPrivateObject(intent.objectPath, temporaryPath, intent.sizeBytes);
+      if ((await stat(temporaryPath)).size !== intent.sizeBytes) {
+        throw new Error("PRIVATE_MEDIA_SIZE_MISMATCH");
+      }
       const media = await probeVideo(temporaryPath);
       if (media.durationSeconds < 10 || media.durationSeconds > 30) {
         await discardUploadIntent(intent.id, intent.objectPath);
@@ -247,32 +202,56 @@ router.post(
         return;
       }
 
-      await setPrivateObjectOwner(intent.objectPath, intent.ownerId);
-      const [upload] = await db
-        .insert(commentaryUploadsTable)
-        .values({
-          ownerId: intent.ownerId,
-          fileName: intent.fileName,
-          mimeType: intent.mimeType,
-          sizeBytes: actualSize,
-          sourcePath: null,
-          sourceObjectPath: intent.objectPath,
-          durationSeconds: media.durationSeconds,
-          width: media.width,
-          height: media.height,
-          frameRate: media.frameRate,
-        })
-        .returning();
-      if (!upload) throw new Error("COMMENTARY_UPLOAD_INSERT_FAILED");
-      await db
-        .delete(commentaryUploadIntentsTable)
-        .where(eq(commentaryUploadIntentsTable.id, intent.id))
-        .catch((error: unknown) => {
-          request.log.warn(
-            { errorName: getErrorName(error) },
-            "Could not remove a completed upload intent",
-          );
-        });
+      // Never use the staged object as the durable source: its PUT URL can be
+      // reused until it expires. Persist only the exact bytes we just probed.
+      sealedPath = await uploadLocalFileToPrivateStorage(
+        temporaryPath, intent.ownerId, intent.mimeType, "sources",
+      );
+      const upload = await db.transaction(async (tx) => {
+        // Serialize duplicate completion and invalidation without ever trusting
+        // a caller-supplied path. All expensive validation happened beforehand.
+        const [current] = await tx.select().from(commentaryUploadIntentsTable)
+          .where(eq(commentaryUploadIntentsTable.id, intent.id)).for("update");
+        if (!current || current.status !== "pending" || current.expiresAt <= new Date()) return undefined;
+        const [inserted] = await tx
+          .insert(commentaryUploadsTable)
+          .values({
+            id: intent.id,
+            ownerId: intent.ownerId,
+            fileName: intent.fileName,
+            mimeType: intent.mimeType,
+            sizeBytes: actualSize,
+            sourcePath: null,
+            sourceObjectPath: sealedPath,
+            durationSeconds: media.durationSeconds,
+            width: media.width,
+            height: media.height,
+            frameRate: media.frameRate,
+          })
+          .onConflictDoNothing({ target: commentaryUploadsTable.id })
+          .returning();
+        if (inserted) {
+          await tx.update(commentaryUploadIntentsTable).set({ status: "completed" })
+            .where(eq(commentaryUploadIntentsTable.id, intent.id));
+        }
+        return inserted;
+      });
+      if (!upload) {
+        await deletePrivateObject(sealedPath);
+        sealedPath = null;
+        const [existing] = await db.select().from(commentaryUploadsTable)
+          .where(and(
+            eq(commentaryUploadsTable.id, intent.id),
+            eq(commentaryUploadsTable.ownerId, intent.ownerId),
+          )).limit(1);
+        if (!existing) throw new Error("COMMENTARY_UPLOAD_INSERT_FAILED");
+        response.status(201).json(CompleteCommentaryUploadResponse.parse({
+          uploadId: existing.id, ...existing,
+        }));
+        return;
+      }
+      sealedPath = null; // Database now owns the immutable object.
+      // Keep the staged path recorded until the PUT capability expires.
 
       response.status(201).json(
         CompleteCommentaryUploadResponse.parse({
@@ -285,6 +264,9 @@ router.post(
         }),
       );
     } catch (error) {
+      if (sealedPath) {
+        await deletePrivateObject(sealedPath).catch(() => undefined);
+      }
       request.log.error(
         { errorName: getErrorName(error) },
         "Could not validate private commentary upload",
@@ -360,7 +342,10 @@ router.get("/commentary-jobs", requireAuth, async (request, response) => {
       commentaryUploadsTable,
       eq(commentaryJobsTable.uploadId, commentaryUploadsTable.id),
     )
-    .where(eq(commentaryJobsTable.ownerId, authenticatedOwner(request)))
+    .where(and(
+      eq(commentaryJobsTable.ownerId, authenticatedOwner(request)),
+      gt(commentaryUploadsTable.createdAt, retentionCutoff()),
+    ))
     .orderBy(desc(commentaryJobsTable.createdAt))
     .limit(query.limit);
 
@@ -404,7 +389,7 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
       ),
     )
     .limit(1);
-  if (!upload) {
+  if (!upload || mediaExpired(upload.createdAt)) {
     response.status(404).json({ message: "The uploaded clip is no longer available." });
     return;
   }
@@ -517,6 +502,7 @@ router.get(
       .select({
         resultPath: commentaryJobsTable.resultPath,
         resultObjectPath: commentaryJobsTable.resultObjectPath,
+        uploadedAt: commentaryUploadsTable.createdAt,
         status: commentaryJobsTable.status,
         displayName: commentaryJobsTable.displayName,
         fileName: commentaryUploadsTable.fileName,
@@ -536,17 +522,13 @@ router.get(
     if (
       !job ||
       job.status !== "completed" ||
+      mediaExpired(job.uploadedAt) ||
       (!job.resultPath && !job.resultObjectPath)
     ) {
       response.status(404).json({ message: "The finished video is not available." });
       return;
     }
-    if (job.resultObjectPath) {
-      if (!(await privateObjectExists(job.resultObjectPath))) {
-        response.status(404).json({ message: "The finished video has expired." });
-        return;
-      }
-    } else if (job.resultPath) {
+    if (!job.resultObjectPath && job.resultPath) {
       try {
         await stat(job.resultPath);
       } catch {
@@ -592,7 +574,7 @@ router.get("/commentary-jobs/:jobId", requireAuth, async (request, response) => 
       ),
     )
     .limit(1);
-  if (!row) {
+  if (!row || mediaExpired(row.upload.createdAt)) {
     response.status(404).json({ message: "Job not found." });
     return;
   }
@@ -610,6 +592,11 @@ router.post(
     const params = RetryCommentaryJobParams.parse(request.params);
     if (!isUuid(params.jobId)) {
       response.status(404).json({ message: "Job not found." });
+      return;
+    }
+    const owned = await getOwnedJob(params.jobId, authenticatedOwner(request));
+    if (!owned) {
+      response.status(404).json({ message: "The original clip has expired or was not found." });
       return;
     }
     const [job] = await db
@@ -794,27 +781,19 @@ router.delete(
       return;
     }
 
-    await db.delete(commentaryJobsTable).where(eq(commentaryJobsTable.id, row.job.id));
-    await rm(path.join(getMatchdayDataRoot(), "work", row.job.id), {
-      recursive: true,
-      force: true,
-    }).catch(() => undefined);
-    if (row.job.resultPath) {
-      await rm(row.job.resultPath, { force: true }).catch(() => undefined);
+    try {
+      const result = await deleteOwnedJobMedia(
+        row.job.id, authenticatedOwner(request), getMatchdayDataRoot(),
+      );
+      if (result === "processing") {
+        response.status(409).json({ message: "Wait for processing to finish before deleting this job." });
+        return;
+      }
+      response.status(result === "missing" ? 404 : 204).end();
+    } catch (error) {
+      request.log.error({ errorName: getErrorName(error) }, "Private clip deletion failed");
+      response.status(503).json({ message: "The clip could not be fully deleted. Please try again." });
     }
-
-    const [remaining] = await db
-      .select({ id: commentaryJobsTable.id })
-      .from(commentaryJobsTable)
-      .where(eq(commentaryJobsTable.uploadId, row.upload.id))
-      .limit(1);
-    if (!remaining) {
-      await rm(row.upload.sourcePath, { force: true }).catch(() => undefined);
-      await db
-        .delete(commentaryUploadsTable)
-        .where(eq(commentaryUploadsTable.id, row.upload.id));
-    }
-    response.status(204).end();
   },
 );
 
@@ -830,86 +809,13 @@ function requireAuth(
   next();
 }
 
-async function finishUpload(
-  request: Request,
-  response: Response,
-  uploadError?: unknown,
-): Promise<void> {
-  if (uploadError) {
-    const errorCode = uploadError instanceof Error ? uploadError.message : "";
-    const isSizeError =
-      uploadError instanceof multer.MulterError &&
-      uploadError.code === "LIMIT_FILE_SIZE";
-    const isUnsupported = errorCode === "UNSUPPORTED_VIDEO_FORMAT";
-    response.status(isSizeError ? 413 : 400).json({
-      message: isSizeError
-        ? "The clip is larger than the 100 MB upload limit."
-        : isUnsupported
-          ? "Upload an MP4 or MOV video file."
-          : "The clip could not be uploaded. Try again.",
-    });
-    return;
-  }
-
-  const file = request.file;
-  if (!file || !request.isAuthenticated()) {
-    response.status(400).json({ message: "Choose an MP4 or MOV clip to upload." });
-    return;
-  }
-
-  try {
-    const metadata = await probeVideo(file.path);
-    if (metadata.durationSeconds < 10 || metadata.durationSeconds > 30) {
-      await rm(file.path, { force: true });
-      response.status(422).json({
-        message: "The clip must be between 10 and 30 seconds long.",
-      });
-      return;
-    }
-    if (metadata.width > MAX_DIMENSION || metadata.height > MAX_DIMENSION) {
-      await rm(file.path, { force: true });
-      response.status(422).json({
-        message: "The clip must be 4K or smaller.",
-      });
-      return;
-    }
-
-    const [upload] = await db
-      .insert(commentaryUploadsTable)
-      .values({
-        ownerId: request.user.id,
-        fileName: path.basename(file.originalname).slice(0, 180),
-        mimeType: file.mimetype,
-        sizeBytes: file.size,
-        sourcePath: file.path,
-        durationSeconds: metadata.durationSeconds,
-        width: metadata.width,
-        height: metadata.height,
-        frameRate: metadata.frameRate,
-      })
-      .returning();
-    if (!upload) throw new Error("COMMENTARY_UPLOAD_INSERT_FAILED");
-
-    response.status(201).json(
-      UploadCommentaryVideoResponse.parse({
-        uploadId: upload.id,
-        fileName: upload.fileName,
-        durationSeconds: upload.durationSeconds,
-        width: upload.width,
-        height: upload.height,
-        frameRate: upload.frameRate,
-      }),
-    );
-  } catch (error) {
-    await rm(file.path, { force: true }).catch(() => undefined);
-    request.log.error(
-      { errorName: getErrorName(error) },
-      "Could not validate private commentary upload",
-    );
-    response.status(422).json({
-      message: "The uploaded file could not be validated as a playable video.",
-    });
-  }
+async function discardUploadIntent(id: string, objectPath: string): Promise<void> {
+  // Keep the record until its signed PUT URL has expired: a client may still
+  // recreate the staged object, so cleanup must retain the path for that window.
+  await deletePrivateObject(objectPath);
+  await db.update(commentaryUploadIntentsTable)
+    .set({ status: "rejected" })
+    .where(eq(commentaryUploadIntentsTable.id, id));
 }
 
 async function getVoices() {
@@ -934,7 +840,7 @@ async function getOwnedJob(jobId: string, ownerId: string) {
       ),
     )
     .limit(1);
-  return row ?? null;
+  return row && !mediaExpired(row.upload.createdAt) ? row : null;
 }
 
 async function serializeJob(
@@ -942,14 +848,18 @@ async function serializeJob(
   upload: typeof commentaryUploadsTable.$inferSelect,
 ) {
   let resultVideoUrl: string | null = null;
-  if (job.status === "completed" && job.resultPath) {
-    try {
-      const file = await stat(job.resultPath);
-      if (file.isFile() && file.size > 0) {
-        resultVideoUrl = `/api/commentary-jobs/${job.id}/video`;
+  if (job.status === "completed" && !mediaExpired(upload.createdAt)) {
+    if (job.resultObjectPath) {
+      resultVideoUrl = `/api/commentary-jobs/${job.id}/video`;
+    } else if (job.resultPath) {
+      try {
+        const file = await stat(job.resultPath);
+        if (file.isFile() && file.size > 0) {
+          resultVideoUrl = `/api/commentary-jobs/${job.id}/video`;
+        }
+      } catch {
+        resultVideoUrl = null;
       }
-    } catch {
-      resultVideoUrl = null;
     }
   }
 
@@ -1006,10 +916,6 @@ function safeDownloadName(fileName: string): string {
       .replace(/^-+|-+$/g, "")
       .slice(0, 48) || "star-player"
   );
-}
-
-function readQueryString(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
 }
 
 function isUuid(value: unknown): value is string {
