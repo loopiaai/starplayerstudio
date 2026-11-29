@@ -1,4 +1,4 @@
 - [Phase 1 storage boundary](phase-one-storage.md) — local media storage is an internal-testing fallback, not production durability.
 - [Voice timing & Shotstack ingest](voice-timing-and-render.md) — slot = gap to next line; speed-up/shorten/drop, never fail; Shotstack gets video via Ingest upload.
 - [Premium commentary](premium-commentary.md) — paid-clip quality requires convincing football voices, continuous crowd and spoken names; render success is not quality approval.
-- [Product brand and audience](product-brand.md) — Star Player AI is for parents and kids; uploads are overwhelmingly mobile, so prioritize phone-first clip creation.
+- [Product brand and audience](product-brand.md) — Star Player AI is for parents and kids; prioritize mobile uploads and spoken commentary over captions.
