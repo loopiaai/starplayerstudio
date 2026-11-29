@@ -31,7 +31,7 @@ export function broadcastSpeechRequest({
   if ((verifiedGoalCall && highEnergyGoalStyle) || (peak && personality === "epic")) {
     tags.push("[shouts]");
   }
-  if (!peak && !building && personality === "hilarious") tags.push("[mischievously]");
+  if (!peak && !building && personality === "hilarious" && !delivery.startsWith("PERSONALISATION_LABEL")) tags.push("[mischievously]");
 
   return {
     // Expressive V3 supports non-spoken performance tags. Never silently

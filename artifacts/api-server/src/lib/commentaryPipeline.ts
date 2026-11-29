@@ -20,6 +20,7 @@ import {
 import { BROADCAST_VOICE_VERSION, planCrowdReactions } from "./broadcastAudio";
 import { goalCry } from "./goalPerformance";
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
+import { fitAdaptiveVoiceTracks } from "./adaptiveVoiceTracks";
 import { commentaryLanguage, type CommentaryLanguage } from "./commentaryLanguage";
 import {
   analyzeFootballFrames,
@@ -39,7 +40,6 @@ import {
   MAX_TEMPO_FACTOR,
   MIN_SLOT_SECONDS,
   countWords,
-  planVoiceSlots,
   shortenedWordBudget,
   tempoFactorToFit,
   type VoiceSlot,
@@ -285,6 +285,7 @@ async function processJob(jobId: string): Promise<void> {
           | "savage",
         clipDuration: loaded.upload.durationSeconds,
         requiredNames: suppliedNames(loaded.job.playerName, loaded.job.teamName),
+        events: loaded.job.events,
       });
 
       await mixNarrationIntoVideo({
@@ -393,7 +394,7 @@ type FittedLine = {
   segment: CommentarySegment;
 };
 
-async function makeAudioTracks({
+export async function makeAudioTracks({
   language,
   jobId,
   workDir,
@@ -402,6 +403,11 @@ async function makeAudioTracks({
   personality,
   clipDuration,
   requiredNames,
+  events = [],
+  checkActive = () => assertJobStillProcessing(jobId),
+  onProgress = (completed: number, total: number) => updateJob(jobId, {
+    progress: 45 + Math.round(completed / Math.max(total, 1) * 20),
+  }),
 }: {
   language: CommentaryLanguage;
   jobId: string;
@@ -411,38 +417,23 @@ async function makeAudioTracks({
   personality: "professional" | "epic" | "hilarious" | "savage";
   clipDuration: number;
   requiredNames: string[];
+  events?: import("@workspace/db").SportEvent[];
+  checkActive?: () => Promise<void>;
+  onProgress?: (completed: number, total: number) => Promise<void>;
 }): Promise<Array<{ path: string; startSeconds: number; segment: CommentarySegment }>> {
-  const slots = planVoiceSlots(segments, clipDuration);
-  const fitted: FittedLine[] = [];
-  const omitted: Array<{ index: number; reason: string }> = [];
-
-  for (const slot of slots) {
-    await assertJobStillProcessing(jobId);
-    const line = await fitLineToSlot({
-      language,
-      jobId,
-      workDir,
-      slot,
-      voiceId,
-      personality,
-        protectedNames: requiredNames.filter((name) => mentionsName(slot.segment.spokenText, name)),
-    });
-    if (line.ok) fitted.push(line.value);
-    else omitted.push({ index: slot.index, reason: line.reason });
-    await updateJob(jobId, {
-      progress: 45 + Math.round(((slot.index + 1) / Math.max(slots.length, 1)) * 20),
-    });
-  }
+  const { lines: fitted, omitted, recovered } = await fitAdaptiveVoiceTracks({
+    segments, clipDuration, requiredNames, language, voiceId, events, onProgress,
+    fit: async (slot, protectedNames) => {
+      await checkActive();
+      return fitLineToSlot({ language, jobId, workDir, slot, voiceId, personality, protectedNames, checkActive });
+    },
+  });
 
   if (omitted.length > 0) {
     logger.warn(
-      { jobId, omitted, kept: fitted.length, total: slots.length },
-      "Commentary lines omitted because they could not fit their timing slot",
+      { jobId, omitted, kept: fitted.length, total: segments.length, recovered },
+      "Voice timing adapted; essential names and goal calls verified",
     );
-  }
-  if (fitted.length === 0) throw new Error("VOICE_NO_LINES_FIT");
-  if (requiredNames.some((name) => !fitted.some((line) => mentionsName(line.segment.spokenText, name)))) {
-    throw new Error("PERSONALISATION_DID_NOT_FIT");
   }
 
   return fitted.map(({ path: trackPath, segment }) => ({
@@ -466,6 +457,7 @@ async function fitLineToSlot({
   voiceId,
   personality,
   protectedNames,
+  checkActive,
 }: {
   language: CommentaryLanguage;
   jobId: string;
@@ -474,6 +466,7 @@ async function fitLineToSlot({
   voiceId: string;
   personality: "professional" | "epic" | "hilarious" | "savage";
   protectedNames: string[];
+  checkActive: () => Promise<void>;
 }): Promise<{ ok: true; value: FittedLine } | { ok: false; reason: string }> {
   const { segment, slotSeconds, index } = slot;
   if (slotSeconds < MIN_SLOT_SECONDS) {
@@ -492,7 +485,7 @@ async function fitLineToSlot({
     personality,
     delivery: segment.delivery,
   });
-  if (cached) {
+  if (cached && protectedNames.every(name => mentionsName(cached.spokenText, name))) {
     return {
       ok: true,
       value: {
@@ -506,10 +499,21 @@ async function fitLineToSlot({
       },
     };
   }
+  // Repeated worker attempts must not re-bill the same impossible short slot.
+  // A wider slot or changed script/voice gets a fresh attempt.
+  try {
+    const previous = JSON.parse(await readFile(metadataPath, "utf8"));
+    if (previous.version === VOICE_CACHE_VERSION && previous.language === language &&
+      previous.voiceId === voiceId && previous.personality === personality &&
+      previous.delivery === segment.delivery && previous.sourceText === segment.spokenText &&
+      previous.omittedForSlot === slotSeconds) {
+      return { ok: false, reason: "cached_timing_omission" };
+    }
+  } catch { /* No valid timing omission was cached. */ }
 
   let text = segment.spokenText.trim();
   for (let attempt = 0; attempt <= MAX_SHORTEN_ATTEMPTS; attempt += 1) {
-    await assertJobStillProcessing(jobId);
+    await checkActive();
     await writeFile(
       rawPath,
       await generateSpeech({
@@ -532,7 +536,7 @@ async function fitLineToSlot({
         await rm(rawPath, { force: true });
       }
       const duration = await probeAudioDuration(outputPath);
-      if (duration > 0 && duration <= slotSeconds + 0.05) {
+      if (duration > 0 && duration <= slotSeconds) {
         await writeFile(
           metadataPath,
           JSON.stringify({
@@ -571,13 +575,19 @@ async function fitLineToSlot({
       text = `${cry ? `${cry}!` : compactCalls[language]} ${protectedNames.join(". ")}`.trim();
       continue;
     }
+    if (protectedNames.length && countWords(text) <= countWords(protectedNames.join(" "))) break;
     const maxWords = shortenedWordBudget(text, rawDuration, slotSeconds * MAX_TEMPO_FACTOR);
     if (maxWords < 1) break;
     try {
       const shorter = (
         await shortenCommentarySegment({ text, maxWords, personality, protectedNames, language, voiceId })
       ).trim();
-      if (!shorter || countWords(shorter) >= countWords(text)) break;
+      if (!shorter || countWords(shorter) >= countWords(text)) {
+        const minimal = protectedNames.join(". ") + ".";
+        if (!protectedNames.length || text === minimal) break;
+        text = minimal;
+        continue;
+      }
       // The model may still ignore preservation instructions; never silently
       // ship a paid personalised clip without its names.
       text = protectedNames.every((name) => mentionsName(shorter, name))
@@ -594,6 +604,10 @@ async function fitLineToSlot({
 
   await rm(rawPath, { force: true }).catch(() => undefined);
   await rm(outputPath, { force: true }).catch(() => undefined);
+  await writeFile(metadataPath, JSON.stringify({
+    version: VOICE_CACHE_VERSION, language, voiceId, personality,
+    delivery: segment.delivery, sourceText: segment.spokenText, omittedForSlot: slotSeconds,
+  }));
   return { ok: false, reason: "too_long_after_shortening" };
 }
 
@@ -634,7 +648,7 @@ async function readCachedLine(
       return null;
     }
     const duration = await probeAudioDuration(outputPath);
-    if (duration <= 0 || duration > expected.slotSeconds + 0.05) return null;
+    if (duration <= 0 || duration > expected.slotSeconds) return null;
     return { duration, spokenText: metadata.spokenText };
   } catch {
     return null;
@@ -799,7 +813,13 @@ function safeFailureMessage(error: unknown): string {
     return "None of the commentary lines fit this clip's timing. Try a longer clip.";
   }
   if (code === "PERSONALISATION_DID_NOT_FIT") {
-    return "The supplied player or club name could not fit clearly into the commentary. Try a shorter name on your next clip.";
+    return "We could not fit all the names clearly into this clip, even after rearranging the commentary. Your original video is safe.";
+  }
+  if (code === "VOICE_GOAL_DID_NOT_FIT") {
+    return "We could not fit a clear goal call at the right moment. Your original video is safe.";
+  }
+  if (code === "VOICE_TIMELINE_OVERLAP") {
+    return "The commentary timing needs another try. Your original video is safe.";
   }
   if (code.startsWith("VOICE_") || code.startsWith("COMMENTARY_")) {
     return "The commentary could not fit the available speaking time. Retry to generate a new version.";

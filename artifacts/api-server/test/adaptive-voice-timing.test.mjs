@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { build } from "esbuild";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const temp = await mkdtemp(path.join(tmpdir(), "adaptive-voices-"));
+after(() => rm(temp, { recursive: true, force: true }));
+await build({
+  entryPoints: ["adaptiveVoiceTracks", "voiceCatalogue", "commentaryPersonalisation", "goalPerformance"].map(
+    name => path.resolve(import.meta.dirname, "../src/lib", `${name}.ts`)),
+  outdir: temp, bundle: true, platform: "node", format: "esm", packages: "external",
+});
+const load = name => import(pathToFileURL(path.join(temp, `${name}.js`)));
+const { fitAdaptiveVoiceTracks } = await load("adaptiveVoiceTracks");
+const { voiceCatalogue, getCommentaryVoicePerformance, verifiedGoalCall } = await load("voiceCatalogue");
+const { mentionsName } = await load("commentaryPersonalisation");
+const line = (startSeconds, spokenText, delivery = "lively") =>
+  ({ startSeconds, spokenText, delivery, targetDurationSeconds: 1 });
+const goal = (time, text = "Gooooal!") => line(time, text, "CONFIRMED_GOAL_CALL; explosive");
+const names = ["Alex", "Riverside Rangers"];
+const success = (slot, duration, spokenText = slot.segment.spokenText) =>
+  ({ ok: true, value: { path: `/audio/${slot.index}`, duration, segment: { ...slot.segment, spokenText, targetDurationSeconds: duration } } });
+const rejected = { ok: false, reason: "too_long_after_shortening" };
+function verify(lines, clipDuration, required = names) {
+  for (const name of required) assert(lines.some(({ segment }) => mentionsName(segment.spokenText, name)), name);
+  for (let i = 0; i < lines.length; i++) {
+    assert(lines[i].segment.startSeconds >= 0);
+    assert(lines[i].segment.startSeconds + lines[i].duration <= clipDuration - 0.04);
+    if (i) assert(lines[i - 1].segment.startSeconds + lines[i - 1].duration <= lines[i].segment.startSeconds - 0.14);
+  }
+}
+const run = (options = {}) => fitAdaptiveVoiceTracks({
+  segments: [line(0, "Alex's Riverside Rangers!"), line(1.5, "Forward!"), goal(6.5, "Gooooal! Riverside Rangers!")],
+  clipDuration: 15.022589, requiredNames: names, language: "en", voiceId: "pPBsFdVmaF5YyUFXSyiK",
+  fit: async slot => slot.index === 0 ? rejected : success(slot, Math.min(slot.slotSeconds, 1.6)),
+  ...options,
+});
+
+test("the reported short opener recovers the player name in measured free air", async () => {
+  const result = await run();
+  verify(result.lines, 15.022589);
+  assert(result.recovered > 0);
+  assert.equal(result.lines.find(l => l.segment.delivery.startsWith("CONFIRMED_GOAL_CALL")).segment.startSeconds, 6.5);
+  assert(result.lines.some(l => l.segment.delivery.startsWith("PERSONALISATION_LABEL")));
+});
+
+test("optional chatter yields space without sacrificing the goal or existing names", async () => {
+  const result = await run({
+    clipDuration: 10,
+    segments: [line(0, "Chatter"), line(2, "More"), goal(4, "Gooooal! Riverside Rangers!"), line(7, "Reaction"), line(8.5, "More")],
+    fit: async slot => {
+      const duration = slot.segment.delivery.startsWith("PERSONALISATION_LABEL") ? 2.5 : Math.min(1.7, slot.slotSeconds);
+      return duration <= slot.slotSeconds ? success(slot, duration) : rejected;
+    },
+  });
+  verify(result.lines, 10);
+  assert(result.lines.some(l => l.segment.delivery.startsWith("CONFIRMED_GOAL_CALL")));
+});
+
+test("separate names can use separate gaps when the combined label is too long", async () => {
+  const result = await run({
+    clipDuration: 10, segments: [goal(4)],
+    fit: async slot => {
+      const isLabel = slot.segment.delivery.startsWith("PERSONALISATION_LABEL");
+      const duration = isLabel ? (names.every(n => mentionsName(slot.segment.spokenText, n)) ? 8 : 2) : 2;
+      return duration <= slot.slotSeconds ? success(slot, duration) : rejected;
+    },
+  });
+  verify(result.lines, 10);
+});
+
+test("an omitted goal is repaired at its original timestamp, not silently lost", async () => {
+  const result = await run({
+    requiredNames: [], segments: [goal(4), line(4.8, "Optional")], clipDuration: 10,
+    fit: async slot => slot.slotSeconds >= 1.5 ? success(slot, 1.5) : rejected,
+  });
+  assert(result.lines.some(l => l.segment.startSeconds === 4 && l.segment.delivery.startsWith("CONFIRMED_GOAL_CALL")));
+  verify(result.lines, 10, []);
+});
+
+test("impossible last-frame goals fail explicitly instead of inventing earlier speech", async () => {
+  await assert.rejects(run({
+    requiredNames: [], segments: [goal(9.8)], clipDuration: 10,
+    fit: async () => rejected,
+  }), /VOICE_GOAL_DID_NOT_FIT/);
+});
+
+test("provider failures propagate instead of silently substituting another voice", async () => {
+  await assert.rejects(run({ fit: async () => { throw new Error("ELEVENLABS_HTTP_429"); } }), /ELEVENLABS_HTTP_429/);
+});
+
+test("names cannot be claimed by an invalid cache or a fallback omitting them", async () => {
+  await assert.rejects(run({
+    fit: async slot => success(slot, 0.3, "Anonymous commentary"),
+  }), /VOICE_GOAL_DID_NOT_FIT|PERSONALISATION_DID_NOT_FIT/);
+});
+
+test("overlong audio is rejected even if a speech adapter incorrectly marks it successful", async () => {
+  await assert.rejects(run({ fit: async slot => success(slot, slot.slotSeconds + 1) }),
+    /VOICE_GOAL_DID_NOT_FIT|PERSONALISATION_DID_NOT_FIT|VOICE_NO_LINES_FIT/);
+});
+
+test("non-goals never gain a goal call during name recovery", async () => {
+  const result = await run({ segments: [line(0, "A save!"), line(1.5, "What a tackle!")] });
+  verify(result.lines, 15.022589);
+  assert(!result.lines.some(l => l.segment.delivery.startsWith("CONFIRMED_GOAL_CALL")));
+});
+
+test("name recovery preserves the selected player's verified key contribution", async () => {
+  const result = await run({
+    segments: [line(0, "Chatter"), line(3, "What a save!"), goal(6.5)],
+    events: [{ kind: "save", timestampSeconds: 3, confidence: 0.95,
+      actorRole: "featured", attributionConfidence: 0.95 }],
+    fit: async slot => {
+      const seconds = slot.segment.delivery.startsWith("PERSONALISATION_LABEL") ? 2.5 : 2;
+      return seconds <= slot.slotSeconds ? success(slot, seconds) : rejected;
+    },
+  });
+  verify(result.lines, 15.022589);
+  assert(result.lines.some(line => line.segment.spokenText === "What a save!" && line.segment.startSeconds === 3));
+});
+
+for (const [voiceId, voice] of Object.entries(voiceCatalogue)) {
+  for (const language of voice.languages ?? ["en"]) {
+    for (const personality of ["professional", "epic", "hilarious", "savage"]) {
+      test(`${voice.name} / ${language} / ${personality}: 10–30s timing matrix`, async () => {
+        for (const duration of [10, 15.022589, 20, 30]) {
+          for (const scenario of ["early-goal", "late-goal", "no-goal"]) {
+            const goalTime = scenario === "early-goal" ? 0 : duration - 3.5;
+            const profile = getCommentaryVoicePerformance(voiceId);
+            const segments = scenario === "no-goal"
+              ? [line(0, "Optional"), line(1, "Optional")]
+              : [line(0, "Optional"), goal(goalTime, verifiedGoalCall(language, profile.goalCallStyle, 3.4))]
+                .filter(s => s.startSeconds !== 0 || scenario !== "early-goal" || s.delivery.startsWith("CONFIRMED"));
+            const result = await run({
+              segments, clipDuration: duration, voiceId, language,
+              fit: async slot => {
+                // Deliberate stress: the same text takes different measured time per voice.
+                const seconds = slot.segment.delivery.startsWith("PERSONALISATION_LABEL") ? 2.8 / profile.speed
+                  : slot.segment.delivery.startsWith("CONFIRMED") ? 3.2 / profile.speed : 1.4 / profile.speed;
+                return seconds <= slot.slotSeconds ? success(slot, seconds) : rejected;
+              },
+            });
+            verify(result.lines, duration);
+            assert.equal(result.lines.filter(l => l.segment.delivery.startsWith("CONFIRMED")).length, scenario === "no-goal" ? 0 : 1);
+          }
+        }
+      });
+    }
+  }
+}
