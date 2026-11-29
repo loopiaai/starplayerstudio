@@ -38,3 +38,14 @@ for (const [id, name, key, native] of [
     },
   };
 }
+
+// Audio files are replaced in place. Version URLs so cached auditions cannot
+// keep playing the previous, identical save call after this catalogue refresh.
+for (const voice of Object.values(voiceCatalogue)) {
+  voice.previewUrl += "?v=varied-calls-1";
+  if (voice.previewUrls) {
+    voice.previewUrls = Object.fromEntries(
+      Object.entries(voice.previewUrls).map(([language, url]) => [language, `${url}?v=varied-calls-1`]),
+    );
+  }
+}

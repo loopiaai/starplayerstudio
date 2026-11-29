@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, after } from "node:test";
 import { build } from "esbuild";
-import { mkdtemp, rm, access } from "node:fs/promises";
+import { mkdtemp, rm, access, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -53,7 +53,31 @@ test("every international voice has both native and English preview assets", asy
     assert(voice.languages.includes("en"));
     for (const language of voice.languages) {
       assert(voice.previewUrls[language]);
-      await access(path.resolve(root, "../matchday-ai/public", voice.previewUrls[language]));
+      await access(path.resolve(root, "../matchday-ai/public", voice.previewUrls[language].split("?")[0]));
     }
+  }
+});
+
+test("auditions cover every voice and language with distinct, varied, name-free football calls", async () => {
+  const scripts = JSON.parse(await readFile(path.join(root, "assets/audio/voice-audition-scripts.json"), "utf8"));
+  const expected = Object.entries(voiceCatalogue).flatMap(([voiceId, voice]) =>
+    (voice.languages ?? ["en"]).map(language => ({
+      voiceId, language, url: (voice.previewUrls?.[language] ?? voice.previewUrl),
+    })),
+  );
+  assert.equal(scripts.length, expected.length);
+  assert.equal(new Set(scripts.map(script => script.text)).size, scripts.length);
+  for (const voice of expected) {
+    const script = scripts.find(script => script.voiceId === voice.voiceId && script.language === voice.language);
+    assert(script, `Missing ${voice.voiceId} / ${voice.language}`);
+    assert.equal(voice.url.split("?")[0], `voice-previews/${script.file}.mp3`);
+    assert(voice.url.includes("?v="), "Updated audio needs a fresh cache URL");
+    assert(!/Mandy|Southall|Here comes the attack|What a huge moment/i.test(script.text));
+    await access(path.resolve(root, "../matchday-ai/public", voice.url.split("?")[0]));
+  }
+  assert.deepEqual(new Set(scripts.map(script => script.moment)),
+    new Set(["goal", "team-goal", "save", "tackle", "dribble", "assist"]));
+  for (const language of ["es", "pt-BR", "ar"]) {
+    assert(scripts.some(script => script.language === language && script.moment === "goal"));
   }
 });

@@ -31,7 +31,13 @@ All public commentator auditions must use generic football examples, not Mandy o
 
 **Why:** The user rejected personal-name audition samples as unsuitable for launch.
 
-**How to apply:** Use a name-free audition script shared across voices for comparison, while retaining user-supplied names in their own generated match commentary.
+**How to apply:** Use varied name-free audition scripts covering goals, saves, tackles, skilful runs and assists, with energy aligned to each voice. Retain user-supplied names in their own generated match commentary.
+
+Public auditions should not all say the same thing. Include goal celebrations and different energies, not repeated attack/save/huge-moment calls.
+
+**Why:** The user explicitly rejected identical scripts across the voice catalogue because they did not demonstrate the goal-scoring experience or variety.
+
+**How to apply:** Preserve approved voice identities while varying preview scenes and performance. This does not license invented goals in commentary generated from uploaded footage.
 
 The user wants high-energy Spanish, Arabic and Brazilian-style commentary in both the voices' native languages and English, including extended goal calls and exaggerated reactions to tackles, not only British delivery.
 
