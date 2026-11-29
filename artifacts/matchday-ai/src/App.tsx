@@ -323,8 +323,6 @@ function JobDetail() {
   };
   if (jobQuery.isLoading) return <div className="shell min-h-[100dvh]"><Header /><main className="mx-auto max-w-5xl p-5 pt-10"><div className="h-8 w-32 animate-pulse rounded bg-[#22362b]" /><div className="panel mt-7 h-72 animate-pulse" /><div className="panel mt-5 h-48 animate-pulse" /></main></div>;
   if (jobQuery.isError || !job) return <div className="shell min-h-[100dvh]"><Header /><main className="mx-auto max-w-5xl p-5 pt-10"><Link href="/" className="btn-secondary inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold"><ArrowLeft size={15} /> All clips</Link><div className="panel mt-7 p-6"><InlineError message={`Could not load this job: ${friendlyError(jobQuery.error)}`} /><button data-testid="button-retry-load" onClick={() => jobQuery.refetch()} className="btn-secondary mt-4 h-10 rounded-lg px-4 text-xs font-bold">Retry</button></div></main></div>;
-  const stageSequence = ['upload', 'queued', 'analysis', 'commentary', 'voice', 'render', 'delivery', 'done'];
-  const stageIndex = stageSequence.indexOf(job.stage);
   const created = new Date(job.createdAt);
   return <div className="shell min-h-[100dvh]">
     <Header />
@@ -368,64 +366,34 @@ function JobDetail() {
         <p className="text-[10px] leading-4 text-[#83968a]">{focusMode === 'team' ? 'This variation tells the team story without assuming a single scorer is the star.' : 'This variation follows the selected player through any verified contribution, not only a goal.'}</p>
         {voicesQuery.isError && <InlineError message={`Voices unavailable: ${friendlyError(voicesQuery.error)}`} />}
       </div>}
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
-        <div className="space-y-5">
-          <section className="panel overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">Progress</p><h2 className="display text-2xl font-bold">{job.stage === 'done' ? 'Ready to watch' : job.stage}</h2></div><StatusTag status={job.status} /></div>
-            <div className="p-5">
-              <div className="flex items-end justify-between"><span className="display text-5xl font-bold">{job.progress}<span className="text-2xl text-[#83968a]">%</span></span><span className="mono text-[10px] uppercase text-[#9fb0a4]">{job.stage} stage</span></div>
-              <div className="meter mt-3 h-2 overflow-hidden rounded-full"><span className="block h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(0, Math.min(job.progress, 100))}%` }} /></div>
-              <div className="mt-5 grid grid-cols-4 gap-2 sm:grid-cols-8">{stageSequence.map((stage, i) => <div key={stage} className="min-w-0"><span className={`mb-2 block h-1 rounded-full ${i <= stageIndex ? 'bg-[#d4f24a]' : 'bg-[#2a4233]'}`} /><span className={`mono block truncate text-[8px] uppercase ${i === stageIndex ? 'text-[#e2f58a]' : 'text-[#6f8576]'}`}>{stage}</span></div>)}</div>
-              {job.errorMessage && <InlineError message={job.errorMessage} />}
-            </div>
-          </section>
-          <section className="panel overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">Key moments · {job.focusMode === 'team' ? 'Team story' : 'Player spotlight'}</p><h2 className="display text-2xl font-bold">What we spotted</h2></div><span className="mono text-[10px] text-[#8fa294]">{job.events.length} EVENTS</span></div>
-            {job.events.length ? <div className="divide-y divide-[#22362b]">{job.events.map((event, i) => <div key={`${event.kind}-${event.timestampSeconds}-${i}`} data-testid={`event-${i}`} className="flex gap-4 px-5 py-4"><span className="mono mt-0.5 shrink-0 text-xs text-[#d4f24a]">{formatDuration(event.timestampSeconds)}</span><div className="min-w-0 flex-1"><p className="text-xs font-bold capitalize">{event.kind.replaceAll('_', ' ')}</p><p className="mt-1 text-xs leading-5 text-[#a5b6aa]">{event.description}</p>{event.actorRole === 'featured' && <span className="mono mt-2 inline-block rounded bg-[#d4f24a]/10 px-2 py-1 text-[9px] uppercase text-[#e2f58a]">Featured player</span>}{event.recipientRole === 'featured' && <span className="mono mt-2 ml-2 inline-block rounded bg-[#d4f24a]/10 px-2 py-1 text-[9px] uppercase text-[#e2f58a]">Receiver is featured player</span>}</div><span className="mono shrink-0 text-[10px] text-[#83968a]">{Math.round(event.confidence * 100)}%</span></div>)}</div> : <div className="px-5 py-8 text-center text-xs text-[#83968a]">{job.status === 'failed' ? 'Event analysis did not complete.' : 'Event detections will appear as analysis progresses.'}</div>}
-          </section>
-          <section className="panel overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">Commentary</p><h2 className="display text-2xl font-bold">What the commentator says</h2></div><span className="mono text-[10px] text-[#8fa294]">{job.segments.length} LINES</span></div>
-            {job.segments.length ? <div className="divide-y divide-[#22362b]">{job.segments.map((seg, i) => <div key={`${seg.startSeconds}-${i}`} data-testid={`segment-${i}`} className="flex gap-4 px-5 py-4"><span className="mono mt-0.5 shrink-0 text-xs text-[#d4f24a]">{formatDuration(seg.startSeconds)}</span><div className="min-w-0 flex-1"><p className="text-sm leading-6 text-[#eef0e2]">“{seg.spokenText}”</p><p className="mono mt-2 text-[9px] uppercase tracking-wider text-[#83968a]">{seg.delivery} · {seg.targetDurationSeconds}s target</p></div></div>)}</div> : <div className="px-5 py-8 text-center text-xs text-[#83968a]">{job.status === 'failed' ? 'No commentary segments were generated.' : 'Commentary will appear here once it is ready.'}</div>}
-          </section>
-        </div>
-        <aside className="space-y-5">
-          <section className="panel overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">Your video</p><h2 className="display text-2xl font-bold">Watch</h2></div><Clapperboard size={17} className="text-[#d4f24a]" /></div>
-            <div className="relative aspect-video overflow-hidden bg-[#08110c]">
-              {job.resultVideoUrl ? <video data-testid="video-result" src={job.resultVideoUrl} controls playsInline className="h-full w-full object-contain" /> : <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(ellipse_at_50%_90%,rgba(201,226,41,.13),transparent_60%),linear-gradient(140deg,#171b1d,#0d0f13_65%)]">
-                <div className="absolute inset-0 opacity-25" style={{ backgroundImage: 'linear-gradient(transparent 49%,rgba(255,255,255,.12) 50%,transparent 51%),linear-gradient(90deg,transparent 49%,rgba(255,255,255,.12) 50%,transparent 51%)', backgroundSize: '44px 44px' }} />
-                <div className="relative text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-[#d4f24a]/40 bg-[#d4f24a]/10 text-[#d4f24a]">{job.status === 'completed' ? <Play size={19} fill="currentColor" /> : <LoaderCircle size={19} className={job.status === 'processing' || job.status === 'queued' ? 'animate-spin' : ''} />}</div><p className="display mt-3 text-2xl font-bold">{job.status === 'completed' ? 'Preview unavailable' : job.status === 'failed' ? 'Something went wrong' : 'Being made'}</p><p className="mt-1 text-[10px] text-[#9096a0]">{job.status === 'completed' ? 'No result video URL was returned.' : `${job.progress}% · ${job.stage}`}</p></div>
-              </div>}
-            </div>
-            <div className="grid grid-cols-3 divide-x divide-[#22362b] border-t border-[#22362b]">
-              <Meta label="Duration" value={formatDuration(job.durationSeconds)} /><Meta label="Resolution" value={job.width && job.height ? `${job.width}×${job.height}` : '—'} /><Meta label="Frame rate" value={job.frameRate ? `${job.frameRate} fps` : '—'} />
-            </div>
-            {job.resultVideoUrl && <a href={job.resultVideoUrl} download className="btn-secondary flex h-11 items-center justify-center gap-2 border-t border-[#22362b] text-xs font-bold"><ArrowDownToLine size={15} /> Download video</a>}
-          </section>
-          <section className="panel p-5">
-            <p className="eyebrow">Clip details</p>
-            <div className="mt-4 space-y-3">
-              <DetailLine label="Story focus" value={job.focusMode === 'team' ? 'Whole team' : 'Player spotlight'} />
-              {job.focusMode === 'player' && <DetailLine label="Featured player" value={job.playerName || 'Not specified'} />}
-              {job.focusMode === 'player' && job.playerRole && job.playerRole !== 'unspecified' && <DetailLine label="Player role" value={job.playerRole} />}
-              {job.focusMode === 'player' && job.playerCue && <DetailLine label="How to spot them" value={job.playerCue} />}
-              <DetailLine label="Team" value={job.teamName || 'Not specified'} />
-              {job.focusNote && <DetailLine label="Requested focus" value={job.focusNote} />}
-              <DetailLine label="Voice" value={job.voiceName} />
-              <DetailLine label="Style" value={personalityLabel(job.personality)} />
-              <DetailLine label="Clip length" value={formatDuration(job.durationSeconds)} />
-              <DetailLine label="Last updated" value={Number.isNaN(new Date(job.updatedAt).getTime()) ? '—' : new Date(job.updatedAt).toLocaleTimeString()} />
-            </div>
-          </section>
-          {voicesQuery.isError && <InlineError message={`Voices unavailable: ${friendlyError(voicesQuery.error)}`} />}
-        </aside>
+      <div className="mx-auto mt-6 max-w-4xl space-y-5">
+        {job.status !== 'completed' && <section className="panel overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">Making your video</p><h2 className="display text-2xl font-bold">{job.status === 'failed' ? 'Needs another try' : 'Almost ready'}</h2></div><StatusTag status={job.status} /></div>
+          <div className="p-5">
+            <div className="flex items-end justify-between"><span className="display text-5xl font-bold">{job.progress}<span className="text-2xl text-[#83968a]">%</span></span><span className="mono text-[10px] uppercase text-[#9fb0a4]">{job.stage}</span></div>
+            <div className="meter mt-3 h-2 overflow-hidden rounded-full"><span className="block h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(0, Math.min(job.progress, 100))}%` }} /></div>
+            {job.errorMessage && <div className="mt-4"><InlineError message={job.errorMessage} /></div>}
+          </div>
+        </section>}
+        <section className="panel overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">{job.status === 'completed' ? 'Your finished commentary' : 'Your video'}</p><h2 className="display text-2xl font-bold">{job.status === 'completed' ? 'Ready to watch' : 'Preview'}</h2></div><Clapperboard size={17} className="text-[#d4f24a]" /></div>
+          <div className="flex max-h-[80svh] min-h-[220px] justify-center overflow-hidden bg-[#050806]">
+            {job.resultVideoUrl ? <video data-testid="video-result" src={job.resultVideoUrl} controls playsInline className="max-h-[80svh] max-w-full object-contain" /> : <div className="relative grid min-h-[220px] w-full place-items-center bg-[radial-gradient(ellipse_at_50%_90%,rgba(201,226,41,.13),transparent_60%),linear-gradient(140deg,#171b1d,#0d0f13_65%)]">
+              <div className="absolute inset-0 opacity-25" style={{ backgroundImage: 'linear-gradient(transparent 49%,rgba(255,255,255,.12) 50%,transparent 51%),linear-gradient(90deg,transparent 49%,rgba(255,255,255,.12) 50%,transparent 51%)', backgroundSize: '44px 44px' }} />
+              <div className="relative text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-[#d4f24a]/40 bg-[#d4f24a]/10 text-[#d4f24a]">{job.status === 'failed' ? <RefreshCw size={19} /> : <LoaderCircle size={19} className="animate-spin" />}</div><p className="display mt-3 text-2xl font-bold">{job.status === 'failed' ? 'Something went wrong' : 'Being made'}</p><p className="mt-1 text-[10px] text-[#9096a0]">{job.progress}% · {job.stage}</p></div>
+            </div>}
+          </div>
+          <div className="grid grid-cols-3 divide-x divide-[#22362b] border-t border-[#22362b]">
+            <Meta label="Duration" value={formatDuration(job.durationSeconds)} /><Meta label="Resolution" value={job.width && job.height ? `${job.width}×${job.height}` : '—'} /><Meta label="Frame rate" value={job.frameRate ? `${job.frameRate} fps` : '—'} />
+          </div>
+          {job.resultVideoUrl && <a href={job.resultVideoUrl} download className="btn-secondary flex h-12 items-center justify-center gap-2 border-t border-[#22362b] text-sm font-bold"><ArrowDownToLine size={17} /> Download video</a>}
+        </section>
+        {voicesQuery.isError && <InlineError message={`Voices unavailable: ${friendlyError(voicesQuery.error)}`} />}
       </div>
     </main>
   </div>;
 }
 function Meta({ label, value }: { label: string; value: string }) { return <div className="px-3 py-3 text-center"><p className="eyebrow text-[8px]">{label}</p><p className="mono mt-1 text-[11px]">{value}</p></div>; }
-function DetailLine({ label, value }: { label: string; value: string }) { return <div className="flex items-center justify-between gap-4 text-xs"><span className="text-[#83968a]">{label}</span><span className="max-w-[65%] truncate text-right font-semibold text-[#eef0e2]">{value}</span></div>; }
-
 function Router() {
   const { isLoading, isAuthenticated } = useAuth();
   if (isLoading) return <main className="shell min-h-[100dvh] p-5"><div className="mx-auto max-w-6xl"><div className="h-[70px] animate-pulse border-b border-[#22362b]" /><div className="mt-10 h-24 w-2/3 animate-pulse rounded bg-[#16261c]" /><div className="mt-8 grid gap-4 sm:grid-cols-4"><div className="h-24 animate-pulse rounded-xl bg-[#132219]" /><div className="h-24 animate-pulse rounded-xl bg-[#132219]" /><div className="h-24 animate-pulse rounded-xl bg-[#132219]" /><div className="h-24 animate-pulse rounded-xl bg-[#132219]" /></div></div></main>;
