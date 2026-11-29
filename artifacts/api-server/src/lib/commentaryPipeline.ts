@@ -22,6 +22,7 @@ import { BROADCAST_VOICE_VERSION, planCrowdReactionCues } from "./broadcastAudio
 import { compactGoalPhrases, goalCry, hasCelebratoryGoalCall } from "./goalPerformance";
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import { fitAdaptiveVoiceTracks } from "./adaptiveVoiceTracks";
+import { simpleCommentaryEnabled, voiceSimpleLines, writeCommentaryFromVideo } from "./simpleCommentary";
 import { commentaryLanguage, type CommentaryLanguage } from "./commentaryLanguage";
 import {
   analyzeFootballFrames,
@@ -397,7 +398,19 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
 
     if (loaded.job.stage === "commentary" || loaded.job.segments.length === 0) {
       await assertJobStillProcessing(jobId);
-      const segments = await generateCommentarySegments({
+      // SIMPLE MODE: the AI watches the clip and writes the commentary itself.
+      const segments = simpleCommentaryEnabled() ? await writeCommentaryFromVideo({
+        videoPath: sourcePath,
+        workDir,
+        durationSeconds: loaded.upload.durationSeconds,
+        personality: loaded.job.personality as "professional" | "epic" | "hilarious" | "savage",
+        focusMode,
+        playerName: loaded.job.playerName,
+        teamName: loaded.job.teamName,
+        language: commentaryLanguage(loaded.job.language),
+        voiceId: loaded.job.voiceId,
+        focusNote: loaded.job.focusNote,
+      }) : await generateCommentarySegments({
         language: commentaryLanguage(loaded.job.language),
         voiceId: loaded.job.voiceId,
         events: commentaryEvents(loaded.job.events),
@@ -439,7 +452,21 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
       );
       if (!voice) throw new Error("ELEVENLABS_VOICE_NOT_AVAILABLE");
 
-      const audioTracks = await makeAudioTracks({
+      const personality = loaded.job.personality as "professional" | "epic" | "hilarious" | "savage";
+      const language = commentaryLanguage(loaded.job.language);
+      const audioTracks = simpleCommentaryEnabled() ? await voiceSimpleLines({
+        segments: loaded.job.segments,
+        clipDuration: loaded.upload.durationSeconds,
+        workDir,
+        probeDuration: probeAudioDuration,
+        speak: async (segment) => {
+          await assertClaimActive(claim);
+          return generateSpeech({
+            voiceId: loaded.job.voiceId, text: segment.spokenText, personality,
+            delivery: segment.delivery, language,
+          });
+        },
+      }) : await makeAudioTracks({
         language: commentaryLanguage(loaded.job.language),
         jobId,
         workDir,

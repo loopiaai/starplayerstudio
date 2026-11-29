@@ -7,6 +7,10 @@
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --prepare
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --generate
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --review
+ *
+ * SIMPLE MODE sample (after --prepare): the AI watches the clip, writes the
+ * commentary, ElevenLabs voices it, crowd underneath. Saves the exact script.
+ * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --simple
  */
 import assert from "node:assert/strict";
 import { build } from "esbuild";
@@ -40,6 +44,8 @@ export { commentaryEvents } from './src/lib/commentaryPipeline.ts';
 export { suppliedNames, mentionsName } from './src/lib/commentaryPersonalisation.ts';
 export { mixNarrationIntoVideo, extractFrames, probeVideo, probeAudioDuration } from './src/lib/mediaTools.ts';
 export { planCrowdReactionCues } from './src/lib/broadcastAudio.ts';
+export { writeCommentaryFromVideo, voiceSimpleLines } from './src/lib/simpleCommentary.ts';
+export { generateSpeech } from './src/lib/commentaryAi.ts';
 export { resilientCall } from './src/lib/providerResilience.ts';
 export { ai } from '@workspace/integrations-gemini-ai';`,
     resolveDir: root,
@@ -147,6 +153,37 @@ if (process.argv.includes("--generate")) {
   });
   console.log(JSON.stringify({ stage: "generated", outputPath: path.relative(workspace, outputPath),
     speechRatio: speechSeconds / metadata.durationSeconds, longestGapSeconds }));
+}
+if (process.argv.includes("--simple")) {
+  const simpleDir = path.join(out, "simple");
+  await mkdir(simpleDir, { recursive: true });
+  const segments = await stage("simple-script", () => runtime.writeCommentaryFromVideo({
+    videoPath: sourcePath, workDir: simpleDir, durationSeconds: metadata.durationSeconds,
+    personality: input.personality, focusMode: input.subject.focusMode,
+    playerName: input.subject.playerName, teamName: input.subject.teamName,
+    language: input.language, voiceId: input.voiceId, focusNote: input.subject.focusNote ?? null,
+  }));
+  console.log(JSON.stringify({ stage: "simple-script", lines: segments.map(s => `${s.startSeconds.toFixed(2)}s ${s.spokenText}`) }));
+  const tracks = await stage("simple-tracks", () => runtime.voiceSimpleLines({
+    segments, clipDuration: metadata.durationSeconds, workDir: simpleDir,
+    probeDuration: runtime.probeAudioDuration,
+    speak: segment => runtime.generateSpeech({ voiceId: input.voiceId, text: segment.spokenText,
+      personality: input.personality, delivery: segment.delivery, language: input.language }),
+  }));
+  const events = await exists(path.join(out, "events.json")) ? await read("events") : [];
+  const outputPath = path.join(out, "commentary-simple.mp4");
+  if (!(await exists(outputPath))) {
+    await runtime.mixNarrationIntoVideo({
+      videoPath: sourcePath, audioTracks: tracks, outputPath,
+      durationSeconds: metadata.durationSeconds, hasAudio: metadata.hasAudio,
+      ambiencePath: path.join(root, "assets/audio/stadium-crowd-loop.mp3"),
+      reactionTracks: runtime.planCrowdReactionCues(events, metadata.durationSeconds)
+        .map(cue => ({ ...cue, path: path.join(root, "assets/audio/crowd-reaction.mp3") })),
+    });
+  }
+  console.log(JSON.stringify({ stage: "simple-done", outputPath: path.relative(workspace, outputPath),
+    spoken: tracks.map(t => `${t.startSeconds.toFixed(2)}s ${t.segment.spokenText}`),
+    droppedLines: segments.length - tracks.length }));
 }
 if (process.argv.includes("--review")) {
   const report = await stage("listening", async () => {
