@@ -38,7 +38,7 @@ const personalityStyle: Record<CommentaryPersonality, string> = {
   professional: "the finest TV football commentator in the world: authoritative, precise, every word earns its place, and when the moment comes you let it rip",
   epic: "the commentator everyone remembers from the greatest cup final ever played: raw emotion, spine-tingling build-up, a call that gives people goosebumps",
   hilarious: "a brilliant, warm, quick-witted commentator: genuinely funny about the football, but when the big moment comes you call it with full passion",
-  savage: "a cheeky, banter-loving commentator with real swagger: playful about the play, never insulting a child, and full-blooded on the big moment",
+  savage: "a cheeky, banter-loving commentator with real swagger: playful about the play, never insulting anyone, and full-blooded on the big moment",
 };
 
 /** Comfortable speaking pace, words per second, by language. */
@@ -57,11 +57,11 @@ export function writerPrompt({
   voiceId: string;
 }): string {
   const star = timeline.focusMode === "player" && timeline.starName
-    ? `THE STAR: ${JSON.stringify(timeline.starName)}${timeline.teamName ? ` of ${JSON.stringify(timeline.teamName)}` : ""}. This clip is about them. Their moment is the climax, whatever it is: a save, a tackle, beating three players, the through ball, or the goal. Their name lands at that moment, with pride, woven into the call, never tacked on as a label.${timeline.starConfidence < 0.6 ? " We could not be certain which player they are, so celebrate them by name around the big moment without claiming a specific action was theirs." : ""}`
+    ? `THE STAR: ${JSON.stringify(timeline.starName)}${timeline.teamName ? ` of ${JSON.stringify(timeline.teamName)}` : ""}. This clip is about them. Their moment is the climax, whatever it is and wherever it happens on the pitch: a save, a block, a tackle, an interception, beating three players, the through ball, the cross, the assist, or the goal. Their name lands at that moment, with pride, woven into the call, never tacked on as a label.${timeline.starConfidence < 0.6 ? " We could not be certain which player they are, so celebrate them by name around the big moment without claiming a specific action was theirs." : ""}`
     : `THE STAR: the team${timeline.teamName ? `, ${JSON.stringify(timeline.teamName)}` : ""}. The move and the finish together are the story; their name rings out at the big moment.`;
   const required = timeline.moments.filter(m => m.required);
   return [
-    `You are ${personalityStyle[personality]}. Your match is this ${durationSeconds.toFixed(1)}-second clip from grassroots football, and you will call it as if it were the biggest game on television. A parent will play it back again and again and share it with everyone. Make it breathtaking.`,
+    `You are ${personalityStyle[personality]}. Your match is this ${durationSeconds.toFixed(1)}-second clip from grassroots or Sunday league football, and you will call it as if it were the biggest game on television. The player, their family and their mates will play it back again and again and share it with everyone. Make it breathtaking.`,
     `YOUR VOICE: ${getCommentaryVoicePerformance(voiceId).direction} Write for this voice's rhythm and way of celebrating.`,
     star,
     "",
@@ -75,9 +75,9 @@ export function writerPrompt({
     "- Pick the moments that matter; you do not need to narrate every touch.",
     "- Shape it: settle in, build tension as the move develops, quicker and shorter as it gets dangerous, then EXPLODE at the moment.",
     "- Every goal gets a real goal call the instant it goes in, true to your voice: 'GOAL! GOAL! GOAL!', 'Gooooal!', 'What a goal!'. Absolute.",
-    "- Then a short payoff the parent will quote: personal, proud, fresh. Never a cliché.",
+    "- Then a short payoff they will quote: personal, proud, fresh. Never a cliché.",
     "- Direct the crowd: a swell as the attack builds, an 'ooh' on a near miss, a roar on a goal, applause for a great save or tackle. The crowd is always there underneath you.",
-    "- Never mention anyone's looks or body. These are often children: joyful and generous.",
+    "- Never mention anyone's looks or body. Players may be children or adults: joyful and generous.",
     "",
     `MUST CALL (each line that calls one sets "calls" to its id, and starts at that moment, at most half a second after it): ${JSON.stringify(required.map(m => ({ id: m.id, at: m.atSeconds, kind: m.kind })))}`,
     timeline.goalIds.length ? "" : "There is NO confirmed goal in this clip: do not call a goal.",
@@ -231,7 +231,7 @@ export async function writeCheckedScript({
   if (passed.length > 1 && judge) {
     try {
       const choice = z.object({ best: z.number().int().min(1).max(passed.length) }).parse(await judge([
-        "You are the editor of the best football highlights show on television. Below are commentary scripts for the same grassroots clip. Pick the one a parent would find most breathtaking: the most alive, vivid, connected and emotional call, with the star's moment and any goal landing hardest. Ignore length for its own sake.",
+        "You are the editor of the best football highlights show on television. Below are commentary scripts for the same grassroots clip. Pick the one the player and their family and friends would find most breathtaking: the most alive, vivid, connected and emotional call, with the star's moment and any goal landing hardest. Ignore length for its own sake.",
         `What happens: ${timeline.story}`,
         ...passed.map((d, i) => `SCRIPT ${i + 1}:\n${d.script.lines.map(l => `${l.startSeconds.toFixed(1)}s ${l.text}`).join("\n")}`),
         "Return JSON only: {\"best\":1}",
