@@ -1,6 +1,6 @@
 - [Private media storage](phase-one-storage.md) — signed-transfer compatibility, immutable validated sources, and the separate real-clip/phone verification gate.
-- [Voice timing & Shotstack ingest](voice-timing-and-render.md) — slot = gap to next line; speed-up/shorten/drop, never fail; Shotstack gets video via Ingest upload.
-- [Premium commentary](premium-commentary.md) — paid-clip quality requires convincing football voices, continuous crowd and spoken names; render success is not quality approval.
+- [Voice timing & Shotstack ingest](voice-timing-and-render.md) — measured reflow preserves essential calls; Shotstack receives mixed video through Ingest.
+- [Premium commentary](premium-commentary.md) — approved listening references; line-by-line customer speech, one-take comparison-only; render success is not quality approval.
 - [Product brand and audience](product-brand.md) — Star Player AI is adult-operated; children may appear in clips but must not use the app directly.
 - [One-time clip pricing](one-time-clip-pricing.md) — £2.49 covers one commentary output; extra variations need a separate price.
 - [Stripe connector authentication](stripe-connector.md) — a ready connection may expose authenticated API access without a raw secret; preserve webhook signature verification.

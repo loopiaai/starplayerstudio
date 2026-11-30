@@ -7,7 +7,13 @@ The user listened to the Toby Player Spotlight and Nathaniel Whole Team pilot ou
 
 **Why:** This is direct customer-quality feedback, not an automated-check result or an inference from successful rendering.
 
-**How to apply:** Compare subsequent outputs against these references before changing the creative approach. This acceptance does not prove every voice, language or type of footage works, and is not approval to implement a new default.
+**How to apply:** Compare subsequent outputs against these references before changing the creative approach. This acceptance does not prove every voice, language or type of footage works.
+
+The user locked line-by-line speech as the customer release path. Repaired continuous-take speech is comparison-only until it matches the accepted quality.
+
+**Why:** The user approved the line-by-line samples and explicitly separated the release path from the experimental comparison.
+
+**How to apply:** Keep the original approved outputs, use fresh comparison folders, and report actual audio method, silent pieces, omissions and audible-content checks separately. Do not change the creative prompts, analysis or crowd mix during this correction.
 
 The paid product is premium live commentary with dramatic, voice-appropriate goal celebrations and continuous background crowd sound for shareable 10–30 second family football clips. The intended customers include fathers and uncles uploading weekend clips for social media and WhatsApp. The user explicitly rejected instructions that unnecessarily reduce narration or reserve silent stretches for the crowd.
 
