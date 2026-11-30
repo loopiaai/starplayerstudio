@@ -29,6 +29,7 @@ import {
 } from "./premiumTimeline";
 import { crowdKinds, scriptToSegments, writeCheckedScript, writerPrompt, type CrowdKind } from "./premiumWriter";
 import { logger } from "./logger";
+import { listenPrompt, listenSchema, listenVerdict, mustCallsFrom, reviewCopy } from "./premiumListen";
 
 const execFileAsync = promisify(execFile);
 
@@ -205,8 +206,18 @@ export function placeLines(
 
 export type SimpleTrack = { path: string; startSeconds: number; segment: CommentarySegment };
 
+/**
+ * One continuous take passes only if every must-call line survived and its
+ * speech starts on its moment (the piece may begin with a short breath).
+ */
+export function oneTakeKeepsMustCalls(segments: CommentarySegment[], tracks: SimpleTrack[]): boolean {
+  return segments.filter(isRequired).every(segment => tracks.some(track =>
+    track.segment.delivery === segment.delivery &&
+    Math.abs(track.startSeconds - segment.startSeconds) <= 0.35));
+}
+
 export async function voiceSimpleLines({
-  segments, clipDuration, workDir, speak, probeDuration, changeTempo, onReport,
+  segments, clipDuration, workDir, speak, probeDuration, changeTempo, oneTake, onReport,
 }: {
   segments: CommentarySegment[];
   clipDuration: number;
@@ -214,8 +225,23 @@ export async function voiceSimpleLines({
   speak: (segment: CommentarySegment) => Promise<Buffer>;
   probeDuration: (filePath: string) => Promise<number>;
   changeTempo: (input: string, output: string, factor: number) => Promise<void>;
+  /** Preferred: the whole call as one continuous performance. Null = not placeable. */
+  oneTake?: () => Promise<SimpleTrack[] | null>;
   onReport?: (report: Record<string, unknown>) => void;
 }): Promise<SimpleTrack[]> {
+  if (oneTake) {
+    try {
+      const tracks = await oneTake();
+      if (tracks && oneTakeKeepsMustCalls(segments, tracks)) {
+        onReport?.({ stage: "voice", method: "one-take", lines: segments.length, kept: tracks.length });
+        return tracks;
+      }
+      onReport?.({ stage: "voice", method: "one-take", outcome: tracks ? "must_call_moved" : "not_placeable" });
+    } catch (error) {
+      onReport?.({ stage: "voice", method: "one-take", outcome: "failed",
+        errorName: error instanceof Error ? error.name : "UnknownError" });
+    }
+  }
   const measured: Array<{ segment: CommentarySegment; duration: number; path: string }> = [];
   for (const [index, segment] of segments.entries()) {
     const filePath = path.join(workDir, `premium-line-${index}.mp3`);
@@ -241,7 +267,7 @@ export async function voiceSimpleLines({
       throw new Error("PREMIUM_REQUIRED_CALL_MISSING_FROM_AUDIO");
     }
   }
-  onReport?.({ stage: "voice", lines: segments.length, kept: tracks.length,
+  onReport?.({ stage: "voice", method: "per-line", lines: segments.length, kept: tracks.length,
     left_out: segments.length - tracks.length, tempos: placed.map(p => p.tempo) });
   if (!tracks.length) throw new Error("VOICE_NO_LINES_FIT");
   return tracks;
@@ -295,4 +321,24 @@ export function crowdCuesFromTracks(
     })
     .sort((a, b) => a.startSeconds - b.startSeconds)
     .slice(0, 8);
+}
+
+// ----------------------------------------------------------------- LISTEN
+
+/**
+ * The video model watches and listens to the finished mix. Returns the
+ * verdict, or null if the check itself is unavailable (a provider outage
+ * must not fail a paid clip that already passed every other check).
+ */
+export async function listenToFinishedClip(
+  videoPath: string, workDir: string, tracks: Array<{ startSeconds: number; segment: CommentarySegment }>,
+): Promise<{ pass: boolean; problems: string[]; transcript: string } | null> {
+  try {
+    const mustCalls = mustCallsFrom(tracks);
+    const result = listenSchema.parse(await askGemini(listenPrompt(mustCalls), await reviewCopy(videoPath, workDir), 0));
+    return { ...listenVerdict(result, mustCalls), transcript: result.transcript };
+  } catch (error) {
+    logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Listening check unavailable");
+    return null;
+  }
 }

@@ -21,9 +21,12 @@ const stubs = {
   "./commentaryStorage": noopExports(["ensureLocalPrivateSource", "deletePrivateObject", "privateObjectExists", "uploadLocalFileToPrivateStorage"]),
   "./shotstack": noopExports(["deleteShotstackSource", "downloadShotstackOutput", "renderWithShotstack", "uploadSourceToShotstack"]),
   "./footballAnalysis": "export const RELAXED_EVENT_CONFIDENCE=0.35;",
-  "./simpleCommentary": noopExports(["crowdCuesFromTracks", "simpleCommentaryEnabled", "voiceSimpleLines", "writeCommentaryFromVideo"]),
+  "./simpleCommentary": noopExports(["crowdCuesFromTracks", "listenToFinishedClip", "simpleCommentaryEnabled", "voiceSimpleLines", "writeCommentaryFromVideo"]),
+  "./oneTakeVoice": noopExports(["oneTakeVoiceEnabled", "renderOneTakeVoice"]),
+  "./premiumListen": noopExports(["premiumListenEnabled"]),
   "./commentaryAi": `
     ${noopExports(["analyzeFootballFrames", "generateCommentarySegments", "listAvailableVoices"])}
+    export const generateSpeechWithTimestamps = async () => { throw new Error("one-take not stubbed"); };
     export const generateSpeech = async ({text}) => {
       const state = globalThis.__premiumFit;
       state.syntheses++;

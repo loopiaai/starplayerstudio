@@ -44,7 +44,9 @@ export { commentaryEvents } from './src/lib/commentaryPipeline.ts';
 export { suppliedNames, mentionsName } from './src/lib/commentaryPersonalisation.ts';
 export { mixNarrationIntoVideo, extractFrames, probeVideo, probeAudioDuration, changeAudioTempo } from './src/lib/mediaTools.ts';
 export { planCrowdReactionCues } from './src/lib/broadcastAudio.ts';
-export { writeCommentaryFromVideo, voiceSimpleLines, crowdCuesFromTracks } from './src/lib/simpleCommentary.ts';
+export { writeCommentaryFromVideo, voiceSimpleLines, crowdCuesFromTracks, listenToFinishedClip } from './src/lib/simpleCommentary.ts';
+export { renderOneTakeVoice } from './src/lib/oneTakeVoice.ts';
+export { generateSpeechWithTimestamps } from './src/lib/commentaryAi.ts';
 export { crowdSoundPath } from './src/lib/serverAssets.ts';
 export { generateSpeech } from './src/lib/commentaryAi.ts';
 export { resilientCall } from './src/lib/providerResilience.ts';
@@ -178,6 +180,13 @@ if (process.argv.includes("--simple")) {
   const tracks = await stage("simple-tracks", () => runtime.voiceSimpleLines({
     segments, clipDuration: metadata.durationSeconds, workDir: simpleDir,
     probeDuration: runtime.probeAudioDuration, changeTempo: runtime.changeAudioTempo,
+    oneTake: () => runtime.renderOneTakeVoice({
+      language: input.language, workDir: simpleDir, segments, voiceId: input.voiceId,
+      personality: input.personality, clipDuration: metadata.durationSeconds,
+      requiredNames: runtime.suppliedNames(input.subject.playerName, input.subject.teamName),
+      synthesize: runtime.generateSpeechWithTimestamps, probeDuration: runtime.probeAudioDuration,
+      onPlan: details => console.log(JSON.stringify({ oneTake: details })),
+    }),
     onReport: report => console.log(JSON.stringify(report)),
     speak: segment => runtime.generateSpeech({ voiceId: input.voiceId, text: segment.spokenText,
       personality: input.personality, delivery: segment.delivery, language: input.language }),
@@ -194,7 +203,10 @@ if (process.argv.includes("--simple")) {
       reactionTracks: cues.map(cue => ({ ...cue, path: runtime.crowdSoundPath(cue.kind) })),
     });
   }
+  const listen = await stage("simple-listen", () => runtime.listenToFinishedClip(outputPath, simpleDir, tracks));
+  console.log(JSON.stringify({ stage: "listening-check", ...listen }));
   await save("simple-result", {
+    listeningCheck: listen,
     outputPath: path.relative(workspace, outputPath),
     spoken: tracks.map(t => ({ at: t.startSeconds, seconds: t.segment.targetDurationSeconds, text: t.segment.spokenText,
       mustCall: /must=/.test(t.segment.delivery) })),

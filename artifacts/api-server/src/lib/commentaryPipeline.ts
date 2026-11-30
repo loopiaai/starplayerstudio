@@ -22,12 +22,17 @@ import { BROADCAST_VOICE_VERSION, planCrowdReactionCues } from "./broadcastAudio
 import { compactGoalPhrases, goalCry, hasCelebratoryGoalCall } from "./goalPerformance";
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import { fitAdaptiveVoiceTracks } from "./adaptiveVoiceTracks";
-import { crowdCuesFromTracks, simpleCommentaryEnabled, voiceSimpleLines, writeCommentaryFromVideo } from "./simpleCommentary";
+import {
+  crowdCuesFromTracks, listenToFinishedClip, simpleCommentaryEnabled, voiceSimpleLines, writeCommentaryFromVideo,
+} from "./simpleCommentary";
+import { premiumListenEnabled } from "./premiumListen";
+import { oneTakeVoiceEnabled, renderOneTakeVoice } from "./oneTakeVoice";
 import { commentaryLanguage, type CommentaryLanguage } from "./commentaryLanguage";
 import {
   analyzeFootballFrames,
   generateCommentarySegments,
   generateSpeech,
+  generateSpeechWithTimestamps,
   listAvailableVoices,
   shortenCommentarySegment,
 } from "./commentaryAi";
@@ -86,7 +91,14 @@ const windingDown = new Map<string, Promise<unknown>>();
 export function jobsWindingDown(): string[] {
   return [...windingDown.keys()];
 }
+/** Claiming is serialised; processing runs up to WORKER_CONCURRENCY clips at once. */
 let pollInFlight = false;
+const inFlightAttempts = new Set<string>();
+/** Clips processed at once in this server. Several servers can also run safely (SKIP LOCKED claims). */
+export function workerConcurrency(): number {
+  const value = Number(process.env.WORKER_CONCURRENCY ?? 3);
+  return Number.isInteger(value) && value >= 1 && value <= 32 ? value : 3;
+}
 let cleanupTimer: NodeJS.Timeout | undefined;
 let workerStarting = false;
 let nextRecoveryAt = 0;
@@ -134,7 +146,7 @@ export function startCommentaryWorker(): void {
 }
 
 async function pollForJob(): Promise<void> {
-  if (pollInFlight) return;
+  if (pollInFlight || inFlightAttempts.size >= workerConcurrency()) return;
   pollInFlight = true;
   try {
     // A restart can happen before the old two-minute lease expires. Recover
@@ -165,25 +177,26 @@ async function pollForJob(): Promise<void> {
       FROM candidate
       WHERE job.id = candidate.id
       RETURNING job.id, job.processing_attempts`,
-      [MAX_PROCESSING_ATTEMPTS, jobsWindingDown()],
+      [MAX_PROCESSING_ATTEMPTS, [...jobsWindingDown(), ...inFlightAttempts]],
     );
     const row = claimed.rows[0] as { id: string; processing_attempts: number } | undefined;
     if (!row) return;
     const claim: JobClaim = { jobId: row.id, attempt: row.processing_attempts };
+    inFlightAttempts.add(claim.jobId);
 
     void superviseAttempt(claim)
       .catch((error: unknown) => {
         logger.error({ jobId: claim.jobId, errorName: errorName(error) }, "Commentary attempt supervisor failed");
       })
       .finally(() => {
-        pollInFlight = false;
+        inFlightAttempts.delete(claim.jobId);
       });
-    return;
+    // Fill the remaining slots straight away rather than one per poll tick.
+    if (inFlightAttempts.size < workerConcurrency()) setImmediate(() => { void pollForJob(); });
   } catch (error) {
     logger.error({ errorName: errorName(error) }, "Commentary queue poll failed");
   } finally {
-    if (!pollInFlight) return;
-    if (pollInFlight && !activeJobId) pollInFlight = false;
+    pollInFlight = false;
   }
 }
 
@@ -283,6 +296,14 @@ async function handleJobFailure(claim: JobClaim, error: unknown): Promise<void> 
     },
     "Commentary job failed",
   );
+  if (code === "PREMIUM_LISTEN_RETRY" && claim.attempt < MAX_PROCESSING_ATTEMPTS) {
+    // Not good enough to ship: start again from a fresh script, automatically.
+    await db.update(commentaryJobsTable).set({
+      status: "queued", stage: "commentary", segments: [], leaseExpiresAt: null, updatedAt: new Date(),
+    }).where(claimFilter(claim));
+    logger.warn({ jobId: claim.jobId, attempt: claim.attempt }, "Listening check failed; redoing with a fresh script");
+    return;
+  }
   if (code === "SHOTSTACK_RENDER_FAILED") {
     await db.update(commentaryJobsTable).set({ shotstackRenderId: null })
       .where(claimFilter(claim));
@@ -306,11 +327,8 @@ async function reconcilePayments(): Promise<void> {
   }
 }
 
-let activeJobId: string | null = null;
-
 async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
   const { jobId } = claim;
-  activeJobId = jobId;
   const assertClaimActive = async (active: JobClaim) => {
     if (signal.aborted) throw new Error("JOB_ATTEMPT_DEADLINE");
     await assertClaimActiveInDb(active);
@@ -464,6 +482,17 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         workDir,
         probeDuration: probeAudioDuration,
         changeTempo: changeAudioTempo,
+        oneTake: oneTakeVoiceEnabled() ? async () => {
+          await assertClaimActive(claim);
+          return renderOneTakeVoice({
+            language, workDir, segments: loaded.job.segments, voiceId: loaded.job.voiceId, personality,
+            clipDuration: loaded.upload.durationSeconds,
+            requiredNames: suppliedNames(loaded.job.playerName, loaded.job.teamName),
+            synthesize: generateSpeechWithTimestamps,
+            probeDuration: probeAudioDuration,
+            onPlan: (details) => logger.info({ jobId, ...details }, "Premium one-take voice"),
+          });
+        } : undefined,
         onReport: (report) => logger.info({ jobId, ...report }, "Premium commentary"),
         speak: async (segment) => {
           await assertClaimActive(claim);
@@ -525,6 +554,14 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
           }));
         })(),
       });
+      // LISTEN: the finished mix is checked as a viewer would hear it.
+      if (simpleCommentaryEnabled() && premiumListenEnabled()) {
+        await assertClaimActive(claim);
+        const verdict = await listenToFinishedClip(mixedVideoPath, workDir, audioTracks);
+        logger.info({ jobId, pass: verdict?.pass ?? null, problems: verdict?.problems ?? null,
+          transcript: verdict?.transcript ?? null }, "Premium listening check");
+        if (verdict && !verdict.pass) throw new Error("PREMIUM_LISTEN_RETRY");
+      }
       await updateJob(jobId, {
         segments: audioTracks.map((track) => track.segment),
         voiceName: voice.name,
@@ -621,7 +658,7 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
       await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
     }
   } finally {
-    if (activeJobId === jobId) activeJobId = null;
+    // Nothing to release: in-flight tracking is owned by pollForJob.
   }
 }
 
@@ -1152,7 +1189,7 @@ function safeFailureMessage(error: unknown): string {
   if (code === "SERVER_AUDIO_ASSETS_MISSING") {
     return "Our crowd audio is temporarily unavailable. Your payment is safe; retry shortly at no extra cost.";
   }
-  if (code === "PREMIUM_SCRIPT_CHECK_FAILED" || code.startsWith("PREMIUM_REQUIRED_CALL")) {
+  if (code === "PREMIUM_SCRIPT_CHECK_FAILED" || code.startsWith("PREMIUM_REQUIRED_CALL") || code === "PREMIUM_LISTEN_RETRY") {
     return "We couldn't make this commentary perfect, so we haven't delivered it. Your payment is safe; tap Try again at no extra cost for a fresh take.";
   }
   if (code === "VOICE_NO_LINES_FIT") {

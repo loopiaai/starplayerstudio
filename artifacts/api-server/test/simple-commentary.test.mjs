@@ -17,12 +17,13 @@ const stubs = {
   "@workspace/integrations-anthropic-ai": "export const anthropic = {};",
 };
 await build({
-  entryPoints: ["simpleCommentary", "premiumTimeline", "premiumWriter"].map(n => path.resolve(import.meta.dirname, `../src/lib/${n}.ts`)),
+  entryPoints: ["simpleCommentary", "premiumTimeline", "premiumWriter", "premiumListen"].map(n => path.resolve(import.meta.dirname, `../src/lib/${n}.ts`)),
   outdir: temp, bundle: true, platform: "node", format: "esm", packages: "external",
   plugins: Object.keys(stubs).map(name => stub(name)),
 });
 const load = n => import(pathToFileURL(path.join(temp, `${n}.js`)));
-const { simpleCommentaryEnabled, placeLines, crowdCuesFromTracks, voiceDelivery } = await load("simpleCommentary");
+const { simpleCommentaryEnabled, placeLines, crowdCuesFromTracks, voiceDelivery, oneTakeKeepsMustCalls, voiceSimpleLines } = await load("simpleCommentary");
+const { listenVerdict, mustCallsFrom } = await load("premiumListen");
 const { buildSharedTimeline, disputedGoals, applyGoalCheck } = await load("premiumTimeline");
 const { checkScript, scriptToSegments, writeCheckedScript, writerPrompt } = await load("premiumWriter");
 
@@ -245,4 +246,41 @@ test("second look unavailable or unsure: the goal is kept (never miss a real goa
   applyGoalCheck(t, id, null);
   applyGoalCheck(t, id, { goal: false, atSeconds: 12, confidence: 0.4, whatHappened: "" });
   assert.deepEqual(t.goalIds, [id]);
+});
+
+// ---------- PERFORM: one continuous take first, verified
+
+test("a one-take result that moved a must-call line is rejected", () => {
+  const goal = { startSeconds: 17.5, spokenText: "GOAL!", delivery: "explosive; must=m2", targetDurationSeconds: 2 };
+  assert.equal(oneTakeKeepsMustCalls([goal], [{ path: "x", startSeconds: 17.38, segment: goal }]), true);
+  assert.equal(oneTakeKeepsMustCalls([goal], [{ path: "x", startSeconds: 18.2, segment: goal }]), false);
+  assert.equal(oneTakeKeepsMustCalls([goal], []), false);
+});
+
+test("voice stage uses the one take when it keeps the must-calls, else voices line by line", async () => {
+  const goal = { startSeconds: 4, spokenText: "GOAL!", delivery: "explosive; must=m1", targetDurationSeconds: 1 };
+  const good = await voiceSimpleLines({ segments: [goal], clipDuration: 8, workDir: temp,
+    speak: async () => { throw new Error("should not be called"); }, probeDuration: async () => 1,
+    changeTempo: async () => {}, oneTake: async () => [{ path: "take", startSeconds: 3.9, segment: goal }] });
+  assert.equal(good[0].path, "take");
+  let spoken = 0;
+  const fallback = await voiceSimpleLines({ segments: [goal], clipDuration: 8, workDir: temp,
+    speak: async () => { spoken++; return Buffer.from("x"); }, probeDuration: async () => 1,
+    changeTempo: async () => {}, oneTake: async () => null });
+  assert.equal(spoken, 1);
+  assert.equal(fallback[0].startSeconds, 4);
+});
+
+// ---------- LISTEN: the finished clip is checked before anyone sees it
+
+test("listening verdict: every must-call heard on time, nothing cut off or buried", () => {
+  const tracks = [{ startSeconds: 17.5, segment: { spokenText: "GOAL! Mandy!", delivery: "explosive; must=m2" } }];
+  const calls = mustCallsFrom(tracks);
+  assert.deepEqual(calls.map(c => c.id), ["m2"]);
+  const ok = { transcript: "goal mandy", mustCalls: [{ id: "m2", heardClearly: true, heardAtSeconds: 17.6 }],
+    wordsCutOff: false, voiceBuriedByCrowd: false, contradictsPlay: false, notes: "" };
+  assert.equal(listenVerdict(ok, calls).pass, true);
+  assert.deepEqual(listenVerdict({ ...ok, mustCalls: [] }, calls).problems, ["must-call m2 not heard clearly"]);
+  assert.equal(listenVerdict({ ...ok, voiceBuriedByCrowd: true }, calls).pass, false);
+  assert.equal(listenVerdict({ ...ok, mustCalls: [{ id: "m2", heardClearly: true, heardAtSeconds: 20 }] }, calls).pass, false);
 });

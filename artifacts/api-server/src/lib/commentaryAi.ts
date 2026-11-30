@@ -328,6 +328,64 @@ export async function generateSpeech({
   }, { attempts: 4, timeoutMs: TTS_ATTEMPT_TIMEOUT_MS, onRetry: logRetry("elevenlabs:tts") });
 }
 
+export type SpeechAlignment = {
+  characters: string[];
+  character_start_times_seconds: number[];
+  character_end_times_seconds: number[];
+};
+
+const alignmentSchema = z.object({
+  audio_base64: z.string().min(1),
+  alignment: z.object({
+    characters: z.array(z.string()),
+    character_start_times_seconds: z.array(z.number()),
+    character_end_times_seconds: z.array(z.number()),
+  }),
+});
+
+/**
+ * One continuous take plus character timings (experimental one-take mode).
+ * `text` already carries any inline v3 performance tags.
+ */
+export async function generateSpeechWithTimestamps({
+  voiceId,
+  text,
+  personality,
+  language = "en",
+}: {
+  voiceId: string;
+  text: string;
+  personality: CommentaryPersonality;
+  language?: CommentaryLanguage;
+}): Promise<{ audio: Buffer; alignment: SpeechAlignment }> {
+  const voicePerformance = getCommentaryVoicePerformance(voiceId);
+  const request = broadcastSpeechRequest({
+    text: "",
+    personality,
+    delivery: "",
+    language,
+    goalCallStyle: voicePerformance.goalCallStyle,
+    voiceSpeed: voicePerformance.speed,
+  });
+  // Tags are already placed per phrase inside the take; keep them intact.
+  const body = JSON.stringify({ ...request, text });
+  return resilientCall("elevenlabs:tts-one-take", async (signal) => {
+    const response = await connectors.proxy(
+      "elevenlabs",
+      `/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=mp3_44100_128`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body, signal },
+    );
+    if (!response.ok) {
+      await response.arrayBuffer().catch(() => undefined);
+      throw new ProviderHttpError(`ELEVENLABS_HTTP_${response.status}`, response.status);
+    }
+    const parsed = alignmentSchema.parse(await response.json());
+    const audio = Buffer.from(parsed.audio_base64, "base64");
+    if (audio.length === 0) throw new Error("ELEVENLABS_EMPTY_AUDIO");
+    return { audio, alignment: parsed.alignment };
+  }, { attempts: 3, timeoutMs: 120_000, onRetry: logRetry("elevenlabs:tts-one-take") });
+}
+
 function parseModelJson(text: string): unknown {
   const trimmed = text.trim();
   const withoutFence = trimmed

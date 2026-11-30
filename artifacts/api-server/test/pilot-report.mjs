@@ -39,6 +39,7 @@ for (const entry of await readdir(base, { withFileTypes: true })) {
     draftsPassedFirstTime: drafts ? `${drafts.passed}/${drafts.written}` : "?",
     rewrites: reports.filter(r => r.stage === "rewrite").length,
     linesLeftOut: result?.leftOut?.length ?? "?",
+    listenCheck: result?.listeningCheck ? (result.listeningCheck.pass ? "pass" : result.listeningCheck.problems.join("; ")) : "?",
     nameSpoken: input?.subject?.playerName ? spoken.some(s => s.text.toLowerCase().includes(input.subject.playerName.toLowerCase())) : "n/a",
     aiListen_matchesPlay: review?.commentaryMatchesVisiblePlay ?? "?",
     aiListen_cutOff: review?.cutOffMidWord ?? "?",
