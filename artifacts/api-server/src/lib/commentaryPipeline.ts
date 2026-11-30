@@ -9,7 +9,7 @@ import { and, eq, inArray, lt } from "drizzle-orm";
 import { access, copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { logger } from "./logger";
-import { queueVerifiedPaidCommentaryJobs, refreshPendingCommentaryPayments, refundCommentaryJob } from "./commentaryPayments";
+import { queueVerifiedPaidCommentaryJobs, refreshPendingCommentaryPayments } from "./commentaryPayments";
 import { cleanupExpiredMedia, migrateLegacyMedia } from "./commentaryMediaLifecycle";
 import { mediaExpired } from "./commentaryRetention";
 import {
@@ -297,12 +297,6 @@ async function handleJobFailure(claim: JobClaim, error: unknown): Promise<void> 
     },
     "Commentary job failed",
   );
-  if (code === "NOT_FOOTBALL_REFUND") {
-    // Paid for a clip with no football in it: refund in full, automatically.
-    await refundCommentaryJob(claim.jobId).catch((refundError: unknown) => {
-      logger.error({ jobId: claim.jobId, errorName: errorName(refundError) }, "Automatic refund failed; needs manual refund");
-    });
-  }
   if (code === "SHOTSTACK_RENDER_FAILED") {
     await db.update(commentaryJobsTable).set({ shotstackRenderId: null })
       .where(claimFilter(claim));
@@ -627,7 +621,8 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         resultPath = await downloadShotstackOutput(remoteOutputUrl, jobId, { signal });
         // FINAL CHECK on the exact file the customer will receive.
         if (simpleCommentaryEnabled() && premiumListenEnabled()) {
-          const verdict = await listenToFinishedClip(resultPath, workDir, loaded.job.segments);
+          const verdict = await listenToFinishedClip(resultPath, workDir, loaded.job.segments,
+            suppliedNames(loaded.job.playerName, loaded.job.teamName));
           logger.info({ jobId, pass: verdict?.pass ?? null, problems: verdict?.problems ?? null,
             transcript: verdict?.transcript ?? null }, "Premium final check");
           if (verdict && !verdict.pass) {
@@ -1200,8 +1195,8 @@ function safeFailureMessage(error: unknown): string {
   if (code === "SERVER_AUDIO_ASSETS_MISSING") {
     return "Our crowd audio is temporarily unavailable. Your payment is safe; retry shortly at no extra cost.";
   }
-  if (code === "NOT_FOOTBALL_REFUND") {
-    return "We couldn't find football play in this clip, so we haven't made commentary and you've been refunded in full. Try another clip.";
+  if (code === "NOT_FOOTBALL") {
+    return "We couldn't find football play in this clip, so we couldn't create commentary. Please upload a football clip.";
   }
   if (code === "PREMIUM_SCRIPT_CHECK_FAILED" || code.startsWith("PREMIUM_REQUIRED_CALL") || code === "PREMIUM_FINAL_CHECK_FAILED") {
     return "We couldn't make this commentary perfect, so we haven't delivered it. Your payment is safe; tap Try again at no extra cost for a fresh take.";

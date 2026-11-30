@@ -182,7 +182,7 @@ test("line-by-line placement locks the goal word to the crossing; build-up waits
 
 const alignmentFor = text => { const characters = [...text]; return { characters,
   character_start_times_seconds: characters.map((_, i) => 0.05 + i * 0.05), character_end_times_seconds: characters.map((_, i) => 0.1 + i * 0.05) }; };
-const voiceInput = (segments, overrides = {}) => ({ focusMode: "team", playerName: null, teamName: "Rangers",
+const voiceInput = (segments, overrides = {}) => ({ focusMode: "team", playerName: null, teamName: null,
   segments, events: [], clipDuration: 12, workDir: temp, voiceId: "SOYHLrjzK2X1ezoPC6cr", personality: "epic", language: "en",
   synthesize: async ({ text }) => ({ audio: Buffer.from(text), alignment: alignmentFor(text) }),
   probeDuration: async () => 1, changeTempo: async () => {}, measureLoudness: async () => -12, ...overrides });
@@ -254,4 +254,63 @@ test("final check: essential calls heard in their windows, no early goal, right 
   assert.equal(listenVerdict({ ...ok, mustCalls: ok.mustCalls.slice(1) }, calls).pass, false, "goal call not heard");
   assert.equal(listenVerdict({ ...ok, wrongPlayerCredited: true }, calls).pass, false);
   assert.equal(listenVerdict({ ...ok, voiceBuriedByCrowd: true }, calls).pass, false);
+});
+
+// ---------- Locked fixes after pilot 2
+
+test("Arabic: common goal-cry spellings count; a fragment inside another word never does", () => {
+  const t = timelineFor([moment(5, "goal", { starInvolved: true })], { playerName: "سامي", teamName: "Real Madrid" }).timeline;
+  for (const cry of ["جووووول!", "قووووول!", "هدددف!"]) {
+    assert.deepEqual(checkScript({ lines: [line(0.3, "Real Madrid يهاجم"), line(5, `${cry} سامي!`, "peak")], crowd: [] }, t, 9, "ar"), [], cry);
+  }
+  const fragment = checkScript({ lines: [line(0.3, "Real Madrid يهاجم"), line(5, "يقول المعلق سامي!", "peak")], crowd: [] }, t, 9, "ar");
+  assert(fragment.some(i => /must get a real goal call/.test(i)), "يقول is not a goal call");
+});
+
+test("names stay exactly as the customer typed them (writer instruction)", () => {
+  const { timeline } = timelineFor([moment(5, "goal")], { teamName: "Real Madrid" });
+  assert.match(writerPrompt({ timeline, durationSeconds: 9, personality: "epic", language: "ar", voiceId: "x" }),
+    /exactly as the customer typed them, in their original letters/);
+});
+
+test("a held goal cry is given its extra time in the fit check (planning estimate)", () => {
+  const { timeline } = timelineFor([moment(17, "goal")], { playerName: null, focusMode: "team", teamName: "Real Madrid" });
+  // Rafa (English ~1.48 w/s): 3.84s left after the goal.
+  const script = { lines: [line(0.3, "Real Madrid on the move"), line(17, "Goooal! Real Madrid! Magnificent! What a goal that is!", "peak")], crowd: [] };
+  const issues = checkScript(script, timeline, 20.94, "en", "pPBsFdVmaF5YyUFXSyiK");
+  assert(issues.some(i => /has 9 words/.test(i)), issues.join("\n"));
+});
+
+test("placement failure: the rewrite still gets every line's real duration and the time available", async () => {
+  const goal = seg(17, "Goooal! Real Madrid! Magnificent!", "m1:goal@17.00");
+  const notes = [];
+  await assert.rejects(performCommentary(voiceInput([seg(0.3, "Real Madrid build"), goal], {
+    clipDuration: 20.94, probeDuration: async f => (/line-1/.test(f) ? 6.2 : 1),
+    rewrite: async (_p, reasons) => { notes.push(...reasons); return [seg(0.3, "Real Madrid build"), goal]; } })),
+  /PREMIUM_REQUIRED_CALL_DOES_NOT_FIT/);
+  assert(notes.some(n => /"Goooal! Real Madrid! Magnificent!" took 6\.20s when spoken; it has 3\.89s available before the clip ends/.test(n)), notes.join("\n"));
+});
+
+test("a supplied name that only appeared in a dropped line sends the clip to the rewrite", async () => {
+  const goal = seg(5, "GOAL! Mandy!", "m1:goal@5.00");
+  const payoff = seg(11.5, "Southall Rangers' hero!");
+  const notes = [];
+  await performCommentary(voiceInput([goal, payoff], { playerName: "Mandy", teamName: "Southall Rangers", focusMode: "player",
+    clipDuration: 12, probeDuration: async f => (/line-1/.test(f) ? 3 : 1),
+    rewrite: async (_p, reasons) => { notes.push(...reasons); return [seg(0.3, "Southall Rangers on the attack"), goal]; } }));
+  assert(notes.some(n => /"Southall Rangers" is not in any line that fits/.test(n)), notes.join("\n"));
+});
+
+test("final check: each supplied name must be heard (any pronunciation)", () => {
+  const ok = { transcript: "", mustCalls: [], goalWordHeardAtSeconds: [], wordsCutOff: false, voiceBuriedByCrowd: false,
+    wrongPlayerCredited: false, contradictsPlay: false, notes: "", namesHeard: [{ name: "Real Madrid", heard: true }] };
+  assert.equal(listenVerdict(ok, [], ["Real Madrid"]).pass, true);
+  assert.deepEqual(listenVerdict({ ...ok, namesHeard: [] }, [], ["Real Madrid"]).problems, ['name "Real Madrid" not heard']);
+});
+
+test("rejected scripts are saved in the report for diagnosis", async () => {
+  const reports = [];
+  await assert.rejects(writeCheckedScript({ timeline: goalTimeline(), durationSeconds: 20.94, personality: "epic", language: "en", voiceId: "x",
+    write: async () => ({ lines: [line(0.3, "Rangers, Mandy on the ball")], crowd: [] }), onReport: r => reports.push(r) }));
+  assert(reports.every(r => r.rejectedScript?.lines?.length === 1));
 });

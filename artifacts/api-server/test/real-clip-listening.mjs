@@ -203,7 +203,8 @@ if (process.argv.includes("--simple")) {
   }
   // Production runs this on the Shotstack file; locally the mix is the delivered audio.
   const finalSegments = tracks.map(t => t.segment);
-  const listen = await stage("simple-listen", () => runtime.listenToFinishedClip(outputPath, simpleDir, finalSegments));
+  const listen = await stage("simple-listen", () => runtime.listenToFinishedClip(outputPath, simpleDir, finalSegments,
+    runtime.suppliedNames(input.subject.playerName, input.subject.teamName)));
   await save("simple-report", reports);
   const voiceReports = reports.filter(r => r.stage === "voice");
   const audible = [];

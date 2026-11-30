@@ -4,17 +4,22 @@ import { getCommentaryVoicePerformance, verifiedGoalCall } from "./voiceCatalogu
 import { mentionsName } from "./commentaryPersonalisation";
 import { countWords } from "./voiceTiming";
 
+// Arabic: \b does not work on Arabic letters, so whole-word matching uses
+// letter lookarounds. Accepts هدف/هدددف and جول/قول with repeated و
+// (جووووول, قووووول), but never a fragment inside another word (يقول).
+const AR_WORD_START = "(?<![\\p{L}\\p{M}])";
+const AR_WORD_END = "(?![\\p{L}\\p{M}])";
 const goalWord: Record<CommentaryLanguage, RegExp> = {
   en: /\bgo+a+l+\b/i,
   es: /\bgo+l+\b/i,
   "pt-BR": /\bgo+l+\b/i,
-  ar: /هدف|جو+ل/,
+  ar: new RegExp(`${AR_WORD_START}(?:ه+د+ف+|[جق]و+ل+)${AR_WORD_END}`, "u"),
 };
 const sustainedGoal: Record<CommentaryLanguage, RegExp> = {
   en: /\bgo{3,}a+l+\b/i,
   es: /\bgo{3,}l+\b/i,
   "pt-BR": /\bgo{3,}l+\b/i,
-  ar: /جو{3,}ل/,
+  ar: new RegExp(`${AR_WORD_START}(?:[جق]و{3,}ل+|ه+د{3,}ف+)${AR_WORD_END}`, "u"),
 };
 
 export function goalCry(text: string, language: CommentaryLanguage): string | undefined {
@@ -24,7 +29,7 @@ export function goalCry(text: string, language: CommentaryLanguage): string | un
 /** Both a held cry and rhythmic repeated cries are valid stadium delivery. */
 export function hasCelebratoryGoalCall(text: string, language: CommentaryLanguage): boolean {
   if (sustainedGoal[language].test(text)) return true;
-  const repeated = new RegExp(goalWord[language].source, "gi");
+  const repeated = new RegExp(goalWord[language].source, language === "ar" ? "gu" : "gi");
   return (text.match(repeated)?.length ?? 0) >= 2;
 }
 

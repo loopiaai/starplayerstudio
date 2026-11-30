@@ -42,6 +42,8 @@ const personalityStyle: Record<CommentaryPersonality, string> = {
 };
 
 const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+/** Planning estimate for a held goal cry ("Goooal!", "¡Gooool!", "جووول"). */
+export const HELD_CRY_SECONDS = 1.2;
 
 export function writerPrompt({
   timeline, durationSeconds, personality, language, voiceId,
@@ -77,8 +79,8 @@ export function writerPrompt({
     "",
     `MUST CALL (each line that calls one sets "calls" to its id, and starts at that moment, at most half a second after it): ${JSON.stringify(required.map(m => ({ id: m.id, at: m.atSeconds, kind: m.kind })))}`,
     timeline.goalIds.length ? "" : "There is NO confirmed goal in this clip: do not call a goal.",
-    `TIMING: this commentator speaks at about ${voicePace(voiceId, language)} words per second. A line must finish before the next starts and before ${durationSeconds.toFixed(1)}s, so count your words against the gap. Start within the first second.`,
-    `LANGUAGE: ${languageDirection[language]}`,
+    `TIMING: this commentator speaks at about ${voicePace(voiceId, language)} words per second. A line must finish before the next starts and before ${durationSeconds.toFixed(1)}s, so count your words against the gap; a held goal cry ("Goooal!") takes about ${HELD_CRY_SECONDS} seconds on its own. Start within the first second.`,
+    `LANGUAGE: ${languageDirection[language]} Write the supplied player and team names exactly as the customer typed them, in their original letters (never translated or transliterated).`,
     "",
     "Return JSON only:",
     "{\"lines\":[{\"startSeconds\":0.3,\"text\":\"...\",\"energy\":\"calm|building|peak\",\"calls\":null}],\"crowd\":[{\"atSeconds\":0.0,\"kind\":\"swell|ooh|roar|applause\"}]}",
@@ -91,7 +93,7 @@ const goalExclamation: Record<CommentaryLanguage, RegExp> = {
   en: /\bgo+a+l+\s*!/i,
   es: /\bgo+l+\s*!/i,
   "pt-BR": /\bgo+l+\s*!/i,
-  ar: /(هدف|جو+ل)\s*!/,
+  ar: /(?<![\p{L}\p{M}])(?:ه+د+ف+|[جق]و+ل+)\s*!/u,
 };
 const isGoalCall = (text: string, language: CommentaryLanguage) =>
   hasCelebratoryGoalCall(text, language) || goalExclamation[language].test(text);
@@ -137,8 +139,11 @@ export function checkScript(
   lines.forEach((line, index) => {
     const end = Math.min(lines[index + 1]?.startSeconds ?? durationSeconds, durationSeconds) - 0.1;
     const window = end - line.startSeconds;
+    // A held cry takes far longer than one word: count it as extra time.
+    // This is a planning estimate only; recorded audio decides placement.
+    const heldCry = hasCelebratoryGoalCall(line.text, language) ? HELD_CRY_SECONDS : 0;
     const words = countWords(line.text);
-    const allowance = window * pace + 1;
+    const allowance = Math.max(0, window - heldCry) * pace + 1;
     if (line.startSeconds >= durationSeconds - 0.3) issues.push(`The line at ${line.startSeconds.toFixed(2)}s starts after the clip ends.`);
     else if (words > allowance) {
       issues.push(`The line at ${line.startSeconds.toFixed(2)}s has ${words} words but only ${window.toFixed(1)}s (about ${Math.floor(allowance)} words) before ${index + 1 < lines.length ? "the next line" : "the clip ends"}.`);
@@ -228,10 +233,12 @@ export async function writeCheckedScript({
   ].join("\n");
 
   let draft = await attempt(revision ? rewritePrompt(revision.previous, revision.notes) : prompt);
-  onReport?.({ stage: revision ? "voice-timing-rewrite" : "script", issues: draft?.issues ?? ["unreadable"] });
+  onReport?.({ stage: revision ? "voice-timing-rewrite" : "script", issues: draft?.issues ?? ["unreadable"],
+    ...(draft?.issues.length ? { rejectedScript: draft.script } : {}) });
   if (draft && !draft.issues.length) return draft.script;
   const again = await attempt(rewritePrompt(draft?.script ?? "(unreadable)", draft?.issues ?? ["Return valid JSON in the required shape."]));
-  onReport?.({ stage: "script-rewrite", issues: again?.issues ?? ["unreadable"] });
+  onReport?.({ stage: "script-rewrite", issues: again?.issues ?? ["unreadable"],
+    ...(again?.issues.length ? { rejectedScript: again.script } : {}) });
   if (again && !again.issues.length) return again.script;
   throw new Error("PREMIUM_SCRIPT_CHECK_FAILED");
 }

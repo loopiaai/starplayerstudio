@@ -25,6 +25,7 @@ export const listenSchema = z.object({
   wordsCutOff: z.boolean(),
   voiceBuriedByCrowd: z.boolean(),
   wrongPlayerCredited: z.boolean().default(false),
+  namesHeard: z.array(z.object({ name: z.string(), heard: z.boolean() })).default([]),
   contradictsPlay: z.boolean(),
   notes: z.string().max(1000).default(""),
 });
@@ -38,22 +39,28 @@ export function mustCallsFrom(segments: CommentarySegment[]): MustCall[] {
     .map(match => ({ id: match[1], kind: match[2], atSeconds: Number(match[3]), text: segment.spokenText })));
 }
 
-export function listenPrompt(calls: MustCall[]): string {
+export function listenPrompt(calls: MustCall[], names: string[] = []): string {
   return [
     "Watch and listen to this finished football highlight with commentary, exactly as a viewer would.",
     "Transcribe the commentary you actually hear, and note every second at which the word \"goal\" (or gol/gool/هدف) is shouted.",
     `These essential calls must be heard clearly, close to these times: ${JSON.stringify(calls.map(c => ({ id: c.id, moment: c.kind, at: Number(c.atSeconds.toFixed(2)), line: c.text })))}`,
     "Also judge from what you see and hear: is any word cut off? Is the voice ever buried under the crowd? Is an action credited to the wrong player? Does anything said contradict the play (for example a goal called when the ball did not go in)?",
+    names.length ? `These names must be spoken somewhere in the commentary: ${JSON.stringify(names)}. Judge by how they SOUND: accept any reasonable pronunciation, accent, spelling or transliteration (for example a name said in Arabic or Portuguese).` : "",
     "Excited shouting, long goal cries and accents are good, not faults. Do not invent problems.",
-    "Reply in JSON only: {\"transcript\":\"...\",\"mustCalls\":[{\"id\":\"m1\",\"heardClearly\":true,\"heardAtSeconds\":0.0}],\"goalWordHeardAtSeconds\":[0.0],\"wordsCutOff\":false,\"voiceBuriedByCrowd\":false,\"wrongPlayerCredited\":false,\"contradictsPlay\":false,\"notes\":\"...\"}",
-  ].join("\n");
+    "Reply in JSON only: {\"transcript\":\"...\",\"mustCalls\":[{\"id\":\"m1\",\"heardClearly\":true,\"heardAtSeconds\":0.0}],\"goalWordHeardAtSeconds\":[0.0],\"wordsCutOff\":false,\"voiceBuriedByCrowd\":false,\"wrongPlayerCredited\":false,\"namesHeard\":[{\"name\":\"...\",\"heard\":true}],\"contradictsPlay\":false,\"notes\":\"...\"}",
+  ].filter(Boolean).join("\n");
 }
 
 /** Allowance for the reviewer's own timing imprecision. */
 const HEARD_TOLERANCE = 0.75;
 
-export function listenVerdict(result: ListenResult, calls: MustCall[]): { pass: boolean; problems: string[] } {
+export function listenVerdict(result: ListenResult, calls: MustCall[], names: string[] = []): { pass: boolean; problems: string[] } {
   const problems: string[] = [];
+  for (const name of names) {
+    if (!result.namesHeard.find(n => n.name.trim().toLowerCase() === name.trim().toLowerCase())?.heard) {
+      problems.push(`name ${JSON.stringify(name)} not heard`);
+    }
+  }
   for (const call of calls) {
     const heard = result.mustCalls.find(m => m.id === call.id);
     if (!heard?.heardClearly) { problems.push(`${call.kind} call ${call.id} not heard clearly`); continue; }
