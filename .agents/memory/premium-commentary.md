@@ -3,6 +3,12 @@ name: Premium commentary expectations
 description: User-defined launch quality, personalisation, voice selection and limits on claims about finished clips.
 ---
 
+The user listened to the Toby Player Spotlight and Nathaniel Whole Team pilot outputs and called both “great.” Preserve their sound and performance as accepted listening references.
+
+**Why:** This is direct customer-quality feedback, not an automated-check result or an inference from successful rendering.
+
+**How to apply:** Compare subsequent outputs against these references before changing the creative approach. This acceptance does not prove every voice, language or type of footage works, and is not approval to implement a new default.
+
 The paid product is premium live commentary with dramatic, voice-appropriate goal celebrations and continuous background crowd sound for shareable 10–30 second family football clips. The intended customers include fathers and uncles uploading weekend clips for social media and WhatsApp. The user explicitly rejected instructions that unnecessarily reduce narration or reserve silent stretches for the crowd.
 
 **Why:** The user said that this experience—not merely producing a video—is why adults will pay and return. They described the early commentary as strong, with excessive silence as its main weakness.
