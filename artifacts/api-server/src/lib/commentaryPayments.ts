@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { pool } from "@workspace/db";
 import { getStripeSync, getUncachableStripeClient } from "./stripeClient";
 import { logger } from "./logger";
+import { isGuestUserId } from "./guestSession";
 
 export const COMMENTARY_PRICE_LOOKUP_KEY = "star_player_commentary_249_gbp";
 export const COMMENTARY_PRICE_AMOUNT = 249;
@@ -120,7 +121,9 @@ export function isVerifiedPaidCommentaryCheckout(input: {
     input.expectedLivemode !== null &&
     input.livemode === input.expectedLivemode &&
     metadata.job_id === input.jobId &&
-    metadata.owner_id === input.ownerId &&
+    // The owner at checkout, or the guest who paid for this exact clip and
+    // has since signed up (the clip's ownership moved to their account).
+    (metadata.owner_id === input.ownerId || isGuestUserId(metadata.owner_id as string)) &&
     metadata.upload_id === input.uploadId &&
     metadata.price_lookup_key === COMMENTARY_PRICE_LOOKUP_KEY
   );

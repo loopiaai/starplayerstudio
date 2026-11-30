@@ -163,3 +163,57 @@ async function nonempty(file: string): Promise<boolean> {
 function name(error: unknown): string {
   return error instanceof Error ? error.name : "UnknownError";
 }
+
+/** Unpaid guest uploads are removed after this long. */
+export const GUEST_UNPAID_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Remove guest uploads that were never paid for after 24 hours. Never touches
+ * a paid, queued, processing or completed clip, and defers to the Stripe check
+ * in deleteOwnedJobMedia, which refuses a clip whose payment is confirming.
+ * Then removes empty guest identities older than the retention period.
+ */
+export async function cleanupAbandonedGuestMedia(root: string, now = Date.now()): Promise<void> {
+  const cutoff = new Date(now - GUEST_UNPAID_TTL_MS);
+  const uploads = await db.select({ id: commentaryUploadsTable.id, ownerId: commentaryUploadsTable.ownerId })
+    .from(commentaryUploadsTable)
+    .where(and(
+      sql`${commentaryUploadsTable.ownerId} LIKE 'guest\\_%'`,
+      lt(commentaryUploadsTable.createdAt, cutoff),
+    ));
+  for (const upload of uploads) {
+    try {
+      const jobs = await db.select().from(commentaryJobsTable)
+        .where(eq(commentaryJobsTable.uploadId, upload.id));
+      if (jobs.some(job => job.paidAt !== null || job.status !== "awaiting_payment")) continue;
+      if (jobs.length) {
+        for (const job of jobs) await deleteOwnedJobMedia(job.id, upload.ownerId, root);
+        continue;
+      }
+      await db.transaction(async (tx) => {
+        const [locked] = await tx.select().from(commentaryUploadsTable)
+          .where(eq(commentaryUploadsTable.id, upload.id)).for("update");
+        if (!locked) return;
+        const [anyJob] = await tx.select({ id: commentaryJobsTable.id }).from(commentaryJobsTable)
+          .where(eq(commentaryJobsTable.uploadId, upload.id)).limit(1);
+        if (anyJob) return;
+        if (locked.sourceObjectPath) await deletePrivateObject(locked.sourceObjectPath);
+        await deleteLocal(locked.sourcePath);
+        await tx.delete(commentaryUploadsTable).where(eq(commentaryUploadsTable.id, upload.id));
+      });
+    } catch (error) {
+      logger.warn({ errorName: name(error) }, "Unpaid guest upload removal will be retried");
+    }
+  }
+  try {
+    await db.execute(sql`
+      DELETE FROM users AS u
+      WHERE u.id LIKE 'guest\\_%'
+        AND u.created_at < ${retentionCutoff(now)}
+        AND NOT EXISTS (SELECT 1 FROM commentary_uploads AS cu WHERE cu.owner_id = u.id)
+        AND NOT EXISTS (SELECT 1 FROM commentary_jobs AS cj WHERE cj.owner_id = u.id)
+        AND NOT EXISTS (SELECT 1 FROM commentary_upload_intents AS ci WHERE ci.owner_id = u.id)`);
+  } catch (error) {
+    logger.warn({ errorName: name(error) }, "Empty guest identity removal will be retried");
+  }
+}

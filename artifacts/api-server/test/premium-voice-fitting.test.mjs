@@ -17,7 +17,7 @@ const stubs = {
   "drizzle-orm": noopExports(["and", "eq", "inArray", "lt"]),
   "./logger": "export const logger = { info() {}, warn() {}, error() {} };",
   "./commentaryPayments": noopExports(["queueVerifiedPaidCommentaryJobs", "refreshPendingCommentaryPayments", "refundCommentaryJob"]),
-  "./commentaryMediaLifecycle": noopExports(["cleanupExpiredMedia", "migrateLegacyMedia"]),
+  "./commentaryMediaLifecycle": noopExports(["cleanupAbandonedGuestMedia", "cleanupExpiredMedia", "migrateLegacyMedia"]),
   "./commentaryStorage": noopExports(["ensureLocalPrivateSource", "deletePrivateObject", "privateObjectExists", "uploadLocalFileToPrivateStorage"]),
   "./shotstack": noopExports(["deleteShotstackSource", "downloadShotstackOutput", "renderWithShotstack", "uploadSourceToShotstack"]),
   "./footballAnalysis": "export const RELAXED_EVENT_CONFIDENCE=0.35;",
