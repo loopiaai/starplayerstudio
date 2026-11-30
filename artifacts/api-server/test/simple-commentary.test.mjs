@@ -6,18 +6,35 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 await mkdir(path.resolve(import.meta.dirname, "../.data"), { recursive: true });
-const temp = await mkdtemp(path.resolve(import.meta.dirname, "../.data/simple-commentary-"));
+const temp = await mkdtemp(path.resolve(import.meta.dirname, "../.data/premium-commentary-"));
 after(() => rm(temp, { recursive: true, force: true }));
+const stub = (name, contents) => ({ name, setup(b) {
+  b.onResolve({ filter: new RegExp(`^${name.replace(/[/]/g, "\\/")}$`) }, () => ({ path: name, namespace: "stub" }));
+  b.onLoad({ filter: /.*/, namespace: "stub" }, args => ({ contents: stubs[args.path], loader: "js" }));
+} });
+const stubs = {
+  "@workspace/integrations-gemini-ai": "export const ai = {};",
+  "@workspace/integrations-anthropic-ai": "export const anthropic = {};",
+};
 await build({
-  entryPoints: [path.resolve(import.meta.dirname, "../src/lib/simpleCommentary.ts")],
+  entryPoints: ["simpleCommentary", "premiumTimeline", "premiumWriter"].map(n => path.resolve(import.meta.dirname, `../src/lib/${n}.ts`)),
   outdir: temp, bundle: true, platform: "node", format: "esm", packages: "external",
-  plugins: [{ name: "stub-gemini", setup(b) {
-    b.onResolve({ filter: /^@workspace\/integrations-gemini-ai$/ }, () => ({ path: "gemini", namespace: "stub" }));
-    b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const ai = {};", loader: "js" }));
-  } }],
+  plugins: Object.keys(stubs).map(name => stub(name)),
 });
-const { tidyPerformance, placeLines, premiumCommentaryPrompt, simpleCommentaryEnabled, crowdCuesFromTracks, voiceDelivery } =
-  await import(pathToFileURL(path.join(temp, "simpleCommentary.js")));
+const load = n => import(pathToFileURL(path.join(temp, `${n}.js`)));
+const { simpleCommentaryEnabled, placeLines, crowdCuesFromTracks, voiceDelivery } = await load("simpleCommentary");
+const { buildSharedTimeline } = await load("premiumTimeline");
+const { checkScript, scriptToSegments, writeCheckedScript, writerPrompt } = await load("premiumWriter");
+
+const moment = (atSeconds, kind, extra = {}) =>
+  ({ atSeconds, kind, description: kind, starInvolved: false, importance: kind === "goal" ? 3 : 1, confidence: 0.9, ...extra });
+const story = (moments, star = { seen: true, description: "blue 7", confidence: 0.85 }) =>
+  ({ story: "A lovely move.", star, moments });
+const timelineFor = (moments, opts = {}) => buildSharedTimeline({
+  response: story(moments, opts.star), events: opts.events ?? [], durationSeconds: opts.duration ?? 20,
+  focusMode: opts.focusMode ?? "player", playerName: opts.playerName ?? "Mandy", teamName: opts.teamName ?? "Rangers",
+});
+const line = (startSeconds, text, energy = "building", calls = null) => ({ startSeconds, text, energy, calls });
 
 test("premium is on by default; legacy only when explicitly requested", () => {
   delete process.env.COMMENTARY_MODE;
@@ -27,47 +44,164 @@ test("premium is on by default; legacy only when explicitly requested", () => {
   delete process.env.COMMENTARY_MODE;
 });
 
-test("brief makes the selected player the hero, at their biggest moment", () => {
-  const prompt = premiumCommentaryPrompt({ durationSeconds: 18, personality: "epic", focusMode: "player",
-    playerName: "Mandy", teamName: "Southall Rangers", language: "en", voiceId: "x", focusNote: null });
-  assert.match(prompt, /THE STAR: "Mandy" of "Southall Rangers"/);
-  assert.match(prompt, /never tacked on as a label/);
-  assert.match(prompt, /Only call a goal if you see the ball go in/);
-  assert.match(prompt, /let the crowd roar/);
-  assert.match(prompt, /"crowd":\[/);
+// ---------- SEE: one shared timeline
+
+test("a goal the frame analysis found is never lost, even if the video model missed it", () => {
+  // The real failure: analysis saw a goal at 17.5s, the writer never called it.
+  const t = timelineFor([moment(3, "dribble", { starInvolved: true, importance: 2 })], {
+    events: [{ kind: "goal", timestampSeconds: 17.5, description: "ball in net", confidence: 0.9 }],
+  });
+  const goal = t.moments.find(m => m.kind === "goal");
+  assert.equal(goal.atSeconds, 17.5);
+  assert.deepEqual(t.goalIds, [goal.id]);
+  assert.equal(goal.required, true);
 });
 
-test("lines keep their exact words, in order, inside the clip", () => {
-  const out = tidyPerformance({ lines: [
-    { startSeconds: 6.7, text: "GOOOAL! Mandy!", energy: "peak" },
-    { startSeconds: 0.2, text: "Rangers break forward", energy: "building" },
-    { startSeconds: 17.8, text: "too late", energy: "calm" },
-  ], crowd: [] }, 18);
-  assert.deepEqual(out.map(s => s.spokenText), ["Rangers break forward", "GOOOAL! Mandy!"]);
-  assert.equal(out[1].delivery, "explosive");
+test("both sources report the goal: one goal, at the frame analysis time", () => {
+  const t = timelineFor([moment(17.9, "goal")], {
+    events: [{ kind: "goal", timestampSeconds: 17.5, description: "in", confidence: 0.85 }] });
+  assert.equal(t.moments.filter(m => m.kind === "goal").length, 1);
+  assert.equal(t.moments.find(m => m.kind === "goal").atSeconds, 17.5);
 });
 
-test("crowd follows the commentator's cues, and moves with the line it belongs to", () => {
-  const segments = tidyPerformance({ lines: [
-    { startSeconds: 0.3, text: "Rangers on the attack", energy: "building" },
-    { startSeconds: 6.7, text: "GOOOAL! Mandy!", energy: "peak" },
-  ], crowd: [{ atSeconds: 2, kind: "swell" }, { atSeconds: 6.8, kind: "roar" }] }, 18);
-  assert.equal(voiceDelivery(segments[1].delivery), "explosive", "crowd tags never reach the voice");
-  // The goal line ended up placed 0.4s later than written; its roar follows it.
-  const tracks = [{ startSeconds: 0.3, segment: segments[0] }, { startSeconds: 7.1, segment: segments[1] }];
-  const cues = crowdCuesFromTracks(tracks, 18);
-  assert.deepEqual(cues.map(c => c.kind), ["swell", "roar"]);
-  assert.equal(cues[0].startSeconds, 2);
-  assert(Math.abs(cues[1].startSeconds - 7.2) < 0.001);
-  assert(cues[1].gain > cues[0].gain, "the goal roar is the loudest moment");
+for (const [role, kind] of [["goalkeeper", "save"], ["defender", "tackle"], ["midfielder", "through_ball"]]) {
+  test(`player spotlight: a ${role}'s ${kind} is the star moment, even with no goal`, () => {
+    const t = timelineFor([
+      moment(2, "pass"), moment(6, kind, { starInvolved: true, importance: 3 }), moment(9, "shot"),
+    ]);
+    const star = t.moments.find(m => m.id === t.starMomentId);
+    assert.equal(star.kind, kind);
+    assert.equal(star.required, true);
+    assert.deepEqual(t.goalIds, []);
+  });
+}
+
+test("team focus: the decisive team moment is the climax", () => {
+  const t = timelineFor([moment(2, "pass"), moment(8, "goal")], { focusMode: "team", playerName: null });
+  assert.equal(t.moments.find(m => m.id === t.starMomentId).kind, "goal");
 });
 
-test("overlapping lines wait their turn; a line past the end is dropped, never cut", () => {
-  const seg = (startSeconds) => ({ startSeconds, spokenText: "x", delivery: "steady", targetDurationSeconds: 1 });
+test("not sure which player is the star: no action is forced onto them", () => {
+  const t = timelineFor([moment(6, "save", { starInvolved: true, importance: 3 })],
+    { star: { seen: true, description: "", confidence: 0.3 } });
+  assert.equal(t.starMomentId, null);
+  assert.match(writerPrompt({ timeline: t, durationSeconds: 20, personality: "epic", language: "en", voiceId: "x" }),
+    /without claiming a specific action was theirs/);
+});
+
+// ---------- CHECK: the safety net
+
+const goalTimeline = () => timelineFor([moment(2, "dribble", { starInvolved: true, importance: 2 }), moment(17.5, "goal", { starInvolved: true })]);
+
+test("the real failure is caught: build-up lines but no goal call", () => {
+  const issues = checkScript({ lines: [
+    line(0.3, "Rangers on the move, Mandy picks it up"),
+    line(3, "She cuts inside, threads it across the face of goal"),
+  ], crowd: [] }, goalTimeline(), 20.94, "en");
+  assert(issues.some(i => /goal at 17.50s must get a real goal call/.test(i)), issues.join("\n"));
+});
+
+test("a great script passes: goal called as it goes in, Mandy named at her moment", () => {
+  const issues = checkScript({ lines: [
+    line(0.3, "Rangers on the move, and here's Mandy"),
+    line(3, "She glides past one, past two"),
+    line(17.5, "GOAL! GOAL! GOAL! Mandy, you beauty!", "peak", "m2"),
+  ], crowd: [] }, goalTimeline(), 20.94, "en");
+  assert.deepEqual(issues, []);
+});
+
+test("no confirmed goal: calling one is caught", () => {
+  const t = timelineFor([moment(6, "save", { starInvolved: true, importance: 3 })]);
+  const issues = checkScript({ lines: [line(0.3, "Rangers"), line(6, "Mandy! GOAL! It is in!")], crowd: [] }, t, 12, "en");
+  assert(issues.some(i => /no confirmed goal/.test(i)), issues.join("\n"));
+  const fine = checkScript({ lines: [line(0.3, "Rangers under pressure"), line(6, "What a save from Mandy!")], crowd: [] }, t, 12, "en");
+  assert.deepEqual(fine, []);
+});
+
+test("goal called early, missing names and over-long lines are caught", () => {
+  const issues = checkScript({ lines: [
+    line(0.3, "Gooooal! one two three four five six seven eight nine ten eleven twelve"),
+    line(1.5, "and in"),
+    line(17.5, "GOAL!"),
+  ], crowd: [] }, goalTimeline(), 20.94, "en");
+  assert(issues.some(i => /before it happens/.test(i)));
+  assert(issues.some(i => /"Mandy" must be spoken/.test(i)));
+  assert(issues.some(i => /has 13 words but only/.test(i)));
+});
+
+test("Spanish and Arabic goal calls count", () => {
+  const t = timelineFor([moment(5, "goal", { starInvolved: true })], { playerName: "Leo", teamName: "Atleti" });
+  assert.deepEqual(checkScript({ lines: [line(0.3, "Atleti al ataque"), line(5, "¡Gooool! ¡Leo!", "peak")], crowd: [] }, t, 9, "es"), []);
+  const ta = timelineFor([moment(5, "goal", { starInvolved: true })], { playerName: "سامي", teamName: "النجوم" });
+  assert.deepEqual(checkScript({ lines: [line(0.3, "النجوم يهاجمون"), line(5, "جووووول! سامي!", "peak")], crowd: [] }, ta, 9, "ar"), []);
+});
+
+// ---------- WRITE: drafts, editor, rewrite — never patched
+
+test("writer: failing drafts are rewritten with reasons; a pass is used as written", async () => {
+  const t = goalTimeline();
+  const bad = { lines: [line(0.3, "Rangers, Mandy on the ball"), line(3, "across the face of goal")], crowd: [] };
+  const good = { lines: [line(0.3, "Rangers, Mandy on the ball"), line(17.5, "GOAL! GOAL! GOAL! Mandy!", "peak")], crowd: [] };
+  const prompts = [];
+  const script = await writeCheckedScript({ timeline: t, durationSeconds: 20.94, personality: "epic", language: "en", voiceId: "x",
+    write: async prompt => { prompts.push(prompt); return prompt.includes("must be rewritten") ? good : bad; } });
+  assert.deepEqual(script, good);
+  assert(prompts.at(-1).includes("The goal at 17.50s must get a real goal call"));
+});
+
+test("writer: if it cannot pass, the clip fails honestly instead of being delivered incomplete", async () => {
+  const bad = { lines: [line(0.3, "Rangers, Mandy on the ball")], crowd: [] };
+  await assert.rejects(writeCheckedScript({ timeline: goalTimeline(), durationSeconds: 20.94, personality: "epic",
+    language: "en", voiceId: "x", write: async () => bad }), /PREMIUM_SCRIPT_CHECK_FAILED/);
+});
+
+test("writer: several passing drafts go to the editor, who picks the best", async () => {
+  let n = 0;
+  const draft = () => ({ lines: [line(0.3, `Rangers, Mandy on the ball ${++n}`), line(17.5, "GOAL! Mandy!", "peak")], crowd: [] });
+  const script = await writeCheckedScript({ timeline: goalTimeline(), durationSeconds: 20.94, personality: "epic", language: "en",
+    voiceId: "x", write: async () => draft(), judge: async () => ({ best: 2 }) });
+  assert.match(script.lines[0].text, /2$/);
+});
+
+// ---------- PERFORM: must-call lines locked to their moment
+
+test("goal line is tagged must-call and always carries a roar at the goal instant", () => {
+  const t = goalTimeline();
+  const segments = scriptToSegments({ lines: [line(0.3, "Rangers, Mandy"), line(17.6, "GOAL! Mandy!", "peak")],
+    crowd: [{ atSeconds: 1, kind: "swell" }] }, t, 20.94, "en");
+  assert.match(segments[1].delivery, /must=/);
+  assert.match(segments[1].delivery, /crowd=roar@-0\.1/);
+  assert.equal(voiceDelivery(segments[1].delivery), "explosive", "tags never reach the voice");
+});
+
+test("must-call lines never move; others wait, speed up a little, or are left out", () => {
+  const seg = (startSeconds, must = false) => ({ startSeconds, spokenText: `l${startSeconds}`,
+    delivery: must ? "explosive; must=m1" : "steady", targetDurationSeconds: 1 });
   const placed = placeLines([
-    { segment: seg(0), duration: 3 },
-    { segment: seg(2), duration: 1 },
-    { segment: seg(9), duration: 3 },
+    { segment: seg(0), duration: 2.4 },        // runs into the next line
+    { segment: seg(2), duration: 1.5 },        // waits to 2.5, but must end by 3.9: 1.4s room → sped up
+    { segment: seg(3.5), duration: 3 },        // no room before the goal: left out
+    { segment: seg(4, true), duration: 2 },    // the goal: exactly at 4.0
   ], 10);
-  assert.deepEqual(placed, [{ index: 0, startSeconds: 0 }, { index: 1, startSeconds: 3.1 }]);
+  assert.deepEqual(placed.map(p => p.index), [0, 1, 3]);
+  assert.equal(placed.find(p => p.index === 3).startSeconds, 4);
+  assert(placed.find(p => p.index === 1).tempo > 1 && placed.find(p => p.index === 1).tempo <= 1.15);
+});
+
+test("a must-call line that cannot be performed in time fails the clip, never silently drops it", () => {
+  const seg = { startSeconds: 8, spokenText: "GOAL! long celebration", delivery: "explosive; must=m1", targetDurationSeconds: 1 };
+  assert.throws(() => placeLines([{ segment: seg, duration: 4 }], 10), /PREMIUM_REQUIRED_CALL_DOES_NOT_FIT/);
+});
+
+// ---------- CROWD
+
+test("a writer's swell can never cancel the goal roar; clashing cues are skipped, not stacked", () => {
+  const tracks = [
+    { startSeconds: 0.3, segment: { delivery: "urgent rising; crowd=swell@1" } },
+    { startSeconds: 17.5, segment: { delivery: "explosive; crowd=applause@0.5" } },
+  ];
+  const cues = crowdCuesFromTracks(tracks, 20.94, [17.5]);
+  assert.deepEqual(cues.map(c => c.kind), ["swell", "roar"]);
+  assert.equal(cues[1].startSeconds, 17.5);
+  assert(cues[1].gain > cues[0].gain);
 });

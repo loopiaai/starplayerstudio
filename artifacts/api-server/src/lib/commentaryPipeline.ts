@@ -410,6 +410,10 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         language: commentaryLanguage(loaded.job.language),
         voiceId: loaded.job.voiceId,
         focusNote: loaded.job.focusNote,
+        playerRole: loaded.job.playerRole,
+        playerCue: loaded.job.playerCue,
+        events: loaded.job.events,
+        onReport: (report) => logger.info({ jobId, ...report }, "Premium commentary"),
       }) : await generateCommentarySegments({
         language: commentaryLanguage(loaded.job.language),
         voiceId: loaded.job.voiceId,
@@ -459,6 +463,8 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         clipDuration: loaded.upload.durationSeconds,
         workDir,
         probeDuration: probeAudioDuration,
+        changeTempo: changeAudioTempo,
+        onReport: (report) => logger.info({ jobId, ...report }, "Premium commentary"),
         speak: async (segment) => {
           await assertClaimActive(claim);
           return generateSpeech({
@@ -466,6 +472,13 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
             delivery: segment.delivery, language,
           });
         },
+      }).catch(async (error: unknown) => {
+        // A must-call line that cannot be performed on time: a retry must
+        // write a fresh script, not re-voice the same one.
+        if (error instanceof Error && error.message.startsWith("PREMIUM_REQUIRED_CALL")) {
+          await updateJob(jobId, { segments: [], stage: "commentary" }).catch(() => undefined);
+        }
+        throw error;
       }) : await makeAudioTracks({
         language: commentaryLanguage(loaded.job.language),
         jobId,
@@ -495,7 +508,10 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         reactionTracks: (() => {
           // Premium: the crowd follows the commentator's own cues.
           const premiumCues = simpleCommentaryEnabled()
-            ? crowdCuesFromTracks(audioTracks, loaded.upload.durationSeconds)
+            ? crowdCuesFromTracks(audioTracks, loaded.upload.durationSeconds,
+              loaded.job.events.filter((event) => event.confidence >= 0.7 &&
+                /^(goal|goal scored)$/i.test(event.kind.replace(/[_-]/g, " ").trim()))
+                .map((event) => event.timestampSeconds))
             : [];
           if (premiumCues.length) {
             return premiumCues.map((cue) => ({ ...cue, path: crowdSoundPath(cue.kind) }));
@@ -1135,6 +1151,9 @@ function safeFailureMessage(error: unknown): string {
   }
   if (code === "SERVER_AUDIO_ASSETS_MISSING") {
     return "Our crowd audio is temporarily unavailable. Your payment is safe; retry shortly at no extra cost.";
+  }
+  if (code === "PREMIUM_SCRIPT_CHECK_FAILED" || code.startsWith("PREMIUM_REQUIRED_CALL")) {
+    return "We couldn't make this commentary perfect, so we haven't delivered it. Your payment is safe; tap Try again at no extra cost for a fresh take.";
   }
   if (code === "VOICE_NO_LINES_FIT") {
     return "None of the commentary lines fit this clip's timing. Try a longer clip.";

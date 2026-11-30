@@ -42,7 +42,7 @@ export { analyzeFootballFrames, generateCommentarySegments, listAvailableVoices 
 export { makeAudioTracks } from './src/lib/commentaryPipeline.ts';
 export { commentaryEvents } from './src/lib/commentaryPipeline.ts';
 export { suppliedNames, mentionsName } from './src/lib/commentaryPersonalisation.ts';
-export { mixNarrationIntoVideo, extractFrames, probeVideo, probeAudioDuration } from './src/lib/mediaTools.ts';
+export { mixNarrationIntoVideo, extractFrames, probeVideo, probeAudioDuration, changeAudioTempo } from './src/lib/mediaTools.ts';
 export { planCrowdReactionCues } from './src/lib/broadcastAudio.ts';
 export { writeCommentaryFromVideo, voiceSimpleLines, crowdCuesFromTracks } from './src/lib/simpleCommentary.ts';
 export { crowdSoundPath } from './src/lib/serverAssets.ts';
@@ -156,43 +156,58 @@ if (process.argv.includes("--generate")) {
     speechRatio: speechSeconds / metadata.durationSeconds, longestGapSeconds }));
 }
 if (process.argv.includes("--simple")) {
+  // The full premium pipeline: see, write, check, perform, crowd.
   const simpleDir = path.join(out, "simple");
   await mkdir(simpleDir, { recursive: true });
+  const events = await stage("events", () => runtime.analyzeFootballFrames(
+    frames, metadata.durationSeconds,
+    (completed, total) => console.log(JSON.stringify({ stage: "analysis", completed, total })),
+    input.subject,
+  ));
+  const reports = [];
   const segments = await stage("simple-script", () => runtime.writeCommentaryFromVideo({
     videoPath: sourcePath, workDir: simpleDir, durationSeconds: metadata.durationSeconds,
     personality: input.personality, focusMode: input.subject.focusMode,
     playerName: input.subject.playerName, teamName: input.subject.teamName,
+    playerRole: input.subject.playerRole ?? null, playerCue: input.subject.playerCue ?? null,
     language: input.language, voiceId: input.voiceId, focusNote: input.subject.focusNote ?? null,
+    events, onReport: report => reports.push(report),
   }));
+  if (reports.length) await save("simple-report", reports);
   console.log(JSON.stringify({ stage: "simple-script", lines: segments.map(s => `${s.startSeconds.toFixed(2)}s ${s.spokenText}`) }));
   const tracks = await stage("simple-tracks", () => runtime.voiceSimpleLines({
     segments, clipDuration: metadata.durationSeconds, workDir: simpleDir,
-    probeDuration: runtime.probeAudioDuration,
+    probeDuration: runtime.probeAudioDuration, changeTempo: runtime.changeAudioTempo,
+    onReport: report => console.log(JSON.stringify(report)),
     speak: segment => runtime.generateSpeech({ voiceId: input.voiceId, text: segment.spokenText,
       personality: input.personality, delivery: segment.delivery, language: input.language }),
   }));
-  const events = await exists(path.join(out, "events.json")) ? await read("events") : [];
+  const goalTimes = events.filter(e => e.confidence >= 0.7 && /^(goal|goal scored)$/i.test(e.kind.replace(/[_-]/g, " ").trim()))
+    .map(e => e.timestampSeconds);
+  const cues = runtime.crowdCuesFromTracks(tracks, metadata.durationSeconds, goalTimes);
   const outputPath = path.join(out, "commentary-simple.mp4");
   if (!(await exists(outputPath))) {
     await runtime.mixNarrationIntoVideo({
       videoPath: sourcePath, audioTracks: tracks, outputPath,
       durationSeconds: metadata.durationSeconds, hasAudio: metadata.hasAudio,
       ambiencePath: path.join(root, "assets/audio/stadium-crowd-loop.mp3"),
-      reactionTracks: (() => {
-        const cues = runtime.crowdCuesFromTracks(tracks, metadata.durationSeconds);
-        return cues.length ? cues.map(cue => ({ ...cue, path: runtime.crowdSoundPath(cue.kind) }))
-          : runtime.planCrowdReactionCues(events, metadata.durationSeconds)
-            .map(cue => ({ ...cue, path: path.join(root, "assets/audio/crowd-reaction.mp3") }));
-      })(),
+      reactionTracks: cues.map(cue => ({ ...cue, path: runtime.crowdSoundPath(cue.kind) })),
     });
   }
+  await save("simple-result", {
+    outputPath: path.relative(workspace, outputPath),
+    spoken: tracks.map(t => ({ at: t.startSeconds, seconds: t.segment.targetDurationSeconds, text: t.segment.spokenText,
+      mustCall: /must=/.test(t.segment.delivery) })),
+    leftOut: segments.filter(s => !tracks.some(t => t.segment.spokenText === s.spokenText)).map(s => s.spokenText),
+    crowd: cues,
+  });
   console.log(JSON.stringify({ stage: "simple-done", outputPath: path.relative(workspace, outputPath),
-    spoken: tracks.map(t => `${t.startSeconds.toFixed(2)}s ${t.segment.spokenText}`),
-    droppedLines: segments.length - tracks.length }));
+    spoken: tracks.map(t => `${t.startSeconds.toFixed(2)}s ${t.segment.spokenText}`) }));
 }
 if (process.argv.includes("--review")) {
   const report = await stage("listening", async () => {
-    const sample = path.join(out, "commentary-sample.mp4");
+    const premium = path.join(out, "commentary-simple.mp4");
+    const sample = await exists(premium) ? premium : path.join(out, "commentary-sample.mp4");
     assert(await exists(sample), "Generate the single sample first.");
     const reviewCopy = path.join(out, "review-copy.mp4");
     execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", sample,
