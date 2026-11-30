@@ -465,11 +465,13 @@ export function crowdCuesFromTracks(
  */
 export async function listenToFinishedClip(
   videoPath: string, workDir: string, segments: CommentarySegment[], names: string[] = [],
-): Promise<{ pass: boolean; problems: string[]; transcript: string } | null> {
+): Promise<{ pass: boolean; problems: string[]; transcript: string; namesHeard: Array<{ name: string; heard: boolean }> } | null> {
   try {
     const calls = mustCallsFrom(segments);
     const result = listenSchema.parse(await askGemini(listenPrompt(calls, names), await reviewCopy(videoPath, workDir)));
-    return { ...listenVerdict(result, calls, names), transcript: result.transcript };
+    return { ...listenVerdict(result, calls, names), transcript: result.transcript,
+      namesHeard: names.map(name => ({ name, heard: Boolean(result.namesHeard.find(n =>
+        n.name.trim().toLowerCase() === name.trim().toLowerCase())?.heard) })) };
   } catch (error) {
     logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Final check unavailable");
     return null;

@@ -260,7 +260,7 @@ test("final check: essential calls heard in their windows, no early goal, right 
 
 test("Arabic: common goal-cry spellings count; a fragment inside another word never does", () => {
   const t = timelineFor([moment(5, "goal", { starInvolved: true })], { playerName: "سامي", teamName: "Real Madrid" }).timeline;
-  for (const cry of ["جووووول!", "قووووول!", "هدددف!"]) {
+  for (const cry of ["جووووول!", "قووووول!", "غووووول!", "غول!", "هدددف!"]) {
     assert.deepEqual(checkScript({ lines: [line(0.3, "Real Madrid يهاجم"), line(5, `${cry} سامي!`, "peak")], crowd: [] }, t, 9, "ar"), [], cry);
   }
   const fragment = checkScript({ lines: [line(0.3, "Real Madrid يهاجم"), line(5, "يقول المعلق سامي!", "peak")], crowd: [] }, t, 9, "ar");
@@ -313,4 +313,19 @@ test("rejected scripts are saved in the report for diagnosis", async () => {
   await assert.rejects(writeCheckedScript({ timeline: goalTimeline(), durationSeconds: 20.94, personality: "epic", language: "en", voiceId: "x",
     write: async () => ({ lines: [line(0.3, "Rangers, Mandy on the ball")], crowd: [] }), onReport: r => reports.push(r) }));
   assert(reports.every(r => r.rejectedScript?.lines?.length === 1));
+});
+
+test("REGRESSION (pilot 3): the rejected Arabic script with غووووول! now passes", () => {
+  const t = timelineFor([moment(17, "goal")], { focusMode: "team", playerName: null, teamName: "real madrid" }).timeline;
+  const script = { crowd: [], lines: [
+    { startSeconds: 0.4, text: "الحارس يبدأ من الخلف بهدوء... وreal madrid تبني اللعب!", energy: "calm", calls: null },
+    { startSeconds: 5.6, text: "لمسة ذكية تتخطى الضغط!", energy: "building", calls: null },
+    { startSeconds: 8.3, text: "تمريرة تلو تمريرة، والملعب يشتعل!", energy: "building", calls: null },
+    { startSeconds: 13.4, text: "الجناح يتخطى مدافعاً!", energy: "building", calls: null },
+    { startSeconds: 15.4, text: "عرضية أرضية!", energy: "peak", calls: null },
+    { startSeconds: 17, text: "غووووول! real madrid!", energy: "peak", calls: "m5" },
+    { startSeconds: 19.5, text: "لوحة جماعية!", energy: "peak", calls: null },
+  ] };
+  const issues = checkScript(script, t, 20.94, "ar", "68ZJvgd1Npt0M123CuRa");
+  assert(!issues.some(i => /goal call/.test(i)), issues.join("\n"));
 });

@@ -42,7 +42,7 @@ export function mustCallsFrom(segments: CommentarySegment[]): MustCall[] {
 export function listenPrompt(calls: MustCall[], names: string[] = []): string {
   return [
     "Watch and listen to this finished football highlight with commentary, exactly as a viewer would.",
-    "Transcribe the commentary you actually hear, and note every second at which the word \"goal\" (or gol/gool/هدف) is shouted.",
+    "Transcribe the commentary you actually hear, and note every second at which the word \"goal\" (or gol/gool/هدف/جول/قول/غول) is shouted.",
     `These essential calls must be heard clearly, close to these times: ${JSON.stringify(calls.map(c => ({ id: c.id, moment: c.kind, at: Number(c.atSeconds.toFixed(2)), line: c.text })))}`,
     "Also judge from what you see and hear: is any word cut off? Is the voice ever buried under the crowd? Is an action credited to the wrong player? Does anything said contradict the play (for example a goal called when the ball did not go in)?",
     names.length ? `These names must be spoken somewhere in the commentary: ${JSON.stringify(names)}. Judge by how they SOUND: accept any reasonable pronunciation, accent, spelling or transliteration (for example a name said in Arabic or Portuguese).` : "",

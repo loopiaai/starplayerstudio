@@ -18,6 +18,7 @@ import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -165,7 +166,12 @@ if (process.argv.includes("--simple")) {
   const subject = { focusMode: input.subject.focusMode, playerName: input.subject.playerName, teamName: input.subject.teamName,
     playerRole: input.subject.playerRole ?? null, playerCue: input.subject.playerCue ?? null, focusNote: input.subject.focusNote ?? null };
   const reports = [];
-  const onReport = report => { reports.push(report); console.log(JSON.stringify(report)); };
+  // Saved on every report, so rejected scripts survive even if the run then fails.
+  const onReport = report => {
+    reports.push(report);
+    console.log(JSON.stringify(report));
+    writeFileSync(path.join(out, "simple-report.json"), JSON.stringify(reports, null, 2));
+  };
   const events = await stage("premium-timeline", () => runtime.seeClip({
     ...subject, videoPath: sourcePath, workDir: simpleDir, durationSeconds: metadata.durationSeconds, onReport }));
   let segments = await stage("simple-script", () => runtime.writeCommentary({

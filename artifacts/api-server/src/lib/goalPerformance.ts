@@ -5,21 +5,21 @@ import { mentionsName } from "./commentaryPersonalisation";
 import { countWords } from "./voiceTiming";
 
 // Arabic: \b does not work on Arabic letters, so whole-word matching uses
-// letter lookarounds. Accepts هدف/هدددف and جول/قول with repeated و
-// (جووووول, قووووول), but never a fragment inside another word (يقول).
+// letter lookarounds. Accepts هدف/هدددف and جول/قول/غول with repeated و
+// (جووووول, قووووول, غووووول), but never a fragment inside another word (يقول).
 const AR_WORD_START = "(?<![\\p{L}\\p{M}])";
 const AR_WORD_END = "(?![\\p{L}\\p{M}])";
 const goalWord: Record<CommentaryLanguage, RegExp> = {
   en: /\bgo+a+l+\b/i,
   es: /\bgo+l+\b/i,
   "pt-BR": /\bgo+l+\b/i,
-  ar: new RegExp(`${AR_WORD_START}(?:ه+د+ف+|[جق]و+ل+)${AR_WORD_END}`, "u"),
+  ar: new RegExp(`${AR_WORD_START}(?:ه+د+ف+|[جقغ]و+ل+)${AR_WORD_END}`, "u"),
 };
 const sustainedGoal: Record<CommentaryLanguage, RegExp> = {
   en: /\bgo{3,}a+l+\b/i,
   es: /\bgo{3,}l+\b/i,
   "pt-BR": /\bgo{3,}l+\b/i,
-  ar: new RegExp(`${AR_WORD_START}(?:[جق]و{3,}ل+|ه+د{3,}ف+)${AR_WORD_END}`, "u"),
+  ar: new RegExp(`${AR_WORD_START}(?:[جقغ]و{3,}ل+|ه+د{3,}ف+)${AR_WORD_END}`, "u"),
 };
 
 export function goalCry(text: string, language: CommentaryLanguage): string | undefined {
