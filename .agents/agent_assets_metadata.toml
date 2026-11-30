@@ -304,3 +304,171 @@ mtime_ms = 1796041566105
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/23f489a9-7cd5-45d7-bfd8-38e35f76d9c0/0f14778d-0b20-466f-a5a6-4419a4151eed"
 storage_version_token = "1796041669616523"
 content_type = "text/plain"
+
+[[outputs]]
+id = "bLEw66JkOfdbSKpOI4bKk"
+uri = "file://generated-artifacts/pilot2/02-player-rafa/commentary-simple.mp4"
+type = "video"
+title = "Customer — Rafa Spotlight — English"
+description = "Final audio check passed; 3/4 pieces placed. The omitted payoff contained the only club-name mention."
+logical_id = "bbcd6409-a21a-42c5-875c-b7f9099a26a2"
+content_hash = "sha256:7894e07e3512780c0c8d566d6cadade0024485d711b5c3b9b0a7e381693f04ad"
+size = 4554900
+mtime_ms = 1796043185202
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/bbcd6409-a21a-42c5-875c-b7f9099a26a2/a32a9f1b-ff42-4fb0-8850-ffbe56dde119"
+storage_version_token = "1796044122641322"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "4jPyTYzizN1KtyzRXalQR"
+uri = "file://generated-artifacts/pilot2/03-player-toby/commentary-simple.mp4"
+type = "video"
+title = "Customer — Toby Spotlight — English"
+description = "Final audio check passed; 5/5 pieces, no omissions. Automated delivery comparison: comparable to approved references."
+logical_id = "faa24d72-ef51-4e84-b972-4f319b3664e9"
+content_hash = "sha256:54c826e1a9e12dd0fb82120ab2407816b5e738d443139ac8012f40a604f02db5"
+size = 10881755
+mtime_ms = 1796043255042
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/faa24d72-ef51-4e84-b972-4f319b3664e9/948c07e6-3fbe-40e1-a19a-0a5a88f36d65"
+storage_version_token = "1796044124305301"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "AwXk4Aj7V5rydEccn-GRA"
+uri = "file://generated-artifacts/pilot2/04-team-nathaniel/commentary-simple.mp4"
+type = "video"
+title = "Customer — Nathaniel Team — English"
+description = "Final audio check passed; 7/8 pieces. Closing payoff omitted; automated delivery comparison comparable."
+logical_id = "f6ebd68a-196e-4f13-b137-b60fc9e0441e"
+content_hash = "sha256:2f8a258f978c67b20b31ee7d6014557c17fd593009f094498598470627682d01"
+size = 13316755
+mtime_ms = 1796043337241
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/f6ebd68a-196e-4f13-b137-b60fc9e0441e/da1bc077-ab3d-481f-af8c-4f08b9e5e14f"
+storage_version_token = "1796044125959409"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "fBbloEUVNKlCCx8rfiWpS"
+uri = "file://generated-artifacts/pilot2/05-team-diego-es/commentary-simple.mp4"
+type = "video"
+title = "Customer — Diego Team — Spanish"
+description = "Final audio check passed; 4/6 pieces, two omissions. Automated delivery comparison comparable."
+logical_id = "c907eeed-d220-4e35-8ddb-6d6e52ebba48"
+content_hash = "sha256:dd0ad4fa39ee00f83f0f4db69e6a72be1922e1254ad12f03ef9304ea7f5e21b0"
+size = 13305875
+mtime_ms = 1796043411913
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/c907eeed-d220-4e35-8ddb-6d6e52ebba48/4251bc19-15bf-49b1-961c-09d8513426ae"
+storage_version_token = "1796044127556753"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "R7RwMFXPvuRGDcrzyXKYw"
+uri = "file://generated-artifacts/pilot2/06-team-rafa-pt-BR/commentary-simple.mp4"
+type = "video"
+title = "Customer — Rafa Team — Brazilian Portuguese"
+description = "Final audio check passed; 7/7 pieces, no omissions. Automated delivery comparison comparable."
+logical_id = "739c2032-da4b-410e-85ad-c2109d3736a8"
+content_hash = "sha256:dabef5ca8a25872097c3651986caa591b1c9418fc0a0ddf5b4e878eb3f75457e"
+size = 13302947
+mtime_ms = 1796043480878
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/739c2032-da4b-410e-85ad-c2109d3736a8/ef654830-7a63-4181-85e0-e3a14a2b0102"
+storage_version_token = "1796044129109794"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "S_MzvmEFZJEJMjKd4OMDK"
+uri = "file://generated-artifacts/pilot2/08-team-elliot-en/commentary-simple.mp4"
+type = "video"
+title = "Customer — Elliot Team — English"
+description = "Final audio check passed; 7/9 pieces, two omissions. Automated delivery comparison comparable."
+logical_id = "aec037d8-3863-418d-8204-c9ff97c36b9f"
+content_hash = "sha256:34be812890a3a8bab4661774f6ebf5e92dd0d94a4bb3c73480fb3bf9d6b14847"
+size = 13311628
+mtime_ms = 1796043608237
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/aec037d8-3863-418d-8204-c9ff97c36b9f/beaab442-ebd1-4023-b19c-fcf704f89e55"
+storage_version_token = "1796044130667568"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "smqsymJHr_vig-Xcs2MNt"
+uri = "file://generated-artifacts/pilot2/09-team-fraser-en/commentary-simple.mp4"
+type = "video"
+title = "Customer — Fraser Team — English"
+description = "Final audio check passed; 8/9 pieces, closing payoff omitted. Automated delivery comparison comparable."
+logical_id = "b24eeffd-0bbe-43d0-a2a5-e27c500ce974"
+content_hash = "sha256:d51f87e91ec0328b6cd97a3768065ca113b3ca5fbb9c10b0b275fc13a5ce8977"
+size = 13307853
+mtime_ms = 1796043689194
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/b24eeffd-0bbe-43d0-a2a5-e27c500ce974/ff6cc15e-9e74-4624-8c99-fedb413cb190"
+storage_version_token = "1796044132309020"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "qgajK2rKOgxVRupvglxjf"
+uri = "file://generated-artifacts/pilot2-onetake/01-team-rafa/commentary-simple.mp4"
+type = "video"
+title = "Comparison only — Rafa Team — One Take"
+description = "Repaired one-take, not the customer path. 6/6 audible pieces, no omissions; final check passed. One unconfirmed clipped-syllable flag."
+logical_id = "4aeffdad-c302-4f36-9d46-3f3af8e3798d"
+content_hash = "sha256:8b9d87099851d6b017fad50e4e00e511864c6cfc8eef627ab241e320273cab8a"
+size = 13304432
+mtime_ms = 1796043764041
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/4aeffdad-c302-4f36-9d46-3f3af8e3798d/44d47249-a96b-4213-83a1-90085e436894"
+storage_version_token = "1796044134416458"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "iB8PUmM2VapV9AFUQbpYE"
+uri = "file://generated-artifacts/pilot2-onetake/02-player-rafa/commentary-simple.mp4"
+type = "video"
+title = "Comparison only — Rafa Spotlight — One Take"
+description = "Repaired one-take, not the customer path. 4/4 audible pieces, no omissions; final check passed."
+logical_id = "f7f6296d-299c-48fb-a6be-1b9e59013127"
+content_hash = "sha256:b857dcbbe33790d801eb2b47cb42baae587292836fc5ed6d75e58bf927de3c1d"
+size = 4563291
+mtime_ms = 1796043823861
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/f7f6296d-299c-48fb-a6be-1b9e59013127/44749c58-4be1-47da-921e-12701eeffd11"
+storage_version_token = "1796044135785809"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "62ZK321nZQfEVfeVswA1r"
+uri = "file://generated-artifacts/pilot2-evidence/pilot2-combined-scorecard.csv"
+type = "table"
+title = "Complete rerun scorecard — 11 cases"
+description = "Customer and comparison suites, actual voice methods, final checks, omissions, failures and reference comparisons."
+logical_id = "9825c3e4-fdde-4ced-83af-3b654c0dc0a9"
+content_hash = "sha256:fa90b408adafc81c5ff8150b9d3de714383d0ac269fba1832da0ec6107b079ea"
+size = 4758
+mtime_ms = 1796044076732
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/9825c3e4-fdde-4ced-83af-3b654c0dc0a9/9e8c984d-0213-4244-8802-08155c91b2f4"
+storage_version_token = "1796044137087547"
+content_type = "text/csv"
+
+[[outputs]]
+id = "PpxiFVoKyvafboTkYX29f"
+uri = "file://generated-artifacts/pilot2-evidence/per-piece-audio-measurements.csv"
+type = "table"
+title = "Per-piece audio measurements"
+description = "Independent levels and durations for all placed pieces plus clearly labelled unplaced recordings from the failed team case."
+logical_id = "ca1daeb5-9700-4e86-a2ec-6a7a7cc59ba0"
+content_hash = "sha256:f658d3663cac62312f3c229f150cce07b952f50fb08d232d82e088ca41b0b12f"
+size = 8572
+mtime_ms = 1796044076736
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/ca1daeb5-9700-4e86-a2ec-6a7a7cc59ba0/805ca88c-6238-4dbb-8064-41ecc286d15f"
+storage_version_token = "1796044138378678"
+content_type = "text/csv"
+
+[[outputs]]
+id = "wWGnTX_qFGttsNDPEwkjm"
+uri = "file://generated-artifacts/pilot2-evidence/report-for-claude.txt"
+type = "text"
+title = "Full findings and targeted issues for Claude"
+description = "All case outcomes, exact omissions, comparison with approved references, two no-output failures and the dropped-club-name gap. No application-source patches applied."
+logical_id = "279cdcf7-53a3-4916-9838-22f2f96b7ae8"
+content_hash = "sha256:493df236e93b639d36cfe04c162c316aadc1a96093ec98ff8b7f6f1ac37ca4d4"
+size = 8895
+mtime_ms = 1796044025612
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/279cdcf7-53a3-4916-9838-22f2f96b7ae8/8f3a17f7-a973-4f69-b5a4-b5a5567aedf1"
+storage_version_token = "1796044139701118"
+content_type = "text/plain"
