@@ -77,9 +77,10 @@ after(async () => {
 });
 
 globalThis.__clerk = () => ({ userId: null });
-const call = async (method, url, { cookie, body } = {}) => {
+const call = async (method, url, { cookie, body, forwardedFor } = {}) => {
   const response = await fetch(base + url, {
-    method, headers: { ...(cookie ? { cookie } : {}), ...(body ? { "content-type": "application/json" } : {}) },
+    method, headers: { ...(cookie ? { cookie } : {}), ...(body ? { "content-type": "application/json" } : {}),
+      ...(forwardedFor ? { "x-forwarded-for": forwardedFor } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const setCookie = response.headers.getSetCookie?.() ?? [];
@@ -180,4 +181,32 @@ test("uploads are rate-limited per guest", async () => {
     if (r.status === 429) { limited = true; break; }
   }
   assert(limited, "the 11th upload within an hour is refused");
+});
+
+const guestRows = async () => (await pool.query("SELECT id FROM users WHERE id LIKE 'guest\\_%'")).rows.map(r => r.id);
+
+test("refused upload starts never create guest rows (limits run before any identity exists)", async () => {
+  const before = new Set(await guestRows());
+  const statuses = [];
+  for (let i = 0; i < 26; i++) {
+    const r = await call("POST", "/commentary-jobs/uploads/request", {
+      body: { name: "clip.mp4", size: 1000, contentType: "video/mp4" }, forwardedFor: "198.51.100.7, 10.0.0.1" });
+    statuses.push(r.status);
+  }
+  const createdNow = (await guestRows()).filter(id => !before.has(id));
+  createdNow.forEach(id => owners.add(id));
+  assert(statuses.includes(429), "repeated cookie-less starts are refused");
+  assert(createdNow.length <= 20, `at most 20 new guests per address per hour (created ${createdNow.length})`);
+  const refused = statuses.filter(s => s === 429).length;
+  assert.equal(createdNow.length, statuses.length - refused, "every refused request created nothing");
+});
+
+test("customers behind the same load balancer are not lumped together as one address", async () => {
+  const before = new Set(await guestRows());
+  for (let i = 0; i < 25; i++) {
+    const r = await call("POST", "/commentary-jobs/uploads/request", {
+      body: { name: "clip.mp4", size: 1000, contentType: "video/mp4" }, forwardedFor: `203.0.113.${i + 1}, 10.0.0.1` });
+    assert(r.status < 300, `customer ${i + 1} allowed (got ${r.status})`);
+  }
+  (await guestRows()).filter(id => !before.has(id)).forEach(id => owners.add(id));
 });

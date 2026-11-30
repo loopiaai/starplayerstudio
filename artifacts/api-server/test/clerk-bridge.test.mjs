@@ -35,6 +35,8 @@ function harness({ auth, rows = [], inserted = [] }) {
     "../lib/guestSession": {
       clearGuestCookie() {}, setGuestCookie() {}, readGuestToken: () => null,
       guestUserId: (token) => `guest_${token}`, newGuestToken: () => "t", isGuestUserId: (id) => String(id).startsWith("guest_"),
+      clientAddress: () => "203.0.113.1",
+      uploadsPerAddress: { allow: () => true }, newGuestsPerAddress: { allow: () => true }, newGuestsOverall: { allow: () => true },
     },
     "../lib/guestClaim": { claimGuestClips: async () => 0 },
     "../lib/logger": { logger: { info() {}, warn() {}, error() {} } },

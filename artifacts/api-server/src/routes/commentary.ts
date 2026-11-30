@@ -26,8 +26,8 @@ import {
 } from "@workspace/db";
 import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { Router, type Request, type Response } from "express";
-import { requireAuth, resolveOwner } from "../middlewares/requireAuth";
-import { clearGuestCookie, clientAddress, createRateLimiter, guestUserId, readGuestToken } from "../lib/guestSession";
+import { limitUploadStarts, requireAuth, resolveOwner } from "../middlewares/requireAuth";
+import { clearGuestCookie, createRateLimiter, guestUserId, readGuestToken } from "../lib/guestSession";
 import { claimGuestClips } from "../lib/guestClaim";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
@@ -67,15 +67,16 @@ const allowedMimeTypes = new Set([
 let voiceCache: { expiresAt: number; voices: Awaited<ReturnType<typeof listAvailableVoices>> } | null =
   null;
 
-// Abuse control for open (no-account) uploads. Never used as an identity.
+// Abuse control for open (no-account) uploads. The per-address and new-guest
+// limits run before any identity is created (limitUploadStarts, resolveOwner).
 const uploadsPerOwner = createRateLimiter(10, 60 * 60 * 1000);
-const uploadsPerAddress = createRateLimiter(30, 60 * 60 * 1000);
 
 router.post(
   "/commentary-jobs/uploads/request",
+  limitUploadStarts,
   resolveOwner("create"),
   async (request, response) => {
-    if (!uploadsPerOwner.allow(authenticatedOwner(request)) || !uploadsPerAddress.allow(clientAddress(request))) {
+    if (!uploadsPerOwner.allow(authenticatedOwner(request))) {
       response.status(429).json({ message: "You've uploaded a lot of clips in a short time. Please wait a little and try again." });
       return;
     }

@@ -2,7 +2,10 @@ import { getAuth } from "@clerk/express";
 import { db, usersTable, type User } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import type { NextFunction, Request, Response } from "express";
-import { clearGuestCookie, guestUserId, isGuestUserId, newGuestToken, readGuestToken, setGuestCookie } from "../lib/guestSession";
+import {
+  clearGuestCookie, clientAddress, guestUserId, isGuestUserId, newGuestToken, newGuestsOverall, newGuestsPerAddress,
+  readGuestToken, setGuestCookie, uploadsPerAddress,
+} from "../lib/guestSession";
 import { claimGuestClips } from "../lib/guestClaim";
 import { logger } from "../lib/logger";
 
@@ -57,6 +60,18 @@ async function attachGuestClips(request: Request, response: Response, token: str
     // Keep the cookie so the next request retries; the clip stays safe.
     logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Guest clip attach will be retried");
   }
+}
+
+/**
+ * Per-address limit on starting uploads, checked before resolveOwner("create")
+ * so it applies before any identity or database row is created.
+ */
+export function limitUploadStarts(request: Request, response: Response, next: NextFunction): void {
+  if (!uploadsPerAddress.allow(clientAddress(request))) {
+    response.status(429).json({ message: "You've uploaded a lot of clips in a short time. Please wait a little and try again." });
+    return;
+  }
+  next();
 }
 
 /** Signed-in account required (used for claiming guest clips). */
@@ -119,6 +134,12 @@ export function resolveOwner(mode: "required" | "optional" | "create") {
         }
       }
       if (mode === "create") {
+        // Limits first: a refused request must not create a guest row.
+        const address = clientAddress(request);
+        if (!newGuestsPerAddress.allow(address) || !newGuestsOverall.allow("all")) {
+          response.status(429).json({ message: "Lots of clips are being started right now. Please wait a moment and try again." });
+          return;
+        }
         const fresh = newGuestToken();
         const user = await ensureUserRow(guestUserId(fresh));
         if (!user) {

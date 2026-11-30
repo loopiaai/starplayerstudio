@@ -70,15 +70,28 @@ export function clearGuestCookie(request: Request, response: Response): void {
 }
 
 /**
- * Client address for abuse limits only (never an identity). Behind the
- * hosting proxy, the last X-Forwarded-For entry is the one the proxy itself
- * appended, so a client cannot spoof it by sending its own header.
+ * Client address for abuse limits only (never an identity).
+ *
+ * Default: the FIRST X-Forwarded-For entry, the same rule the existing Clerk
+ * proxy middleware uses, so customers behind the hosting load balancer are
+ * never lumped together as one shared proxy address. A client can forge that
+ * entry, but only to dodge the per-address limit; the global guest-creation
+ * ceiling still protects the database.
+ *
+ * Stricter option once the host's header shape is confirmed: set
+ * TRUSTED_FORWARDED_ENTRIES to the number of entries at the END of the header
+ * written by trusted infrastructure, counting the client entry (e.g. 2 for a
+ * load balancer that appends "client, balancer"). The client is then taken
+ * from that position, which a client cannot forge.
  */
-export function clientAddress(request: Request): string {
+export function clientAddress(request: Request, trustedEntries = Number(process.env.TRUSTED_FORWARDED_ENTRIES ?? 0)): string {
   const forwarded = request.headers["x-forwarded-for"];
   const list = (Array.isArray(forwarded) ? forwarded.join(",") : forwarded ?? "")
     .split(",").map((entry) => entry.trim()).filter(Boolean);
-  return list.at(-1) ?? request.socket.remoteAddress ?? "unknown";
+  if (Number.isInteger(trustedEntries) && trustedEntries >= 1 && list.length >= trustedEntries) {
+    return list[list.length - trustedEntries];
+  }
+  return list[0] ?? request.socket?.remoteAddress ?? "unknown";
 }
 
 /** Small in-memory sliding-window limiter for abuse control (per process). */
@@ -102,3 +115,12 @@ export function createRateLimiter(limit: number, windowMs: number) {
     },
   };
 }
+
+/**
+ * Abuse limits for starting a clip, checked BEFORE any guest identity or row
+ * is created, so refused requests never write to the database.
+ */
+export const uploadsPerAddress = createRateLimiter(30, 60 * 60 * 1000);
+export const newGuestsPerAddress = createRateLimiter(20, 60 * 60 * 1000);
+/** Process-wide ceiling on new guest identities: protects the database even if addresses are forged. */
+export const newGuestsOverall = createRateLimiter(1000, 60 * 60 * 1000);
