@@ -584,3 +584,31 @@ mtime_ms = 1796046326482
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/d24549da-9b74-4b47-943e-d8757e968c82/e9d2741f-b112-4ac5-8470-cb21672c5db5"
 storage_version_token = "1796046505353229"
 content_type = "text/plain"
+
+[[outputs]]
+id = "zruL7v3Pbq-ni7VLJUqEL"
+uri = "file://generated-artifacts/pilot4/02-team-sami-ar/commentary-simple.mp4"
+type = "video"
+title = "Sami Arabic — completed pilot"
+description = "Line-by-line speech; all 7 lines placed, no omissions or silent pieces. Final check passed and Real Madrid was heard."
+logical_id = "d0576675-5015-4dd8-a0bf-46ca636f4a26"
+content_hash = "sha256:84b14978f9fb33701fc792513c89dc82bbb1257b817703abdc2fa5128e23b461"
+size = 13311230
+mtime_ms = 1796047702333
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/d0576675-5015-4dd8-a0bf-46ca636f4a26/ea524289-2134-4d48-a89a-9a804f973a60"
+storage_version_token = "1796047889412281"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "Az5eCmcJgVHlaUe9hR6iW"
+uri = "file://generated-artifacts/pilot4/sami-results-for-claude.txt"
+type = "text"
+title = "Sami results and comparison for Claude"
+description = "Exact saved final verdict including namesHeard, line timings and levels, reference comparisons, rejected-draft evidence and preservation checks."
+logical_id = "74523ee1-9dd1-4ace-a3c4-c008c85fefe5"
+content_hash = "sha256:99b6339182047fdf8af1a1aa97945f99c81b7505452c2188941f004b34f23504"
+size = 3496
+mtime_ms = 1796047831786
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/74523ee1-9dd1-4ace-a3c4-c008c85fefe5/3904b82b-5a91-40e9-b18c-850e72477d6a"
+storage_version_token = "1796047890733160"
+content_type = "text/plain"
