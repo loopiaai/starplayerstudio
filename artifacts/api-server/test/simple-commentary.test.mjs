@@ -8,36 +8,38 @@ import { pathToFileURL } from "node:url";
 await mkdir(path.resolve(import.meta.dirname, "../.data"), { recursive: true });
 const temp = await mkdtemp(path.resolve(import.meta.dirname, "../.data/premium-commentary-"));
 after(() => rm(temp, { recursive: true, force: true }));
-const stub = (name, contents) => ({ name, setup(b) {
-  b.onResolve({ filter: new RegExp(`^${name.replace(/[/]/g, "\\/")}$`) }, () => ({ path: name, namespace: "stub" }));
-  b.onLoad({ filter: /.*/, namespace: "stub" }, args => ({ contents: stubs[args.path], loader: "js" }));
-} });
 const stubs = {
   "@workspace/integrations-gemini-ai": "export const ai = {};",
   "@workspace/integrations-anthropic-ai": "export const anthropic = {};",
 };
 await build({
-  entryPoints: ["simpleCommentary", "premiumTimeline", "premiumWriter", "premiumListen"].map(n => path.resolve(import.meta.dirname, `../src/lib/${n}.ts`)),
+  entryPoints: ["simpleCommentary", "premiumTimeline", "premiumWriter", "premiumListen"]
+    .map(n => path.resolve(import.meta.dirname, `../src/lib/${n}.ts`)),
   outdir: temp, bundle: true, platform: "node", format: "esm", packages: "external",
-  plugins: Object.keys(stubs).map(name => stub(name)),
+  plugins: [{ name: "stubs", setup(b) {
+    b.onResolve({ filter: /^@workspace\/integrations-(gemini|anthropic)-ai$/ }, args => ({ path: args.path, namespace: "stub" }));
+    b.onLoad({ filter: /.*/, namespace: "stub" }, args => ({ contents: stubs[args.path], loader: "js" }));
+  } }],
 });
 const load = n => import(pathToFileURL(path.join(temp, `${n}.js`)));
-const { simpleCommentaryEnabled, placeLines, crowdCuesFromTracks, voiceDelivery, oneTakeKeepsMustCalls, voiceSimpleLines } = await load("simpleCommentary");
-const { listenVerdict, mustCallsFrom } = await load("premiumListen");
-const { buildSharedTimeline, disputedGoals, applyGoalCheck } = await load("premiumTimeline");
+const premium = await load("simpleCommentary");
+const { simpleCommentaryEnabled, placeLines, crowdCuesFromTracks, voiceDelivery, essentialProblems, performCommentary, goalTimesFromEvents } = premium;
+const { buildTimeline, applyGoalCheck, seePrompt, timelineToEvents, timelineFromEvents, finalizeTimeline } = await load("premiumTimeline");
 const { checkScript, scriptToSegments, writeCheckedScript, writerPrompt } = await load("premiumWriter");
+const { listenVerdict, mustCallsFrom } = await load("premiumListen");
 
 const moment = (atSeconds, kind, extra = {}) =>
-  ({ atSeconds, kind, description: kind, starInvolved: false, importance: kind === "goal" ? 3 : 1, confidence: 0.9, ...extra });
-const story = (moments, star = { seen: true, description: "blue 7", confidence: 0.85 }) =>
-  ({ story: "A lovely move.", star, moments });
-const timelineFor = (moments, opts = {}) => buildSharedTimeline({
-  response: story(moments, opts.star), events: opts.events ?? [], durationSeconds: opts.duration ?? 20,
-  focusMode: opts.focusMode ?? "player", playerName: opts.playerName ?? "Mandy", teamName: opts.teamName ?? "Rangers",
+  ({ atSeconds, kind, description: kind, starInvolved: false, importance: kind === "goal" ? 3 : 1, confidence: 0.95, ...extra });
+const response = (moments, star = { found: true, howRecognised: "blue 7", confidence: 0.9 }) =>
+  ({ isFootball: true, story: "A lovely move.", star, moments });
+const timelineFor = (moments, opts = {}) => buildTimeline({
+  response: response(moments, opts.star), durationSeconds: opts.duration ?? 20,
+  focusMode: opts.focusMode ?? "player", playerName: opts.playerName === undefined ? "Mandy" : opts.playerName,
+  teamName: opts.teamName ?? "Rangers",
 });
-const line = (startSeconds, text, energy = "building", calls = null) => ({ startSeconds, text, energy, calls });
+const line = (startSeconds, text, energy = "building") => ({ startSeconds, text, energy, calls: null });
 
-test("premium is on by default; legacy only when explicitly requested", () => {
+test("premium is on by default; legacy is the rollback", () => {
   delete process.env.COMMENTARY_MODE;
   assert.equal(simpleCommentaryEnabled(), true);
   process.env.COMMENTARY_MODE = "legacy";
@@ -45,242 +47,205 @@ test("premium is on by default; legacy only when explicitly requested", () => {
   delete process.env.COMMENTARY_MODE;
 });
 
-// ---------- SEE: one shared timeline
+// ---------- SEE: one simple brief; Gemini's judgement is trusted
 
-test("a goal the frame analysis found is never lost, even if the video model missed it", () => {
-  // The real failure: analysis saw a goal at 17.5s, the writer never called it.
-  const t = timelineFor([moment(3, "dribble", { starInvolved: true, importance: 2 })], {
-    events: [{ kind: "goal", timestampSeconds: 17.5, description: "ball in net", confidence: 0.9 }],
-  });
-  const goal = t.moments.find(m => m.kind === "goal");
-  assert.equal(goal.atSeconds, 17.5);
-  assert.deepEqual(t.goalIds, [goal.id]);
-  assert.equal(goal.required, true);
+test("the brief is simple, and blank optional fields are simply left out", () => {
+  const blank = seePrompt({ durationSeconds: 20, focusMode: "player", playerName: "Mandy", teamName: "Rangers",
+    playerRole: "unspecified", playerCue: null, focusNote: null });
+  assert.match(blank, /Someone has paid/);
+  assert.doesNotMatch(blank, /Position:|How to spot them:|What to highlight:/);
+  const full = seePrompt({ durationSeconds: 20, focusMode: "player", playerName: "Mandy", teamName: "Rangers",
+    playerRole: "goalkeeper", playerCue: "number 1, green top", focusNote: "the save" });
+  assert.match(full, /Position: goalkeeper\. How to spot them: "number 1, green top"\. What to highlight: "the save"\./);
 });
 
-test("both sources report the goal: one goal, at the frame analysis time", () => {
-  const t = timelineFor([moment(17.9, "goal")], {
-    events: [{ kind: "goal", timestampSeconds: 17.5, description: "in", confidence: 0.85 }] });
-  assert.equal(t.moments.filter(m => m.kind === "goal").length, 1);
-  assert.equal(t.moments.find(m => m.kind === "goal").atSeconds, 17.5);
+test("a goal Gemini is sure about is a confirmed goal and must be called", () => {
+  const { timeline, unsureGoalTimes } = timelineFor([moment(3, "dribble"), moment(17.5, "goal", { starInvolved: true })]);
+  assert.deepEqual(unsureGoalTimes, []);
+  assert.equal(timeline.goalIds.length, 1);
+  assert.equal(timeline.moments.find(m => m.id === timeline.goalIds[0]).required, true);
+});
+
+test("an unsure goal gets one second look: confirmed → goal; otherwise no goal is announced", () => {
+  const first = timelineFor([moment(12, "goal", { confidence: 0.6 })]);
+  assert.deepEqual(first.unsureGoalTimes, [12]);
+  assert.deepEqual(first.timeline.goalIds, [], "not a goal until confirmed");
+  const confirmed = applyGoalCheck(first.timeline, 12, { goal: true, atSeconds: 12.2, confidence: 0.9 });
+  assert.equal(confirmed.goalIds.length, 1);
+  assert.equal(confirmed.moments.find(m => m.kind === "goal").atSeconds, 12.2);
+  const again = timelineFor([moment(12, "goal", { confidence: 0.6 })]);
+  for (const verdict of [null, { goal: false, atSeconds: 12, confidence: 0.9 }, { goal: true, atSeconds: 12, confidence: 0.5 }]) {
+    assert.deepEqual(applyGoalCheck(again.timeline, 12, verdict).goalIds, []);
+  }
 });
 
 for (const [role, kind] of [["goalkeeper", "save"], ["defender", "tackle"], ["midfielder", "through_ball"]]) {
-  test(`player spotlight: a ${role}'s ${kind} is the star moment, even with no goal`, () => {
-    const t = timelineFor([
-      moment(2, "pass"), moment(6, kind, { starInvolved: true, importance: 3 }), moment(9, "shot"),
+  test(`spotlight: the ${role}'s ${kind} is the star's moment, even when someone else scores`, () => {
+    const { timeline } = timelineFor([
+      moment(2, "pass"), moment(6, kind, { starInvolved: true, importance: 3 }), moment(9, "goal"),
     ]);
-    const star = t.moments.find(m => m.id === t.starMomentId);
-    assert.equal(star.kind, kind);
-    assert.equal(star.required, true);
-    assert.deepEqual(t.goalIds, []);
+    assert.equal(timeline.moments.find(m => m.id === timeline.starMomentId).kind, kind);
+    assert.equal(timeline.goalIds.length, 1, "the goal is still called");
   });
 }
 
-test("team focus: the decisive team moment is the climax", () => {
-  const t = timelineFor([moment(2, "pass"), moment(8, "goal")], { focusMode: "team", playerName: null });
-  assert.equal(t.moments.find(m => m.id === t.starMomentId).kind, "goal");
+test("team focus: the decisive moment is the climax", () => {
+  const { timeline } = timelineFor([moment(2, "pass"), moment(8, "goal")], { focusMode: "team", playerName: null });
+  assert.equal(timeline.moments.find(m => m.id === timeline.starMomentId).kind, "goal");
 });
 
-test("not sure which player is the star: no action is forced onto them", () => {
-  const t = timelineFor([moment(6, "save", { starInvolved: true, importance: 3 })],
-    { star: { seen: true, description: "", confidence: 0.3 } });
-  assert.equal(t.starMomentId, null);
-  assert.match(writerPrompt({ timeline: t, durationSeconds: 20, personality: "epic", language: "en", voiceId: "x" }),
-    /without claiming a specific action was theirs/);
+test("identity unresolved: the name is a dedication, never credited with an action", () => {
+  const { timeline } = timelineFor([moment(6, "save", { importance: 3 })], { star: { found: false, howRecognised: "", confidence: 0 } });
+  assert.match(writerPrompt({ timeline, durationSeconds: 20, personality: "epic", language: "en", voiceId: "x" }),
+    /dedicate the big moment to them by name/);
 });
 
-// ---------- CHECK: the safety net
+test("the timeline is stored on the job and reloads identically", () => {
+  const { timeline } = timelineFor([moment(2, "dribble", { starInvolved: true, importance: 2 }), moment(17.5, "goal", { starInvolved: true })]);
+  const reloaded = timelineFromEvents(timelineToEvents(timeline), { focusMode: "player", playerName: "Mandy", teamName: "Rangers" });
+  assert.deepEqual(reloaded.goalIds, timeline.goalIds);
+  assert.equal(reloaded.starMomentId, timeline.starMomentId);
+  assert.equal(reloaded.story, timeline.story);
+  assert.deepEqual(goalTimesFromEvents(timelineToEvents(timeline)), [17.5]);
+});
 
-const goalTimeline = () => timelineFor([moment(2, "dribble", { starInvolved: true, importance: 2 }), moment(17.5, "goal", { starInvolved: true })]);
+// ---------- WRITE and its small safety net
 
-test("the real failure is caught: build-up lines but no goal call", () => {
-  const issues = checkScript({ lines: [
-    line(0.3, "Rangers on the move, Mandy picks it up"),
-    line(3, "She cuts inside, threads it across the face of goal"),
-  ], crowd: [] }, goalTimeline(), 20.94, "en");
+const goalTimeline = () => timelineFor([moment(2, "dribble", { starInvolved: true, importance: 2 }), moment(17.5, "goal", { starInvolved: true })]).timeline;
+
+test("the real failure is caught: build-up but no goal call", () => {
+  const issues = checkScript({ lines: [line(0.3, "Rangers on the move, Mandy picks it up"), line(3, "threads it across the face of goal")], crowd: [] },
+    goalTimeline(), 20.94, "en");
   assert(issues.some(i => /goal at 17.50s must get a real goal call/.test(i)), issues.join("\n"));
 });
 
-test("a great script passes: goal called as it goes in, Mandy named at her moment", () => {
-  const issues = checkScript({ lines: [
-    line(0.3, "Rangers on the move, and here's Mandy"),
-    line(3, "She glides past one, past two"),
-    line(17.5, "GOAL! GOAL! GOAL! Mandy, you beauty!", "peak", "m2"),
-  ], crowd: [] }, goalTimeline(), 20.94, "en");
-  assert.deepEqual(issues, []);
+test("a great script passes", () => {
+  assert.deepEqual(checkScript({ lines: [
+    line(0.3, "Rangers on the move, and here's Mandy"), line(3, "past one, past two"),
+    line(17.5, "GOAL! GOAL! GOAL! Mandy, you beauty!", "peak"),
+  ], crowd: [] }, goalTimeline(), 20.94, "en"), []);
 });
 
-test("no confirmed goal: calling one is caught", () => {
-  const t = timelineFor([moment(6, "save", { starInvolved: true, importance: 3 })]);
-  const issues = checkScript({ lines: [line(0.3, "Rangers"), line(6, "Mandy! GOAL! It is in!")], crowd: [] }, t, 12, "en");
-  assert(issues.some(i => /no confirmed goal/.test(i)), issues.join("\n"));
-  const fine = checkScript({ lines: [line(0.3, "Rangers under pressure"), line(6, "What a save from Mandy!")], crowd: [] }, t, 12, "en");
-  assert.deepEqual(fine, []);
+test("no confirmed goal: shouting goal is caught", () => {
+  const { timeline } = timelineFor([moment(6, "save", { starInvolved: true, importance: 3 })]);
+  const issues = checkScript({ lines: [line(0.3, "Rangers"), line(6, "Mandy! GOAL! It is in!")], crowd: [] }, timeline, 12, "en");
+  assert(issues.some(i => /no confirmed goal/.test(i)));
 });
 
-test("goal called early, missing names and over-long lines are caught", () => {
-  const issues = checkScript({ lines: [
-    line(0.3, "Gooooal! one two three four five six seven eight nine ten eleven twelve"),
-    line(1.5, "and in"),
-    line(17.5, "GOAL!"),
-  ], crowd: [] }, goalTimeline(), 20.94, "en");
-  assert(issues.some(i => /before it happens/.test(i)));
-  assert(issues.some(i => /"Mandy" must be spoken/.test(i)));
-  assert(issues.some(i => /has 13 words but only/.test(i)));
-});
-
-test("Spanish and Arabic goal calls count", () => {
-  const t = timelineFor([moment(5, "goal", { starInvolved: true })], { playerName: "Leo", teamName: "Atleti" });
-  assert.deepEqual(checkScript({ lines: [line(0.3, "Atleti al ataque"), line(5, "¡Gooool! ¡Leo!", "peak")], crowd: [] }, t, 9, "es"), []);
-  const ta = timelineFor([moment(5, "goal", { starInvolved: true })], { playerName: "سامي", teamName: "النجوم" });
-  assert.deepEqual(checkScript({ lines: [line(0.3, "النجوم يهاجمون"), line(5, "جووووول! سامي!", "peak")], crowd: [] }, ta, 9, "ar"), []);
-});
-
-// ---------- WRITE: drafts, editor, rewrite — never patched
-
-test("writer: failing drafts are rewritten with reasons; a pass is used as written", async () => {
-  const t = goalTimeline();
+test("writer: one script; a miss is rewritten once with the reasons; still failing → not delivered", async () => {
   const bad = { lines: [line(0.3, "Rangers, Mandy on the ball"), line(3, "across the face of goal")], crowd: [] };
   const good = { lines: [line(0.3, "Rangers, Mandy on the ball"), line(17.5, "GOAL! GOAL! GOAL! Mandy!", "peak")], crowd: [] };
   const prompts = [];
-  const script = await writeCheckedScript({ timeline: t, durationSeconds: 20.94, personality: "epic", language: "en", voiceId: "x",
-    write: async prompt => { prompts.push(prompt); return prompt.includes("must be rewritten") ? good : bad; } });
+  const script = await writeCheckedScript({ timeline: goalTimeline(), durationSeconds: 20.94, personality: "epic", language: "en", voiceId: "x",
+    write: async prompt => { prompts.push(prompt); return prompt.includes("Rewrite it because") ? good : bad; } });
   assert.deepEqual(script, good);
-  assert(prompts.at(-1).includes("The goal at 17.50s must get a real goal call"));
+  assert.equal(prompts.length, 2, "one draft, one rewrite");
+  await assert.rejects(writeCheckedScript({ timeline: goalTimeline(), durationSeconds: 20.94, personality: "epic", language: "en", voiceId: "x",
+    write: async () => bad }), /PREMIUM_SCRIPT_CHECK_FAILED/);
 });
 
-test("writer: if it cannot pass, the clip fails honestly instead of being delivered incomplete", async () => {
-  const bad = { lines: [line(0.3, "Rangers, Mandy on the ball")], crowd: [] };
-  await assert.rejects(writeCheckedScript({ timeline: goalTimeline(), durationSeconds: 20.94, personality: "epic",
-    language: "en", voiceId: "x", write: async () => bad }), /PREMIUM_SCRIPT_CHECK_FAILED/);
-});
-
-test("writer: several passing drafts go to the editor, who picks the best", async () => {
-  let n = 0;
-  const draft = () => ({ lines: [line(0.3, `Rangers, Mandy on the ball ${++n}`), line(17.5, "GOAL! Mandy!", "peak")], crowd: [] });
-  const script = await writeCheckedScript({ timeline: goalTimeline(), durationSeconds: 20.94, personality: "epic", language: "en",
-    voiceId: "x", write: async () => draft(), judge: async () => ({ best: 2 }) });
-  assert.match(script.lines[0].text, /2$/);
-});
-
-// ---------- PERFORM: must-call lines locked to their moment
-
-test("goal line is tagged must-call and always carries a roar at the goal instant", () => {
-  const t = goalTimeline();
+test("essential lines carry their moment; the goal line carries the roar; tags never reach the voice", () => {
   const segments = scriptToSegments({ lines: [line(0.3, "Rangers, Mandy"), line(17.6, "GOAL! Mandy!", "peak")],
-    crowd: [{ atSeconds: 1, kind: "swell" }] }, t, 20.94, "en");
-  assert.match(segments[1].delivery, /must=/);
+    crowd: [{ atSeconds: 1, kind: "swell" }] }, goalTimeline(), 20.94, "en");
+  assert.match(segments[1].delivery, /must=m2:goal@17\.50/);
   assert.match(segments[1].delivery, /crowd=roar@-0\.1/);
-  assert.equal(voiceDelivery(segments[1].delivery), "explosive", "tags never reach the voice");
+  assert.equal(voiceDelivery(segments[1].delivery), "explosive");
+  assert.deepEqual(mustCallsFrom(segments).map(c => [c.kind, c.atSeconds]), [["goal", 17.5]]);
 });
 
-test("must-call lines never move; others wait, speed up a little, or are left out", () => {
-  const seg = (startSeconds, must = false) => ({ startSeconds, spokenText: `l${startSeconds}`,
-    delivery: must ? "explosive; must=m1" : "steady", targetDurationSeconds: 1 });
+// ---------- VOICE: the goal word on its moment
+
+const seg = (startSeconds, text, must) => ({ startSeconds, spokenText: text, targetDurationSeconds: 1,
+  delivery: must ? `explosive; must=${must}` : "steady" });
+
+test("the goal WORD (not its sentence) must be heard just after the ball crosses the line", () => {
+  const goal = seg(17, "And he shoots — GOAL!", "m2:goal@17.50");
+  const ok = { path: "x", startSeconds: 16.8, segment: goal, speechAt: 16.9, goalWordAt: 17.6 };
+  assert.deepEqual(essentialProblems([goal], [ok]), []);
+  assert.equal(essentialProblems([goal], [{ ...ok, goalWordAt: 17.3 }]).length, 1, "never before the crossing");
+  assert.equal(essentialProblems([goal], [{ ...ok, goalWordAt: 18.2 }]).length, 1, "not too late");
+  assert.equal(essentialProblems([goal], []).length, 1, "never missing");
+});
+
+test("line-by-line placement locks the goal word to the crossing; build-up waits or is left out", () => {
   const placed = placeLines([
-    { segment: seg(0), duration: 2.4 },        // runs into the next line
-    { segment: seg(2), duration: 1.5 },        // waits to 2.5, but must end by 3.9: 1.4s room → sped up
-    { segment: seg(3.5), duration: 3 },        // no room before the goal: left out
-    { segment: seg(4, true), duration: 2 },    // the goal: exactly at 4.0
+    { segment: seg(0, "a"), duration: 2.4, path: "a", speechOffset: 0.05 },
+    { segment: seg(3.5, "b"), duration: 3, path: "b", speechOffset: 0.05 },
+    { segment: seg(4, "and it's in — GOAL!", "m1:goal@5.00"), duration: 2, path: "c", speechOffset: 0.05, goalWordOffset: 0.9 },
   ], 10);
-  assert.deepEqual(placed.map(p => p.index), [0, 1, 3]);
-  assert.equal(placed.find(p => p.index === 3).startSeconds, 4);
-  assert(placed.find(p => p.index === 1).tempo > 1 && placed.find(p => p.index === 1).tempo <= 1.15);
+  const goal = placed.find(p => p.index === 2);
+  assert(Math.abs(goal.startSeconds + 0.9 - 5.1) < 0.001, "goal word at 5.1s");
+  assert.deepEqual(placed.map(p => p.index), [0, 2]);
+  assert.throws(() => placeLines([{ segment: seg(8, "GOAL!", "m1:goal@9.00"), duration: 4, path: "x", speechOffset: 0, goalWordOffset: 0 }], 10),
+    /PREMIUM_REQUIRED_CALL_DOES_NOT_FIT/);
 });
 
-test("a must-call line that cannot be performed in time fails the clip, never silently drops it", () => {
-  const seg = { startSeconds: 8, spokenText: "GOAL! long celebration", delivery: "explosive; must=m1", targetDurationSeconds: 1 };
-  assert.throws(() => placeLines([{ segment: seg, duration: 4 }], 10), /PREMIUM_REQUIRED_CALL_DOES_NOT_FIT/);
+test("voice: a perfect one take is used as it is (one generation)", async () => {
+  const goal = seg(5, "GOAL!", "m1:goal@5.00");
+  let takes = 0;
+  const result = await performCommentary({ focusMode: "team", playerName: null, teamName: "Rangers",
+    segments: [goal], events: [], clipDuration: 9, workDir: temp, voiceId: "x", personality: "epic", language: "en",
+    synthesize: async () => { throw new Error("no line-by-line"); },
+    oneTake: async () => { takes++; return [{ path: "take", startSeconds: 4.98, segment: goal, speechAt: 5.1, goalWordAt: 5.1 }]; },
+    rewrite: async () => { throw new Error("no rewrite"); },
+    probeDuration: async () => 1, changeTempo: async () => {} });
+  assert.equal(takes, 1);
+  assert.equal(result.tracks[0].path, "take");
+});
+
+test("voice: lines left out of the take → one rewrite with the measured timings → a second take", async () => {
+  const goal = seg(5, "GOAL!", "m1:goal@5.00");
+  const rewritten = [seg(0.3, "short build"), goal];
+  const notes = [];
+  let takes = 0;
+  const result = await performCommentary({ focusMode: "team", playerName: null, teamName: "Rangers",
+    segments: [seg(0.3, "a very long build-up line"), goal], events: [], clipDuration: 9, workDir: temp, voiceId: "x",
+    personality: "epic", language: "en", synthesize: async () => { throw new Error("no line-by-line"); },
+    oneTake: async (segments, onPlan) => {
+      takes++;
+      if (takes === 1) { onPlan({ dropped: [0] }); return [{ path: "t1", startSeconds: 4.98, segment: goal, goalWordAt: 5.1 }]; }
+      return segments.map((s, i) => ({ path: `t2-${i}`, startSeconds: s.startSeconds, segment: s, speechAt: s.startSeconds, goalWordAt: 5.1 }));
+    },
+    rewrite: async (_previous, reasons) => { notes.push(...reasons); return rewritten; },
+    probeDuration: async () => 1, changeTempo: async () => {} });
+  assert.equal(takes, 2);
+  assert(notes.some(n => /did not fit/.test(n)));
+  assert.equal(result.segments, rewritten);
+});
+
+test("voice: if neither take works, line by line; if the goal still can't land, the clip is not delivered", async () => {
+  const goal = seg(8.5, "GOAL! What a strike, the keeper had no chance at all!", "m1:goal@8.50");
+  const alignment = text => { const characters = [...text]; return { characters,
+    character_start_times_seconds: characters.map((_, i) => 0.05 + i * 0.06), character_end_times_seconds: characters.map((_, i) => 0.11 + i * 0.06) }; };
+  await assert.rejects(performCommentary({ focusMode: "team", playerName: null, teamName: "Rangers",
+    segments: [goal], events: [], clipDuration: 10, workDir: temp, voiceId: "x", personality: "epic", language: "en",
+    synthesize: async ({ text }) => ({ audio: Buffer.from("x"), alignment: alignment(text) }),
+    oneTake: async () => null, rewrite: async () => [goal],
+    probeDuration: async () => 4, changeTempo: async () => {} }), /PREMIUM_REQUIRED_CALL_DOES_NOT_FIT/);
 });
 
 // ---------- CROWD
 
-test("a writer's swell can never cancel the goal roar; clashing cues are skipped, not stacked", () => {
+test("the goal roar comes from the confirmed goal and can never be lost; clashing cues are skipped", () => {
   const tracks = [
     { startSeconds: 0.3, segment: { delivery: "urgent rising; crowd=swell@1" } },
-    { startSeconds: 17.5, segment: { delivery: "explosive; crowd=applause@0.5" } },
+    { startSeconds: 17.5, segment: { delivery: "explosive; crowd=applause@0.5; crowd=roar@0" } },
   ];
   const cues = crowdCuesFromTracks(tracks, 20.94, [17.5]);
   assert.deepEqual(cues.map(c => c.kind), ["swell", "roar"]);
-  assert.equal(cues[1].startSeconds, 17.5);
-  assert(cues[1].gain > cues[0].gain);
+  assert.deepEqual(crowdCuesFromTracks(tracks, 20.94, []).map(c => c.kind), ["swell", "applause"],
+    "no roar without a confirmed goal, even if the writer asked for one");
 });
 
-// ---------- SECOND LOOK at goals only one analysis saw
+// ---------- FINAL CHECK on the delivered file
 
-test("a goal both analyses saw is not questioned", () => {
-  const t = timelineFor([moment(17.9, "goal")], {
-    events: [{ kind: "goal", timestampSeconds: 17.5, description: "in", confidence: 0.85 }] });
-  assert.deepEqual(disputedGoals(t), []);
-});
-
-test("a goal only one analysis saw gets a second look", () => {
-  const t = timelineFor([moment(3, "pass")], {
-    events: [{ kind: "goal", timestampSeconds: 17.5, description: "in", confidence: 0.85 }] });
-  assert.equal(disputedGoals(t).length, 1);
-});
-
-test("second look says it went in: the goal is called, at the confirmed time", () => {
-  const t = timelineFor([moment(3, "pass")], {
-    events: [{ kind: "goal", timestampSeconds: 17.5, description: "in", confidence: 0.85 }] });
-  const id = t.goalIds[0];
-  applyGoalCheck(t, id, { goal: true, atSeconds: 17.7, confidence: 0.9, whatHappened: "" });
-  assert.deepEqual(t.goalIds, [id]);
-  assert.equal(t.moments.find(m => m.id === id).atSeconds, 17.7);
-});
-
-test("second look says it did not go in: no goal is announced, the near miss remains", () => {
-  const t = timelineFor([moment(3, "pass"), moment(12, "goal", { confidence: 0.75 })]);
-  const id = t.goalIds[0];
-  applyGoalCheck(t, id, { goal: false, atSeconds: 12, confidence: 0.9, whatHappened: "Saved by the keeper's fingertips" });
-  assert.deepEqual(t.goalIds, []);
-  assert.equal(t.moments.find(m => m.id === id).kind, "near_miss");
-  const issues = checkScript({ lines: [line(0.3, "Rangers, here's Mandy"), line(12, "GOAL! Mandy!", "peak")], crowd: [] }, t, 20, "en");
-  assert(issues.some(i => /no confirmed goal/.test(i)), "a false goal call is now caught");
-});
-
-test("second look unavailable or unsure: the goal is kept (never miss a real goal)", () => {
-  const t = timelineFor([moment(12, "goal", { confidence: 0.75 })]);
-  const id = t.goalIds[0];
-  applyGoalCheck(t, id, null);
-  applyGoalCheck(t, id, { goal: false, atSeconds: 12, confidence: 0.4, whatHappened: "" });
-  assert.deepEqual(t.goalIds, [id]);
-});
-
-// ---------- PERFORM: one continuous take first, verified
-
-test("a one-take result that moved a must-call line is rejected", () => {
-  const goal = { startSeconds: 17.5, spokenText: "GOAL!", delivery: "explosive; must=m2", targetDurationSeconds: 2 };
-  assert.equal(oneTakeKeepsMustCalls([goal], [{ path: "x", startSeconds: 17.38, segment: goal }]), true);
-  assert.equal(oneTakeKeepsMustCalls([goal], [{ path: "x", startSeconds: 18.2, segment: goal }]), false);
-  assert.equal(oneTakeKeepsMustCalls([goal], []), false);
-});
-
-test("voice stage uses the one take when it keeps the must-calls, else voices line by line", async () => {
-  const goal = { startSeconds: 4, spokenText: "GOAL!", delivery: "explosive; must=m1", targetDurationSeconds: 1 };
-  const good = await voiceSimpleLines({ segments: [goal], clipDuration: 8, workDir: temp,
-    speak: async () => { throw new Error("should not be called"); }, probeDuration: async () => 1,
-    changeTempo: async () => {}, oneTake: async () => [{ path: "take", startSeconds: 3.9, segment: goal }] });
-  assert.equal(good[0].path, "take");
-  let spoken = 0;
-  const fallback = await voiceSimpleLines({ segments: [goal], clipDuration: 8, workDir: temp,
-    speak: async () => { spoken++; return Buffer.from("x"); }, probeDuration: async () => 1,
-    changeTempo: async () => {}, oneTake: async () => null });
-  assert.equal(spoken, 1);
-  assert.equal(fallback[0].startSeconds, 4);
-});
-
-// ---------- LISTEN: the finished clip is checked before anyone sees it
-
-test("listening verdict: every must-call heard on time, nothing cut off or buried", () => {
-  const tracks = [{ startSeconds: 17.5, segment: { spokenText: "GOAL! Mandy!", delivery: "explosive; must=m2" } }];
-  const calls = mustCallsFrom(tracks);
-  assert.deepEqual(calls.map(c => c.id), ["m2"]);
-  const ok = { transcript: "goal mandy", mustCalls: [{ id: "m2", heardClearly: true, heardAtSeconds: 17.6 }],
-    wordsCutOff: false, voiceBuriedByCrowd: false, contradictsPlay: false, notes: "" };
+test("final check: essential calls heard in their windows, no early goal, right player, voice clear", () => {
+  const calls = [{ id: "m2", kind: "goal", atSeconds: 17.5, text: "GOAL!" }, { id: "m1", kind: "save", atSeconds: 6, text: "What a save!" }];
+  const ok = { transcript: "", mustCalls: [{ id: "m2", heardClearly: true, heardAtSeconds: 17.7 }, { id: "m1", heardClearly: true, heardAtSeconds: 6.2 }],
+    goalWordHeardAtSeconds: [17.7], wordsCutOff: false, voiceBuriedByCrowd: false, wrongPlayerCredited: false, contradictsPlay: false, notes: "" };
   assert.equal(listenVerdict(ok, calls).pass, true);
-  assert.deepEqual(listenVerdict({ ...ok, mustCalls: [] }, calls).problems, ["must-call m2 not heard clearly"]);
+  assert.equal(listenVerdict({ ...ok, goalWordHeardAtSeconds: [12, 17.7] }, calls).pass, false, "goal shouted early");
+  assert.equal(listenVerdict({ ...ok, mustCalls: ok.mustCalls.slice(1) }, calls).pass, false, "goal call not heard");
+  assert.equal(listenVerdict({ ...ok, wrongPlayerCredited: true }, calls).pass, false);
   assert.equal(listenVerdict({ ...ok, voiceBuriedByCrowd: true }, calls).pass, false);
-  assert.equal(listenVerdict({ ...ok, mustCalls: [{ id: "m2", heardClearly: true, heardAtSeconds: 20 }] }, calls).pass, false);
 });

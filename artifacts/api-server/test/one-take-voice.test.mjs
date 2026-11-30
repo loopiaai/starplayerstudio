@@ -222,3 +222,20 @@ test("A/B gate: a phrase delayed beyond tolerance means NOT a matched comparison
   assert.equal(typeof report.tempo, "number");
   assert(report.phrases[1].offsetSeconds > 0.25);
 });
+
+test("premium one take: the goal WORD lands 0.1s after the crossing, build-up words before it may start earlier", () => {
+  const segments = [
+    line(0, "Rangers on the attack"),
+    line(3.2, "he shoots, and it is GOAL!", "explosive; must=m2:goal@4.00"),
+  ];
+  const { text, phrases } = buildOneTakeScript(segments, "epic", "explosive");
+  const alignment = fakeAlignment(text, { secondsPerChar: 0.05 });
+  const timings = locatePhrases(alignment, phrases, [undefined, "GOAL"]);
+  assert(timings[1].goalWordOffset > 0, "goal word found inside its phrase");
+  const plan = planOneTakePieces({ timings, segments, takeDuration: alignment.duration, clipDuration: 8, requiredNames: [] });
+  assert(plan && !plan.dropped.length);
+  const piece = plan.pieces.find(p => p.index === 1);
+  const goalWordAt = piece.placeAt + (timings[1].speechStart + timings[1].goalWordOffset - piece.cutStart) / plan.tempo;
+  assert(Math.abs(goalWordAt - 4.1) < 0.01, `goal word at ${goalWordAt}`);
+  assert(piece.placeAt < 4, "the build-up words start before the goal");
+});

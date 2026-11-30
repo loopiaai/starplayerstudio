@@ -20,6 +20,7 @@ import { mentionsName } from "./commentaryPersonalisation";
 import type { CommentaryLanguage } from "./commentaryLanguage";
 import { END_PADDING_SECONDS, MAX_TEMPO_FACTOR } from "./voiceTiming";
 import { getCommentaryVoicePerformance, type GoalCallStyle } from "./voiceCatalogue";
+import { goalCry } from "./goalPerformance";
 
 const execFileAsync = promisify(execFile);
 
@@ -44,7 +45,21 @@ const isGoal = (segment: CommentarySegment) =>
   segment.delivery.startsWith("CONFIRMED_GOAL_CALL") || /;\s*must=/.test(segment.delivery);
 const cleanText = (text: string) => text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
 
-export type PhraseTiming = { speechStart: number; speechEnd: number };
+export type PhraseTiming = {
+  speechStart: number;
+  speechEnd: number;
+  /** Seconds from the phrase's first word to its goal word, measured in the take. */
+  goalWordOffset?: number;
+};
+
+/** Premium must-call tag: "; must=<id>:<kind>@<seconds>". */
+export function mustCall(segment: CommentarySegment): { id: string; kind: string; at: number } | null {
+  const match = segment.delivery.match(/;\s*must=([\w-]+):([\w-]+)@(-?\d+(?:\.\d+)?)/);
+  return match ? { id: match[1], kind: match[2], at: Number(match[3]) } : null;
+}
+/** The goal word lands just after the ball crosses the line, never before. */
+export const GOAL_WORD_LEAD = 0.1;
+export const GOAL_WORD_WINDOW = 0.5;
 export type Alignment = {
   characters: string[];
   character_start_times_seconds: number[];
@@ -79,7 +94,9 @@ export function buildOneTakeScript(
  * Find each phrase, in order, in the provider's character alignment. Returns
  * null if any phrase cannot be located: never guess where a word was spoken.
  */
-export function locatePhrases(alignment: Alignment, phrases: string[]): PhraseTiming[] | null {
+export function locatePhrases(
+  alignment: Alignment, phrases: string[], goalWords: Array<string | undefined> = [],
+): PhraseTiming[] | null {
   const { characters, character_start_times_seconds: starts, character_end_times_seconds: ends } = alignment;
   if (characters.length !== starts.length || characters.length !== ends.length) return null;
   // Map every position of the joined string back to its alignment entry.
@@ -102,7 +119,10 @@ export function locatePhrases(alignment: Alignment, phrases: string[]): PhraseTi
     const speechStart = starts[owner[at]];
     const speechEnd = ends[owner[last]];
     if (!(speechEnd > speechStart)) return null;
-    timings.push({ speechStart, speechEnd });
+    const goalWord = goalWords[timings.length]?.toLocaleLowerCase();
+    const goalAt = goalWord ? needle.indexOf(goalWord) : -1;
+    timings.push({ speechStart, speechEnd,
+      ...(goalAt >= 0 ? { goalWordOffset: starts[owner[at + goalAt]] - speechStart } : {}) });
     cursor = at + needle.length;
   }
   return timings;
@@ -157,7 +177,16 @@ export function planOneTakePieces({
       const length = (cutEnd - cutStart) / tempo;
       let placeAt: number;
       if (isGoal(segment)) {
-        placeAt = Math.max(0, segment.startSeconds - lead);
+        // Premium goal lines: the goal WORD lands just after the crossing; the
+        // build-up words before it may start earlier. Other locked lines start
+        // at their written moment.
+        const call = mustCall(segment);
+        const goalOffset = timings[index].goalWordOffset;
+        const speechAt = call?.kind === "goal" && goalOffset !== undefined
+          ? call.at + GOAL_WORD_LEAD - goalOffset / tempo
+          : segment.startSeconds;
+        if (speechAt - lead < -0.01) return null;
+        placeAt = Math.max(0, speechAt - lead);
         // The goal is fixed: earlier optional phrases make way for it.
         while (placed.length && placed[placed.length - 1].end > placeAt + 0.01) {
           const last = placed[placed.length - 1];
@@ -244,7 +273,15 @@ export function checkMatchedComparison({
   return { matched: reasons.length === 0, reasons: [...new Set(reasons)], tempo: plan.tempo, phrases };
 }
 
-export type OneTakeTrack = { path: string; startSeconds: number; segment: CommentarySegment };
+export type OneTakeTrack = {
+  path: string;
+  startSeconds: number;
+  segment: CommentarySegment;
+  /** Clip time at which the goal word is actually heard (goal lines only). */
+  goalWordAt?: number;
+  /** Clip time at which the first word is actually heard. */
+  speechAt?: number;
+};
 
 /**
  * Live render: one provider call for the whole take, then local cutting.
@@ -284,7 +321,9 @@ export async function renderOneTakeVoice({
   const takePath = path.join(workDir, "one-take.mp3");
   await writeFile(takePath, audio);
   const takeDuration = await probeDuration(takePath);
-  const timings = locatePhrases(alignment, phrases);
+  const goalWords = ordered.map((segment, i) =>
+    mustCall(segment)?.kind === "goal" ? goalCry(phrases[i], language) : undefined);
+  const timings = locatePhrases(alignment, phrases, goalWords);
   if (!timings) {
     onPlan?.({ outcome: "fallback", reason: "alignment_unmatched" });
     return null;
@@ -327,9 +366,13 @@ export async function renderOneTakeVoice({
       onPlan?.({ outcome: "fallback", reason: "piece_overruns_clip", index: piece.index });
       return null;
     }
+    const timing = timings[piece.index];
+    const toClip = (takeSeconds: number) => piece.placeAt + (takeSeconds - piece.cutStart) / plan.tempo;
     tracks.push({
       path: piecePath,
       startSeconds: piece.placeAt,
+      speechAt: toClip(timing.speechStart),
+      ...(timing.goalWordOffset !== undefined ? { goalWordAt: toClip(timing.speechStart + timing.goalWordOffset) } : {}),
       segment: {
         ...ordered[piece.index],
         spokenText: phrases[piece.index],

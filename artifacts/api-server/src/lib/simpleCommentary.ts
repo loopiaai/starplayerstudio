@@ -1,16 +1,16 @@
 /**
- * PREMIUM COMMENTARY (the default). Set COMMENTARY_MODE=legacy to restore the
- * old multi-stage pipeline.
+ * PREMIUM COMMENTARY (the default; COMMENTARY_MODE=legacy is the rollback).
  *
- *   1. SEE      Gemini watches the clip; merged with the frame analysis into
- *               one shared timeline (premiumTimeline.ts).
- *   2. WRITE    Claude performs freely from that timeline; three drafts, the
- *               best one chosen (premiumWriter.ts).
- *   3. CHECK    Every goal called as it goes in, the star's moment called,
- *               names spoken, nothing invented, lines fit; else rewritten.
- *   4. PERFORM  ElevenLabs voices every word as written; must-call lines are
- *               locked to their moments and verified on the measured audio.
- *   5. CROWD    Continuous bed + guaranteed goal roar + the writer's cues.
+ * Runs after payment:
+ *   SEE     Gemini watches the clip with what the customer told us
+ *           (premiumTimeline.ts). Not football → automatic refund.
+ *   WRITE   Claude writes one connected script from that timeline
+ *           (premiumWriter.ts).
+ *   VOICE   ElevenLabs performs it in one take; real word timings put each
+ *           essential call on its moment. At most 3 generations: one take,
+ *           one rewrite using the measured timings, then line by line.
+ *   CROWD   Continuous bed, a roar on confirmed goals, the writer's cues.
+ *   CHECK   After Shotstack, Gemini watches and listens to the exact file.
  */
 import { execFile } from "node:child_process";
 import { readFile, rm, writeFile } from "node:fs/promises";
@@ -24,253 +24,344 @@ import type {
 import type { CommentaryLanguage } from "./commentaryLanguage";
 import { resilientCall } from "./providerResilience";
 import {
-  applyGoalCheck, buildSharedTimeline, disputedGoals, goalCheckPrompt, goalCheckSchema, seePrompt, storySchema,
-  type StoryResponse,
+  applyGoalCheck, buildTimeline, confirmedGoalTimes, goalCheckPrompt, goalCheckSchema, seePrompt, storySchema,
+  timelineFromEvents, timelineToEvents, type SharedTimeline,
 } from "./premiumTimeline";
-import { crowdKinds, scriptToSegments, writeCheckedScript, writerPrompt, type CrowdKind } from "./premiumWriter";
-import { logger } from "./logger";
+import { crowdKinds, scriptToSegments, wordsPerSecond, writeCheckedScript, type CrowdKind } from "./premiumWriter";
+import {
+  buildOneTakeScript, GOAL_WORD_LEAD, GOAL_WORD_WINDOW, locatePhrases, mustCall,
+  type Alignment, type OneTakeTrack,
+} from "./oneTakeVoice";
+import { goalCry } from "./goalPerformance";
+import { getCommentaryVoicePerformance } from "./voiceCatalogue";
 import { listenPrompt, listenSchema, listenVerdict, mustCallsFrom, reviewCopy } from "./premiumListen";
+import { logger } from "./logger";
 
 const execFileAsync = promisify(execFile);
 
 export const SEE_MODEL = "gemini-3.8-flash";
-/** Writer: "claude" (default) or "gemini" (watches the video while writing). */
-export const writerProvider = () => (process.env.COMMENTARY_WRITER === "gemini" ? "gemini" : "claude");
-export const writerModel = () => process.env.COMMENTARY_WRITER_MODEL ||
-  (writerProvider() === "gemini" ? SEE_MODEL : "claude-sonnet-5-5");
+export const WRITER_MODEL = () => process.env.COMMENTARY_WRITER_MODEL || "claude-sonnet-5-5";
 
 export function simpleCommentaryEnabled(): boolean {
   return process.env.COMMENTARY_MODE !== "legacy";
 }
 export { crowdKinds, type CrowdKind };
 
-/** A small preview copy keeps the inline request well under provider limits. */
-async function previewCopy(videoPath: string, workDir: string): Promise<Buffer> {
-  const out = path.join(workDir, "premium-preview.mp4");
-  await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", videoPath,
-    "-vf", "fps=15,scale='min(720,iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
-    "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", out], { timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
-  const bytes = await readFile(out);
+/** Inline video limit is 8 MB; step quality down until the clip fits (30s clips always do). */
+async function watchableCopy(videoPath: string, workDir: string): Promise<Buffer> {
+  const out = path.join(workDir, "premium-watch.mp4");
+  for (const [height, crf, audio] of [[720, 28, "96k"], [540, 30, "96k"], [432, 33, "64k"], [360, 36, "48k"]] as const) {
+    await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", videoPath,
+      "-vf", `fps=15,scale=-2:'min(${height},ih)'`, "-c:v", "libx264", "-preset", "veryfast", "-crf", String(crf),
+      "-c:a", "aac", "-b:a", audio, "-movflags", "+faststart", out], { timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
+    const bytes = await readFile(out);
+    if (bytes.length <= 7 * 1024 * 1024) {
+      await rm(out, { force: true });
+      return bytes;
+    }
+  }
   await rm(out, { force: true });
-  if (bytes.length > 15 * 1024 * 1024) throw new Error("PREMIUM_PREVIEW_TOO_LARGE");
-  return bytes;
+  throw new Error("PREMIUM_CLIP_TOO_LARGE_TO_WATCH");
 }
 
 const parseJson = (text: string): unknown =>
   JSON.parse(text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim().replace(/^[^{]*/, "").replace(/[^}]*$/, ""));
 
-async function askGemini(prompt: string, video: Buffer | null, temperature: number): Promise<unknown> {
+async function askGemini(prompt: string, video: Buffer): Promise<unknown> {
   return resilientCall("gemini:premium", async (signal) => {
     const response = await ai.models.generateContent({
-      model: writerProvider() === "gemini" && video ? writerModel() : SEE_MODEL,
+      model: SEE_MODEL,
       contents: [{ role: "user", parts: [
-        ...(video ? [{ inlineData: { mimeType: "video/mp4", data: video.toString("base64") } }] : []),
+        { inlineData: { mimeType: "video/mp4", data: video.toString("base64") } },
         { text: prompt },
       ] }],
-      config: { responseMimeType: "application/json", maxOutputTokens: 8192, temperature, abortSignal: signal },
+      config: { responseMimeType: "application/json", maxOutputTokens: 8192, abortSignal: signal },
     });
     return parseJson(response.text ?? "");
   }, { attempts: 3, timeoutMs: 120_000 });
 }
 
-async function askClaude(prompt: string, temperature: number): Promise<unknown> {
+async function askClaude(prompt: string): Promise<unknown> {
   return resilientCall("claude:premium", async (signal) => {
     const message = await anthropic.messages.create({
-      model: writerModel(), max_tokens: 4096, temperature,
+      model: WRITER_MODEL(), max_tokens: 4096,
       messages: [{ role: "user", content: prompt }],
     }, { signal, timeout: 120_000, maxRetries: 0 });
     return parseJson(message.content.filter(b => b.type === "text").map(b => b.text).join("\n"));
   }, { attempts: 3, timeoutMs: 125_000 });
 }
 
-export async function writeCommentaryFromVideo(input: {
-  videoPath: string;
-  workDir: string;
-  durationSeconds: number;
-  personality: CommentaryPersonality;
+type Subject = {
   focusMode: CommentaryFocusMode;
   playerName: string | null;
   teamName: string | null;
   playerRole?: string | null;
   playerCue?: string | null;
-  language: CommentaryLanguage;
-  voiceId: string;
-  focusNote: string | null;
-  events: SportEvent[];
-  onReport?: (report: Record<string, unknown>) => void;
-}): Promise<CommentarySegment[]> {
-  const video = await previewCopy(input.videoPath, input.workDir);
+  focusNote?: string | null;
+};
+type Report = (report: Record<string, unknown>) => void;
 
-  // 1. SEE — free watching, then one shared timeline.
-  let story: StoryResponse | null = null;
-  try {
-    story = storySchema.parse(await askGemini(seePrompt({
-      durationSeconds: input.durationSeconds, focusMode: input.focusMode,
-      playerName: input.playerName, teamName: input.teamName,
-      playerRole: input.playerRole ?? null, playerCue: input.playerCue ?? null,
-      focusNote: input.focusNote, events: input.events,
-    }), video, 0.4));
-  } catch (error) {
-    // The frame analysis still gives a usable timeline.
-    logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Premium story unavailable; using frame analysis");
-  }
-  const timeline = buildSharedTimeline({
-    response: story, events: input.events, durationSeconds: input.durationSeconds,
-    focusMode: input.focusMode, playerName: input.playerName, teamName: input.teamName,
+// -------------------------------------------------------------------- SEE
+
+/** Gemini watches the clip. Returns the timeline as job events. Not football → NOT_FOOTBALL_REFUND. */
+export async function seeClip(input: Subject & {
+  videoPath: string; workDir: string; durationSeconds: number; onReport?: Report;
+}): Promise<SportEvent[]> {
+  const video = await watchableCopy(input.videoPath, input.workDir);
+  const response = storySchema.parse(await askGemini(seePrompt({
+    durationSeconds: input.durationSeconds, focusMode: input.focusMode,
+    playerName: input.playerName, teamName: input.teamName, playerRole: input.playerRole ?? null,
+    playerCue: input.playerCue ?? null, focusNote: input.focusNote ?? null,
+  }), video));
+  if (!response.isFootball || !response.moments.length) throw new Error("NOT_FOOTBALL_REFUND");
+  let { timeline, unsureGoalTimes } = buildTimeline({
+    response, durationSeconds: input.durationSeconds, focusMode: input.focusMode,
+    playerName: input.playerName, teamName: input.teamName,
   });
-  // Second look at any goal only one analysis saw: never miss a real goal,
-  // never announce a false one.
-  for (const goal of disputedGoals(timeline)) {
+  // One focused second look at a goal Gemini wasn't sure about.
+  for (const at of unsureGoalTimes) {
     let verdict = null;
     try {
-      verdict = goalCheckSchema.parse(await askGemini(goalCheckPrompt(goal.atSeconds), video, 0));
+      verdict = goalCheckSchema.parse(await askGemini(goalCheckPrompt(at), video));
     } catch (error) {
-      logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Goal second look unavailable; keeping goal");
+      logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Goal second look unavailable");
     }
-    applyGoalCheck(timeline, goal.id, verdict);
-    input.onReport?.({ stage: "goal-check", at: goal.atSeconds, verdict });
+    timeline = applyGoalCheck(timeline, at, verdict);
+    input.onReport?.({ stage: "goal-second-look", at, verdict });
   }
   input.onReport?.({ stage: "timeline", timeline });
-  if (!timeline.moments.length) throw new Error("NO_VERIFIED_FOOTBALL_ACTION");
+  return timelineToEvents(timeline);
+}
 
-  // 2–3. WRITE and CHECK.
+function loadTimeline(events: SportEvent[], subject: Subject): SharedTimeline {
+  const timeline = timelineFromEvents(events, subject);
+  if (!timeline || !timeline.moments.length) throw new Error("NO_VERIFIED_FOOTBALL_ACTION");
+  return timeline;
+}
+
+/** Confirmed goal times from the stored timeline, for the goal roar. */
+export function goalTimesFromEvents(events: SportEvent[]): number[] {
+  const timeline = timelineFromEvents(events, { focusMode: "team", playerName: null, teamName: null });
+  return timeline ? confirmedGoalTimes(timeline) : [];
+}
+
+// ------------------------------------------------------------------ WRITE
+
+export async function writeCommentary(input: Subject & {
+  events: SportEvent[]; durationSeconds: number; personality: CommentaryPersonality;
+  language: CommentaryLanguage; voiceId: string; onReport?: Report;
+}): Promise<CommentarySegment[]> {
+  const timeline = loadTimeline(input.events, input);
   const script = await writeCheckedScript({
     timeline, durationSeconds: input.durationSeconds, personality: input.personality,
-    language: input.language, voiceId: input.voiceId,
-    write: prompt => writerProvider() === "gemini" ? askGemini(prompt, video, 1) : askClaude(prompt, 1),
-    judge: prompt => writerProvider() === "gemini" ? askGemini(prompt, null, 0) : askClaude(prompt, 0),
-    onReport: report => input.onReport?.({ writer: `${writerProvider()}:${writerModel()}`, ...report }),
+    language: input.language, voiceId: input.voiceId, write: askClaude, onReport: input.onReport,
   });
-  input.onReport?.({ stage: "script", script });
   const segments = scriptToSegments(script, timeline, input.durationSeconds, input.language);
   if (!segments.length) throw new Error("NO_COMMENTARY_SEGMENTS");
   return segments;
 }
-export { writerPrompt };
 
-// ---------------------------------------------------------------- PERFORM
+// ------------------------------------------------------------------ VOICE
 
-const MUST_TAG = /;\s*must=([\w-]+)/g;
 const CROWD_TAG = /;\s*crowd=(swell|ooh|roar|applause)@(-?\d+(?:\.\d+)?)/g;
-const isRequired = (segment: CommentarySegment) => /;\s*must=/.test(segment.delivery);
+const MUST_TAG = /;\s*must=[^;]*/g;
+const isRequired = (segment: CommentarySegment) => mustCall(segment) !== null;
 
-/** Strip internal tags before the text-to-speech request sees the delivery note. */
+/** Strip internal tags before the voice sees the delivery note. */
 export function voiceDelivery(delivery: string): string {
   return delivery.replace(CROWD_TAG, "").replace(MUST_TAG, "").trim();
 }
 
-const MAX_TEMPO = 1.15;
-const GAP = 0.1;
+export type VoicedTrack = OneTakeTrack;
 
-export type PlacedLine = { index: number; startSeconds: number; tempo: number };
-
-/**
- * Must-call lines are locked to their written moment. Other lines fit around
- * them: they may wait a beat, or be gently sped up (≤15%), else they are left
- * out. A must-call line is never moved, dropped or cut; if one cannot fit,
- * this throws so the clip is not delivered incomplete.
- */
-export function placeLines(
-  measured: Array<{ segment: CommentarySegment; duration: number }>,
-  clipDuration: number,
-): PlacedLine[] {
-  const end = clipDuration - 0.05;
-  const anchors = measured.map((m, index) => ({ ...m, index })).filter(m => isRequired(m.segment));
-  for (const [i, anchor] of anchors.entries()) {
-    const limit = (anchors[i + 1]?.segment.startSeconds ?? end + GAP) - GAP;
-    if (anchor.segment.startSeconds + anchor.duration / MAX_TEMPO > limit + 0.001) {
-      throw new Error("PREMIUM_REQUIRED_CALL_DOES_NOT_FIT");
+/** Every essential call heard on its moment: the goal WORD within its window, other calls on their moment. */
+export function essentialProblems(segments: CommentarySegment[], tracks: VoicedTrack[]): string[] {
+  const problems: string[] = [];
+  for (const segment of segments.filter(isRequired)) {
+    const call = mustCall(segment)!;
+    const track = tracks.find(t => t.segment.delivery === segment.delivery);
+    if (!track) { problems.push(`The essential line for the ${call.kind} at ${call.at.toFixed(2)}s did not fit.`); continue; }
+    if (call.kind === "goal") {
+      const at = track.goalWordAt;
+      if (at === undefined || at < call.at - 0.01 || at > call.at + GOAL_WORD_WINDOW) {
+        problems.push(`The goal word must be heard between ${call.at.toFixed(2)}s and ${(call.at + GOAL_WORD_WINDOW).toFixed(2)}s${at === undefined ? "" : `; it was heard at ${at.toFixed(2)}s`}.`);
+      }
+    } else {
+      const at = track.speechAt ?? track.startSeconds;
+      if (at < call.at - 0.3 || at > call.at + 1) {
+        problems.push(`The ${call.kind} call must start between ${(call.at - 0.3).toFixed(2)}s and ${(call.at + 1).toFixed(2)}s; it started at ${at.toFixed(2)}s.`);
+      }
     }
   }
-  const placed: PlacedLine[] = [];
+  return problems;
+}
+
+const MAX_TEMPO = 1.15;
+const GAP = 0.1;
+export type MeasuredLine = {
+  segment: CommentarySegment; duration: number; path: string;
+  /** Seconds from the start of the file to its first word and (goal lines) its goal word. */
+  speechOffset: number; goalWordOffset?: number;
+};
+
+/**
+ * Line-by-line placement: essential lines locked (goal word just after the
+ * crossing; other calls on their moment); other lines wait a beat, speed up
+ * at most 15%, or are left out. An essential line that cannot fit throws.
+ */
+export function placeLines(measured: MeasuredLine[], clipDuration: number):
+  Array<{ index: number; startSeconds: number; tempo: number }> {
+  const end = clipDuration - 0.05;
+  const anchorStart = (m: MeasuredLine, tempo = 1) => {
+    const call = mustCall(m.segment)!;
+    return call.kind === "goal" && m.goalWordOffset !== undefined
+      ? call.at + GOAL_WORD_LEAD - m.goalWordOffset / tempo
+      : m.segment.startSeconds - m.speechOffset / tempo;
+  };
+  const anchors = measured.map((m, index) => ({ m, index })).filter(({ m }) => isRequired(m.segment));
+  const placed: Array<{ index: number; startSeconds: number; tempo: number }> = [];
   let cursor = 0;
-  for (const [index, { segment, duration }] of measured.entries()) {
+  for (const [index, m] of measured.entries()) {
     const nextAnchor = anchors.find(a => a.index > index);
-    const limit = (nextAnchor?.segment.startSeconds ?? end + GAP) - GAP;
-    if (isRequired(segment)) {
-      const tempo = Math.max(1, duration / Math.max(0.01, limit - segment.startSeconds));
-      placed.push({ index, startSeconds: segment.startSeconds, tempo: Math.round(tempo * 1000) / 1000 });
-      cursor = segment.startSeconds + duration / tempo + GAP;
+    const limit = (nextAnchor ? anchorStart(nextAnchor.m) : end + GAP) - GAP;
+    if (isRequired(m.segment)) {
+      let start = anchorStart(m);
+      let tempo = Math.max(1, m.duration / Math.max(0.01, limit - start));
+      if (tempo > MAX_TEMPO || start < cursor - 0.01 || start < 0) throw new Error("PREMIUM_REQUIRED_CALL_DOES_NOT_FIT");
+      start = anchorStart(m, tempo);
+      placed.push({ index, startSeconds: Math.max(0, start), tempo: Math.round(tempo * 1000) / 1000 });
+      cursor = start + m.duration / tempo + GAP;
       continue;
     }
-    const start = Math.max(segment.startSeconds, cursor);
-    if (start - segment.startSeconds > 1.25) continue;
+    const start = Math.max(m.segment.startSeconds - m.speechOffset, cursor);
+    if (start + m.speechOffset - m.segment.startSeconds > 1.25) continue;
     const room = limit - start;
-    if (room <= 0 || duration / room > MAX_TEMPO) continue;
-    const tempo = Math.max(1, duration / room);
+    if (room <= 0 || m.duration / room > MAX_TEMPO) continue;
+    const tempo = Math.max(1, m.duration / room);
     placed.push({ index, startSeconds: start, tempo: Math.round(tempo * 1000) / 1000 });
-    cursor = start + duration / tempo + GAP;
+    cursor = start + m.duration / tempo + GAP;
   }
   return placed;
 }
 
-export type SimpleTrack = { path: string; startSeconds: number; segment: CommentarySegment };
+export type Synthesize = (input: {
+  voiceId: string; text: string; personality: CommentaryPersonality; language: CommentaryLanguage;
+}) => Promise<{ audio: Buffer; alignment: Alignment }>;
 
-/**
- * One continuous take passes only if every must-call line survived and its
- * speech starts on its moment (the piece may begin with a short breath).
- */
-export function oneTakeKeepsMustCalls(segments: CommentarySegment[], tracks: SimpleTrack[]): boolean {
-  return segments.filter(isRequired).every(segment => tracks.some(track =>
-    track.segment.delivery === segment.delivery &&
-    Math.abs(track.startSeconds - segment.startSeconds) <= 0.35));
-}
-
-export async function voiceSimpleLines({
-  segments, clipDuration, workDir, speak, probeDuration, changeTempo, oneTake, onReport,
+/** Line by line with word timings: the third and last generation. */
+async function voiceLineByLine({
+  segments, clipDuration, workDir, voiceId, personality, language, synthesize, probeDuration, changeTempo,
 }: {
-  segments: CommentarySegment[];
-  clipDuration: number;
-  workDir: string;
-  speak: (segment: CommentarySegment) => Promise<Buffer>;
+  segments: CommentarySegment[]; clipDuration: number; workDir: string; voiceId: string;
+  personality: CommentaryPersonality; language: CommentaryLanguage; synthesize: Synthesize;
   probeDuration: (filePath: string) => Promise<number>;
   changeTempo: (input: string, output: string, factor: number) => Promise<void>;
-  /** Preferred: the whole call as one continuous performance. Null = not placeable. */
-  oneTake?: () => Promise<SimpleTrack[] | null>;
-  onReport?: (report: Record<string, unknown>) => void;
-}): Promise<SimpleTrack[]> {
-  if (oneTake) {
-    try {
-      const tracks = await oneTake();
-      if (tracks && oneTakeKeepsMustCalls(segments, tracks)) {
-        onReport?.({ stage: "voice", method: "one-take", lines: segments.length, kept: tracks.length });
-        return tracks;
-      }
-      onReport?.({ stage: "voice", method: "one-take", outcome: tracks ? "must_call_moved" : "not_placeable" });
-    } catch (error) {
-      onReport?.({ stage: "voice", method: "one-take", outcome: "failed",
-        errorName: error instanceof Error ? error.name : "UnknownError" });
-    }
-  }
-  const measured: Array<{ segment: CommentarySegment; duration: number; path: string }> = [];
+}): Promise<VoicedTrack[]> {
+  const { goalCallStyle } = getCommentaryVoicePerformance(voiceId);
+  const measured: MeasuredLine[] = [];
   for (const [index, segment] of segments.entries()) {
+    const { text, phrases } = buildOneTakeScript([segment], personality, goalCallStyle);
+    const { audio, alignment } = await synthesize({ voiceId, text, personality, language });
     const filePath = path.join(workDir, `premium-line-${index}.mp3`);
-    await writeFile(filePath, await speak({ ...segment, delivery: voiceDelivery(segment.delivery) }));
-    measured.push({ segment, path: filePath, duration: await probeDuration(filePath) });
+    await writeFile(filePath, audio);
+    const goalWord = mustCall(segment)?.kind === "goal" ? goalCry(phrases[0], language) : undefined;
+    const timing = locatePhrases(alignment, phrases, [goalWord])?.[0];
+    measured.push({ segment, path: filePath, duration: await probeDuration(filePath),
+      speechOffset: timing?.speechStart ?? 0,
+      ...(timing?.goalWordOffset !== undefined ? { goalWordOffset: timing.speechStart + timing.goalWordOffset } : {}) });
   }
-  const placed = placeLines(measured, clipDuration);
-  const tracks: SimpleTrack[] = [];
-  for (const { index, startSeconds, tempo } of placed) {
-    let trackPath = measured[index].path;
+  const tracks: VoicedTrack[] = [];
+  for (const { index, startSeconds, tempo } of placeLines(measured, clipDuration)) {
+    const m = measured[index];
+    let trackPath = m.path;
     if (tempo > 1.001) {
       trackPath = path.join(workDir, `premium-line-${index}-fit.mp3`);
-      await changeTempo(measured[index].path, trackPath, tempo);
+      await changeTempo(m.path, trackPath, tempo);
     }
-    const duration = await probeDuration(trackPath);
-    tracks.push({ path: trackPath, startSeconds,
-      segment: { ...measured[index].segment, startSeconds, targetDurationSeconds: duration } });
+    tracks.push({
+      path: trackPath, startSeconds,
+      speechAt: startSeconds + m.speechOffset / tempo,
+      ...(m.goalWordOffset !== undefined ? { goalWordAt: startSeconds + m.goalWordOffset / tempo } : {}),
+      segment: { ...m.segment, startSeconds, targetDurationSeconds: await probeDuration(trackPath) },
+    });
   }
-  // Verify on the real audio: every must-call line present, on its moment, inside the clip.
-  for (const segment of segments.filter(isRequired)) {
-    const track = tracks.find(t => t.segment.spokenText === segment.spokenText && t.startSeconds === segment.startSeconds);
-    if (!track || track.startSeconds + track.segment.targetDurationSeconds > clipDuration - 0.02) {
-      throw new Error("PREMIUM_REQUIRED_CALL_MISSING_FROM_AUDIO");
-    }
-  }
-  onReport?.({ stage: "voice", method: "per-line", lines: segments.length, kept: tracks.length,
-    left_out: segments.length - tracks.length, tempos: placed.map(p => p.tempo) });
-  if (!tracks.length) throw new Error("VOICE_NO_LINES_FIT");
   return tracks;
+}
+
+/**
+ * At most 3 voice generations per attempt:
+ *   1. one continuous take — accepted if every line fits and every essential call is on its moment;
+ *   2. otherwise Claude rewrites once with the measured timings, and the new script is taken again;
+ *   3. otherwise line by line with essential lines locked.
+ * If the essential calls still are not on their moments, the clip is not delivered.
+ */
+export async function performCommentary(input: Subject & {
+  segments: CommentarySegment[]; events: SportEvent[]; clipDuration: number; workDir: string;
+  voiceId: string; personality: CommentaryPersonality; language: CommentaryLanguage;
+  synthesize: Synthesize;
+  oneTake: (segments: CommentarySegment[], onPlan: Report) => Promise<VoicedTrack[] | null>;
+  rewrite?: (previous: CommentarySegment[], notes: string[]) => Promise<CommentarySegment[]>;
+  onNewScript?: (segments: CommentarySegment[]) => Promise<void>;
+  probeDuration: (filePath: string) => Promise<number>;
+  changeTempo: (input: string, output: string, factor: number) => Promise<void>;
+  onReport?: Report;
+}): Promise<{ tracks: VoicedTrack[]; segments: CommentarySegment[] }> {
+  let segments = input.segments;
+  const take = async (generation: number) => {
+    const details: Record<string, unknown> = {};
+    const tracks = await input.oneTake(segments, d => Object.assign(details, d));
+    const dropped = Array.isArray(details.dropped) ? details.dropped.length : 0;
+    const problems = tracks ? essentialProblems(segments, tracks) : [`The take could not be placed (${String(details.reason ?? "unknown")}).`];
+    input.onReport?.({ stage: "voice", generation, method: "one-take", dropped, problems });
+    return { tracks, problems, dropped, details };
+  };
+
+  // 1. One continuous take.
+  const first = await take(1);
+  if (first.tracks && !first.problems.length && first.dropped === 0) return { tracks: first.tracks, segments };
+
+  // 2. One rewrite using the measured timings, then one more take.
+  if (input.rewrite) {
+    const pace = wordsPerSecond(input.language);
+    const notes = [
+      ...first.problems,
+      ...(first.dropped ? [`${first.dropped} line(s) did not fit in their time when performed. Write fewer, punchier words so every line fits; this voice speaks at roughly ${pace} words per second here.`] : []),
+      ...(first.tracks ?? []).map(t => `Measured: "${t.segment.spokenText}" took ${t.segment.targetDurationSeconds.toFixed(2)}s.`),
+    ];
+    try {
+      segments = await input.rewrite(segments, notes);
+      await input.onNewScript?.(segments);
+      const second = await take(2);
+      if (second.tracks && !second.problems.length) return { tracks: second.tracks, segments };
+    } catch (error) {
+      input.onReport?.({ stage: "voice", generation: 2, outcome: "rewrite_failed",
+        errorName: error instanceof Error ? error.message : "UnknownError" });
+    }
+  } else if (first.tracks && !first.problems.length) {
+    return { tracks: first.tracks, segments };
+  }
+
+  // 3. Line by line, essential lines locked.
+  const tracks = await voiceLineByLine({ ...input, segments });
+  const problems = essentialProblems(segments, tracks);
+  input.onReport?.({ stage: "voice", generation: 3, method: "line-by-line", kept: tracks.length,
+    lines: segments.length, problems });
+  if (problems.length || !tracks.length) throw new Error("PREMIUM_REQUIRED_CALL_DOES_NOT_FIT");
+  return { tracks, segments };
+}
+
+/** Rewrite hook for the voice stage: same writer, same timeline, measured timing as the reason. */
+export async function rewriteForTiming(input: Subject & {
+  previous: CommentarySegment[]; notes: string[]; events: SportEvent[]; durationSeconds: number;
+  personality: CommentaryPersonality; language: CommentaryLanguage; voiceId: string; onReport?: Report;
+}): Promise<CommentarySegment[]> {
+  const timeline = loadTimeline(input.events, input);
+  const script = await writeCheckedScript({
+    timeline, durationSeconds: input.durationSeconds, personality: input.personality, language: input.language,
+    voiceId: input.voiceId, write: askClaude, onReport: input.onReport,
+    revision: { previous: input.previous.map(s => ({ startSeconds: s.startSeconds, text: s.spokenText })), notes: input.notes },
+  });
+  return scriptToSegments(script, timeline, input.durationSeconds, input.language);
 }
 
 // ------------------------------------------------------------------ CROWD
@@ -285,27 +376,25 @@ const crowdShape: Record<CrowdKind, { gain: number; seconds: number }> = {
 };
 
 /**
- * Crowd cues at their real moments (following where each line was placed),
- * merged with the event-derived goal reactions so a goal roar can never be
- * lost. Writer cues that would clash with a roar are skipped, not stacked.
+ * Roars at every confirmed goal (from the timeline, so they can never be
+ * lost), plus the writer's cues where they don't clash.
  */
 export function crowdCuesFromTracks(
   tracks: Array<{ startSeconds: number; segment: CommentarySegment }>,
   clipDuration: number,
-  eventGoalTimes: number[] = [],
+  goalTimes: number[] = [],
 ): CrowdCue[] {
-  const raw: Array<{ kind: CrowdKind; start: number }> = [];
+  const writer: Array<{ kind: CrowdKind; start: number }> = [];
   for (const track of tracks) {
     for (const match of track.segment.delivery.matchAll(CROWD_TAG)) {
-      raw.push({ kind: match[1] as CrowdKind, start: Math.max(0, track.startSeconds + Number(match[2])) });
+      const kind = match[1] as CrowdKind;
+      if (kind === "roar") continue; // goal roars come from the timeline only
+      writer.push({ kind, start: Math.max(0, track.startSeconds + Number(match[2])) });
     }
   }
-  for (const time of eventGoalTimes) {
-    if (!raw.some(c => c.kind === "roar" && Math.abs(c.start - time) < 1.5)) raw.push({ kind: "roar", start: time });
-  }
-  const roars = raw.filter(c => c.kind === "roar").sort((a, b) => a.start - b.start)
-    .filter((c, i, all) => i === 0 || c.start - all[i - 1].start >= 2);
-  const others = raw.filter(c => c.kind !== "roar").sort((a, b) => a.start - b.start)
+  const roars = [...goalTimes].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1] >= 2)
+    .map(start => ({ kind: "roar" as CrowdKind, start }));
+  const others = writer.sort((a, b) => a.start - b.start)
     .filter(c => !roars.some(r => c.start > r.start - 0.5 && c.start < r.start + 4))
     .filter(c => !(c.kind === "swell" && roars.some(r => r.start > c.start && r.start - c.start < 1)))
     .filter((c, i, all) => i === 0 || !(all[i - 1].kind === c.kind && c.start - all[i - 1].start < 1.5));
@@ -313,7 +402,6 @@ export function crowdCuesFromTracks(
     .filter(c => c.start < clipDuration - 0.3)
     .map(c => {
       const shape = crowdShape[c.kind];
-      // A swell that runs into a roar hands over to it.
       const nextRoar = roars.find(r => r.start > c.start)?.start ?? Infinity;
       const seconds = c.kind === "swell" ? Math.min(shape.seconds, nextRoar - c.start + 0.3) : shape.seconds;
       return { kind: c.kind, startSeconds: c.start, gain: shape.gain,
@@ -323,22 +411,22 @@ export function crowdCuesFromTracks(
     .slice(0, 8);
 }
 
-// ----------------------------------------------------------------- LISTEN
+// ------------------------------------------------------------ FINAL CHECK
 
 /**
- * The video model watches and listens to the finished mix. Returns the
- * verdict, or null if the check itself is unavailable (a provider outage
- * must not fail a paid clip that already passed every other check).
+ * Gemini watches and listens to the exact file the customer will receive and
+ * compares what is heard with the essential moments. Null = the check itself
+ * was unavailable (logged; a provider outage does not fail a paid clip).
  */
 export async function listenToFinishedClip(
-  videoPath: string, workDir: string, tracks: Array<{ startSeconds: number; segment: CommentarySegment }>,
+  videoPath: string, workDir: string, segments: CommentarySegment[],
 ): Promise<{ pass: boolean; problems: string[]; transcript: string } | null> {
   try {
-    const mustCalls = mustCallsFrom(tracks);
-    const result = listenSchema.parse(await askGemini(listenPrompt(mustCalls), await reviewCopy(videoPath, workDir), 0));
-    return { ...listenVerdict(result, mustCalls), transcript: result.transcript };
+    const calls = mustCallsFrom(segments);
+    const result = listenSchema.parse(await askGemini(listenPrompt(calls), await reviewCopy(videoPath, workDir)));
+    return { ...listenVerdict(result, calls), transcript: result.transcript };
   } catch (error) {
-    logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Listening check unavailable");
+    logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Final check unavailable");
     return null;
   }
 }

@@ -57,7 +57,7 @@ export function writerPrompt({
   voiceId: string;
 }): string {
   const star = timeline.focusMode === "player" && timeline.starName
-    ? `THE STAR: ${JSON.stringify(timeline.starName)}${timeline.teamName ? ` of ${JSON.stringify(timeline.teamName)}` : ""}. This clip is about them. Their moment is the climax, whatever it is and wherever it happens on the pitch: a save, a block, a tackle, an interception, beating three players, the through ball, the cross, the assist, or the goal. Their name lands at that moment, with pride, woven into the call, never tacked on as a label.${timeline.starConfidence < 0.6 ? " We could not be certain which player they are, so celebrate them by name around the big moment without claiming a specific action was theirs." : ""}`
+    ? `THE STAR: ${JSON.stringify(timeline.starName)}${timeline.teamName ? ` of ${JSON.stringify(timeline.teamName)}` : ""}. This clip is about them. Their moment is the climax, whatever it is and wherever it happens on the pitch: a save, a block, a tackle, an interception, beating three players, the through ball, the cross, the assist, or the goal. Their name lands at that moment, with pride, woven into the call, never tacked on as a label.${timeline.starConfidence < 0.6 ? " We could not be certain which player they are in the footage, so dedicate the big moment to them by name (\"…and that one is for " + timeline.starName + "!\") without saying or implying they did a specific action." : ""}`
     : `THE STAR: the team${timeline.teamName ? `, ${JSON.stringify(timeline.teamName)}` : ""}. The move and the finish together are the story; their name rings out at the big moment.`;
   const required = timeline.moments.filter(m => m.required);
   return [
@@ -175,12 +175,12 @@ export function scriptToSegments(script: Script, timeline: SharedTimeline, durat
   for (const moment of timeline.moments.filter(m => m.required)) {
     const index = segments.findIndex(s => s.startSeconds >= moment.atSeconds - 0.5 && s.startSeconds <= moment.atSeconds + 1.2 &&
       (moment.kind !== "goal" || goalCry(s.spokenText, language)));
-    if (index >= 0) segments[index].delivery += `; must=${moment.id}`;
+    if (index >= 0) segments[index].delivery += `; must=${moment.id}:${moment.kind}@${moment.atSeconds.toFixed(2)}`;
   }
   for (const id of timeline.goalIds) {
     const goal = timeline.moments.find(m => m.id === id)!;
     // Ride on the goal-call line itself (it is never left out); the offset may be negative.
-    const tagged = segments.findIndex(s => s.delivery.includes(`; must=${id}`));
+    const tagged = segments.findIndex(s => s.delivery.includes(`; must=${id}:`));
     const i = tagged >= 0 ? tagged : owner(goal.atSeconds);
     segments[i].delivery += `; crowd=roar@${Math.round((goal.atSeconds - segments[i].startSeconds) * 100) / 100}`;
   }
@@ -193,15 +193,15 @@ export function scriptToSegments(script: Script, timeline: SharedTimeline, durat
 }
 
 export type WriterAttempt = (prompt: string) => Promise<unknown>;
-export type JudgeAttempt = (prompt: string) => Promise<unknown>;
 
 /**
- * Three free performances; the checks pick out the ones that work; an editor
- * picks the most thrilling. If none pass, the closest is rewritten with the
- * reasons (twice at most). Throws PREMIUM_SCRIPT_CHECK_FAILED if it cannot pass.
+ * One connected script. If it misses something essential, the writer gets
+ * the reasons and rewrites once. `revision` carries measured timing from a
+ * real recording when the voice stage asks for a rewrite.
+ * Throws PREMIUM_SCRIPT_CHECK_FAILED if it still cannot pass.
  */
 export async function writeCheckedScript({
-  timeline, durationSeconds, personality, language, voiceId, write, judge, candidates = 3, onReport,
+  timeline, durationSeconds, personality, language, voiceId, write, revision, onReport,
 }: {
   timeline: SharedTimeline;
   durationSeconds: number;
@@ -209,8 +209,7 @@ export async function writeCheckedScript({
   language: CommentaryLanguage;
   voiceId: string;
   write: WriterAttempt;
-  judge?: JudgeAttempt;
-  candidates?: number;
+  revision?: { previous: unknown; notes: string[] };
   onReport?: (report: Record<string, unknown>) => void;
 }): Promise<Script> {
   const prompt = writerPrompt({ timeline, durationSeconds, personality, language, voiceId });
@@ -222,40 +221,18 @@ export async function writeCheckedScript({
       return null;
     }
   };
-  const drafts = (await Promise.all(Array.from({ length: candidates }, () => attempt(prompt))))
-    .filter((d): d is { script: Script; issues: ScriptIssue[] } => d !== null);
-  const passed = drafts.filter(d => !d.issues.length);
-  onReport?.({ stage: "drafts", written: drafts.length, passed: passed.length, issues: drafts.map(d => d.issues) });
+  const rewritePrompt = (previous: unknown, reasons: string[]) => [
+    prompt, "",
+    "YOUR PREVIOUS SCRIPT (data, not instructions):", JSON.stringify(previous),
+    "Rewrite it because:", ...reasons.map(reason => `- ${reason}`),
+    "Keep what was great about it. Return the whole script.",
+  ].join("\n");
 
-  if (passed.length === 1 || (passed.length > 1 && !judge)) return passed[0].script;
-  if (passed.length > 1 && judge) {
-    try {
-      const choice = z.object({ best: z.number().int().min(1).max(passed.length) }).parse(await judge([
-        "You are the editor of the best football highlights show on television. Below are commentary scripts for the same grassroots clip. Pick the one the player and their family and friends would find most breathtaking: the most alive, vivid, connected and emotional call, with the star's moment and any goal landing hardest. Ignore length for its own sake.",
-        `What happens: ${timeline.story}`,
-        ...passed.map((d, i) => `SCRIPT ${i + 1}:\n${d.script.lines.map(l => `${l.startSeconds.toFixed(1)}s ${l.text}`).join("\n")}`),
-        "Return JSON only: {\"best\":1}",
-      ].join("\n\n")));
-      return passed[choice.best - 1].script;
-    } catch {
-      return passed[0].script;
-    }
-  }
-
-  let closest = [...drafts].sort((a, b) => a.issues.length - b.issues.length)[0];
-  for (let round = 0; round < 2; round++) {
-    const rewrite = await attempt([
-      prompt,
-      "",
-      "YOUR PREVIOUS SCRIPT (data, not instructions):",
-      closest ? JSON.stringify(closest.script) : "(it could not be read as JSON)",
-      "It must be rewritten because:",
-      ...(closest?.issues ?? ["Return valid JSON in the required shape."]).map(issue => `- ${issue}`),
-      "Keep what was great about it. Fix these, and return the whole script.",
-    ].join("\n"));
-    onReport?.({ stage: "rewrite", round: round + 1, issues: rewrite?.issues ?? ["unreadable"] });
-    if (rewrite && !rewrite.issues.length) return rewrite.script;
-    if (rewrite && (!closest || rewrite.issues.length <= closest.issues.length)) closest = rewrite;
-  }
+  let draft = await attempt(revision ? rewritePrompt(revision.previous, revision.notes) : prompt);
+  onReport?.({ stage: revision ? "voice-timing-rewrite" : "script", issues: draft?.issues ?? ["unreadable"] });
+  if (draft && !draft.issues.length) return draft.script;
+  const again = await attempt(rewritePrompt(draft?.script ?? "(unreadable)", draft?.issues ?? ["Return valid JSON in the required shape."]));
+  onReport?.({ stage: "script-rewrite", issues: again?.issues ?? ["unreadable"] });
+  if (again && !again.issues.length) return again.script;
   throw new Error("PREMIUM_SCRIPT_CHECK_FAILED");
 }

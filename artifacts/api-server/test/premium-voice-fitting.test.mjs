@@ -16,13 +16,13 @@ const stubs = {
   "@workspace/db": "export const commentaryJobsTable={}, commentaryUploadsTable={}, pool={}, db={};",
   "drizzle-orm": noopExports(["and", "eq", "inArray", "lt"]),
   "./logger": "export const logger = { info() {}, warn() {}, error() {} };",
-  "./commentaryPayments": noopExports(["queueVerifiedPaidCommentaryJobs", "refreshPendingCommentaryPayments"]),
+  "./commentaryPayments": noopExports(["queueVerifiedPaidCommentaryJobs", "refreshPendingCommentaryPayments", "refundCommentaryJob"]),
   "./commentaryMediaLifecycle": noopExports(["cleanupExpiredMedia", "migrateLegacyMedia"]),
   "./commentaryStorage": noopExports(["ensureLocalPrivateSource", "deletePrivateObject", "privateObjectExists", "uploadLocalFileToPrivateStorage"]),
   "./shotstack": noopExports(["deleteShotstackSource", "downloadShotstackOutput", "renderWithShotstack", "uploadSourceToShotstack"]),
   "./footballAnalysis": "export const RELAXED_EVENT_CONFIDENCE=0.35;",
-  "./simpleCommentary": noopExports(["crowdCuesFromTracks", "listenToFinishedClip", "simpleCommentaryEnabled", "voiceSimpleLines", "writeCommentaryFromVideo"]),
-  "./oneTakeVoice": noopExports(["oneTakeVoiceEnabled", "renderOneTakeVoice"]),
+  "./simpleCommentary": noopExports(["crowdCuesFromTracks", "goalTimesFromEvents", "listenToFinishedClip", "performCommentary", "rewriteForTiming", "seeClip", "simpleCommentaryEnabled", "writeCommentary"]),
+  "./oneTakeVoice": noopExports(["renderOneTakeVoice"]),
   "./premiumListen": noopExports(["premiumListenEnabled"]),
   "./commentaryAi": `
     ${noopExports(["analyzeFootballFrames", "generateCommentarySegments", "listAvailableVoices"])}

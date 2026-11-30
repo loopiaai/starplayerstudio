@@ -9,7 +9,7 @@ import { and, eq, inArray, lt } from "drizzle-orm";
 import { access, copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { logger } from "./logger";
-import { queueVerifiedPaidCommentaryJobs, refreshPendingCommentaryPayments } from "./commentaryPayments";
+import { queueVerifiedPaidCommentaryJobs, refreshPendingCommentaryPayments, refundCommentaryJob } from "./commentaryPayments";
 import { cleanupExpiredMedia, migrateLegacyMedia } from "./commentaryMediaLifecycle";
 import { mediaExpired } from "./commentaryRetention";
 import {
@@ -23,10 +23,11 @@ import { compactGoalPhrases, goalCry, hasCelebratoryGoalCall } from "./goalPerfo
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import { fitAdaptiveVoiceTracks } from "./adaptiveVoiceTracks";
 import {
-  crowdCuesFromTracks, listenToFinishedClip, simpleCommentaryEnabled, voiceSimpleLines, writeCommentaryFromVideo,
+  crowdCuesFromTracks, goalTimesFromEvents, listenToFinishedClip, performCommentary, rewriteForTiming, seeClip,
+  simpleCommentaryEnabled, writeCommentary,
 } from "./simpleCommentary";
 import { premiumListenEnabled } from "./premiumListen";
-import { oneTakeVoiceEnabled, renderOneTakeVoice } from "./oneTakeVoice";
+import { renderOneTakeVoice } from "./oneTakeVoice";
 import { commentaryLanguage, type CommentaryLanguage } from "./commentaryLanguage";
 import {
   analyzeFootballFrames,
@@ -296,13 +297,11 @@ async function handleJobFailure(claim: JobClaim, error: unknown): Promise<void> 
     },
     "Commentary job failed",
   );
-  if (code === "PREMIUM_LISTEN_RETRY" && claim.attempt < MAX_PROCESSING_ATTEMPTS) {
-    // Not good enough to ship: start again from a fresh script, automatically.
-    await db.update(commentaryJobsTable).set({
-      status: "queued", stage: "commentary", segments: [], leaseExpiresAt: null, updatedAt: new Date(),
-    }).where(claimFilter(claim));
-    logger.warn({ jobId: claim.jobId, attempt: claim.attempt }, "Listening check failed; redoing with a fresh script");
-    return;
+  if (code === "NOT_FOOTBALL_REFUND") {
+    // Paid for a clip with no football in it: refund in full, automatically.
+    await refundCommentaryJob(claim.jobId).catch((refundError: unknown) => {
+      logger.error({ jobId: claim.jobId, errorName: errorName(refundError) }, "Automatic refund failed; needs manual refund");
+    });
   }
   if (code === "SHOTSTACK_RENDER_FAILED") {
     await db.update(commentaryJobsTable).set({ shotstackRenderId: null })
@@ -363,6 +362,25 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
       : "player";
     await assertJobStillProcessing(jobId);
 
+    const subject = {
+      focusMode: focusMode as "team" | "player",
+      playerName: loaded.job.playerName,
+      teamName: loaded.job.teamName,
+      playerRole: loaded.job.playerRole,
+      playerCue: loaded.job.playerCue,
+      focusNote: loaded.job.focusNote,
+    };
+    const premiumReport = (report: Record<string, unknown>) => logger.info({ jobId, ...report }, "Premium commentary");
+    if (simpleCommentaryEnabled() && (loaded.job.stage === "analysis" || loaded.job.events.length === 0)) {
+      // SEE: Gemini watches the clip after payment.
+      await setStage(jobId, "analysis", 10);
+      const events = await seeClip({
+        ...subject, videoPath: sourcePath, workDir,
+        durationSeconds: loaded.upload.durationSeconds, onReport: premiumReport,
+      });
+      await updateJob(jobId, { events, stage: "commentary", progress: 34 });
+      loaded = await requireJob(jobId);
+    }
     if (loaded.job.stage === "analysis" || loaded.job.events.length === 0) {
       await setStage(jobId, "analysis", 10);
       const frames = await extractFrames(
@@ -416,22 +434,15 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
 
     if (loaded.job.stage === "commentary" || loaded.job.segments.length === 0) {
       await assertJobStillProcessing(jobId);
-      // SIMPLE MODE: the AI watches the clip and writes the commentary itself.
-      const segments = simpleCommentaryEnabled() ? await writeCommentaryFromVideo({
-        videoPath: sourcePath,
-        workDir,
+      // WRITE: Claude writes one connected script from the timeline.
+      const segments = simpleCommentaryEnabled() ? await writeCommentary({
+        ...subject,
+        events: loaded.job.events,
         durationSeconds: loaded.upload.durationSeconds,
         personality: loaded.job.personality as "professional" | "epic" | "hilarious" | "savage",
-        focusMode,
-        playerName: loaded.job.playerName,
-        teamName: loaded.job.teamName,
         language: commentaryLanguage(loaded.job.language),
         voiceId: loaded.job.voiceId,
-        focusNote: loaded.job.focusNote,
-        playerRole: loaded.job.playerRole,
-        playerCue: loaded.job.playerCue,
-        events: loaded.job.events,
-        onReport: (report) => logger.info({ jobId, ...report }, "Premium commentary"),
+        onReport: premiumReport,
       }) : await generateCommentarySegments({
         language: commentaryLanguage(loaded.job.language),
         voiceId: loaded.job.voiceId,
@@ -476,33 +487,39 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
 
       const personality = loaded.job.personality as "professional" | "epic" | "hilarious" | "savage";
       const language = commentaryLanguage(loaded.job.language);
-      const audioTracks = simpleCommentaryEnabled() ? await voiceSimpleLines({
+      // VOICE: one take → one rewrite with measured timings → line by line (max 3 generations).
+      const audioTracks = simpleCommentaryEnabled() ? await performCommentary({
+        ...subject,
         segments: loaded.job.segments,
+        events: loaded.job.events,
         clipDuration: loaded.upload.durationSeconds,
-        workDir,
-        probeDuration: probeAudioDuration,
-        changeTempo: changeAudioTempo,
-        oneTake: oneTakeVoiceEnabled() ? async () => {
+        workDir, voiceId: loaded.job.voiceId, personality, language,
+        synthesize: async (request) => {
+          await assertClaimActive(claim);
+          return generateSpeechWithTimestamps(request);
+        },
+        oneTake: async (segments, onPlan) => {
           await assertClaimActive(claim);
           return renderOneTakeVoice({
-            language, workDir, segments: loaded.job.segments, voiceId: loaded.job.voiceId, personality,
+            language, workDir, segments, voiceId: loaded.job.voiceId, personality,
             clipDuration: loaded.upload.durationSeconds,
             requiredNames: suppliedNames(loaded.job.playerName, loaded.job.teamName),
             synthesize: generateSpeechWithTimestamps,
             probeDuration: probeAudioDuration,
-            onPlan: (details) => logger.info({ jobId, ...details }, "Premium one-take voice"),
-          });
-        } : undefined,
-        onReport: (report) => logger.info({ jobId, ...report }, "Premium commentary"),
-        speak: async (segment) => {
-          await assertClaimActive(claim);
-          return generateSpeech({
-            voiceId: loaded.job.voiceId, text: segment.spokenText, personality,
-            delivery: segment.delivery, language,
+            onPlan,
           });
         },
-      }).catch(async (error: unknown) => {
-        // A must-call line that cannot be performed on time: a retry must
+        rewrite: (previous, notes) => rewriteForTiming({
+          ...subject, previous, notes, events: loaded.job.events,
+          durationSeconds: loaded.upload.durationSeconds, personality, language,
+          voiceId: loaded.job.voiceId, onReport: premiumReport,
+        }),
+        onNewScript: async (segments) => { await updateJob(jobId, { segments }); },
+        probeDuration: probeAudioDuration,
+        changeTempo: changeAudioTempo,
+        onReport: premiumReport,
+      }).then(result => result.tracks).catch(async (error: unknown) => {
+        // Essential calls could not be performed on time: a free retry must
         // write a fresh script, not re-voice the same one.
         if (error instanceof Error && error.message.startsWith("PREMIUM_REQUIRED_CALL")) {
           await updateJob(jobId, { segments: [], stage: "commentary" }).catch(() => undefined);
@@ -538,9 +555,7 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
           // Premium: the crowd follows the commentator's own cues.
           const premiumCues = simpleCommentaryEnabled()
             ? crowdCuesFromTracks(audioTracks, loaded.upload.durationSeconds,
-              loaded.job.events.filter((event) => event.confidence >= 0.7 &&
-                /^(goal|goal scored)$/i.test(event.kind.replace(/[_-]/g, " ").trim()))
-                .map((event) => event.timestampSeconds))
+              goalTimesFromEvents(loaded.job.events))
             : [];
           if (premiumCues.length) {
             return premiumCues.map((cue) => ({ ...cue, path: crowdSoundPath(cue.kind) }));
@@ -554,14 +569,6 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
           }));
         })(),
       });
-      // LISTEN: the finished mix is checked as a viewer would hear it.
-      if (simpleCommentaryEnabled() && premiumListenEnabled()) {
-        await assertClaimActive(claim);
-        const verdict = await listenToFinishedClip(mixedVideoPath, workDir, audioTracks);
-        logger.info({ jobId, pass: verdict?.pass ?? null, problems: verdict?.problems ?? null,
-          transcript: verdict?.transcript ?? null }, "Premium listening check");
-        if (verdict && !verdict.pass) throw new Error("PREMIUM_LISTEN_RETRY");
-      }
       await updateJob(jobId, {
         segments: audioTracks.map((track) => track.segment),
         voiceName: voice.name,
@@ -626,6 +633,18 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
       let resultPath: string | null = null;
       if (!resultObjectPath || !(await privateObjectExists(resultObjectPath))) {
         resultPath = await downloadShotstackOutput(remoteOutputUrl, jobId, { signal });
+        // FINAL CHECK on the exact file the customer will receive.
+        if (simpleCommentaryEnabled() && premiumListenEnabled()) {
+          const verdict = await listenToFinishedClip(resultPath, workDir, loaded.job.segments);
+          logger.info({ jobId, pass: verdict?.pass ?? null, problems: verdict?.problems ?? null,
+            transcript: verdict?.transcript ?? null }, "Premium final check");
+          if (verdict && !verdict.pass) {
+            await rm(resultPath, { force: true }).catch(() => undefined);
+            // A free retry writes a fresh script and renders again.
+            await updateJob(jobId, { segments: [], stage: "commentary", shotstackRenderId: null }).catch(() => undefined);
+            throw new Error("PREMIUM_FINAL_CHECK_FAILED");
+          }
+        }
         try {
           await assertJobStillProcessing(jobId);
           resultObjectPath = await uploadLocalFileToPrivateStorage(
@@ -1189,7 +1208,10 @@ function safeFailureMessage(error: unknown): string {
   if (code === "SERVER_AUDIO_ASSETS_MISSING") {
     return "Our crowd audio is temporarily unavailable. Your payment is safe; retry shortly at no extra cost.";
   }
-  if (code === "PREMIUM_SCRIPT_CHECK_FAILED" || code.startsWith("PREMIUM_REQUIRED_CALL") || code === "PREMIUM_LISTEN_RETRY") {
+  if (code === "NOT_FOOTBALL_REFUND") {
+    return "We couldn't find football play in this clip, so we haven't made commentary and you've been refunded in full. Try another clip.";
+  }
+  if (code === "PREMIUM_SCRIPT_CHECK_FAILED" || code.startsWith("PREMIUM_REQUIRED_CALL") || code === "PREMIUM_FINAL_CHECK_FAILED") {
     return "We couldn't make this commentary perfect, so we haven't delivered it. Your payment is safe; tap Try again at no extra cost for a fresh take.";
   }
   if (code === "VOICE_NO_LINES_FIT") {

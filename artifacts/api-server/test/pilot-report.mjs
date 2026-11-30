@@ -25,7 +25,7 @@ for (const entry of await readdir(base, { withFileTypes: true })) {
   const review = await read(path.join(dir, "listening.json"));
   const human = await read(path.join(dir, "listen-score.json"));
   const timeline = reports.find(r => r.stage === "timeline")?.timeline;
-  const drafts = reports.find(r => r.stage === "drafts");
+  const voice = reports.filter(r => r.stage === "voice");
   const goals = timeline?.goalIds?.length ?? 0;
   const spoken = result?.spoken ?? [];
   rows.push({
@@ -35,11 +35,12 @@ for (const entry of await readdir(base, { withFileTypes: true })) {
     delivered: Boolean(result),
     goalsInTimeline: goals,
     starMoment: timeline?.moments?.find(m => m.id === timeline.starMomentId)?.kind ?? "none",
-    mustCallsSpoken: spoken.filter(s => s.mustCall).length,
-    draftsPassedFirstTime: drafts ? `${drafts.passed}/${drafts.written}` : "?",
-    rewrites: reports.filter(r => r.stage === "rewrite").length,
+    essentialSpoken: spoken.filter(s => s.essential).length,
+    goalWordAt: spoken.filter(s => s.goalWordAt !== null).map(s => s.goalWordAt?.toFixed(2)).join(" ") || "-",
+    voiceGenerations: voice.length ? Math.max(...voice.map(v => v.generation ?? 1)) : "?",
+    scriptRewrites: reports.filter(r => r.stage === "script-rewrite").length,
     linesLeftOut: result?.leftOut?.length ?? "?",
-    listenCheck: result?.listeningCheck ? (result.listeningCheck.pass ? "pass" : result.listeningCheck.problems.join("; ")) : "?",
+    finalCheck: result?.finalCheck ? (result.finalCheck.pass ? "pass" : result.finalCheck.problems.join("; ")) : "?",
     nameSpoken: input?.subject?.playerName ? spoken.some(s => s.text.toLowerCase().includes(input.subject.playerName.toLowerCase())) : "n/a",
     aiListen_matchesPlay: review?.commentaryMatchesVisiblePlay ?? "?",
     aiListen_cutOff: review?.cutOffMidWord ?? "?",
