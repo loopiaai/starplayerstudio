@@ -31,6 +31,15 @@ function harness({ auth, rows = [], inserted = [] }) {
     "@clerk/express": { getAuth: () => auth },
     "@workspace/db": { db, usersTable: { id: "id" } },
     "drizzle-orm": { eq: (column, value) => ({ column, value }) },
+    // Guest checkout helpers: not exercised by these account-only checks.
+    "../lib/guestSession": {
+      clearGuestCookie() {}, setGuestCookie() {}, readGuestToken: () => null,
+      guestUserId: (token) => `guest_${token}`, newGuestToken: () => "t", isGuestUserId: (id) => String(id).startsWith("guest_"),
+      clientAddress: () => "203.0.113.1",
+      uploadsPerAddress: { allow: () => true }, newGuestsPerAddress: { allow: () => true }, newGuestsOverall: { allow: () => true },
+    },
+    "../lib/guestClaim": { claimGuestClips: async () => 0 },
+    "../lib/logger": { logger: { info() {}, warn() {}, error() {} } },
   };
   new Function("require", "module", "exports", code)(
     (name) => {

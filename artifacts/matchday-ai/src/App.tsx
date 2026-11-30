@@ -41,18 +41,6 @@ const playerRoles = [
 type FocusMode = typeof focusModes[number]['id'];
 type PlayerRole = typeof playerRoles[number]['id'];
 
-function AuthGate() {
-  const [, navigate] = useLocation();
-  return <main className="shell min-h-[100dvh] grid place-items-center p-6">
-    <div className="panel fade-up max-w-md p-8 text-center">
-      <Brand />
-      <h1 className="display mt-10 text-5xl font-extrabold leading-[.9]">Your clip.<br /><span className="text-[#d4f24a]">Big-match commentary.</span></h1>
-      <p className="mt-4 text-sm leading-6 text-[#b4c2b8]">AI-powered football commentary turns your clip into a big-match moment starring the player or team you care about. Sign in to get started.</p>
-      <button data-testid="button-login" onClick={() => navigate('/sign-in')} className="btn-primary mt-7 flex h-12 w-full items-center justify-center gap-2 rounded-xl px-5"><ArrowUpRight size={17} /> Sign in to continue</button>
-    </div>
-  </main>;
-}
-
 function Brand() {
   return <Link href="/" className="inline-flex items-center gap-2.5 text-left" data-testid="link-home">
     <span className="grid h-9 w-9 place-items-center rounded-full bg-[#d4f24a] text-[#0d1a12]"><Star size={18} strokeWidth={2.5} fill="currentColor" /></span>
@@ -61,16 +49,67 @@ function Brand() {
 }
 
 function Header() {
+  const { isSignedIn } = useAuth();
   const { user } = useUser();
-  const { signOut } = useClerk();
+  const { signOut, openSignIn } = useClerk();
   const label = user?.firstName ? `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}` : user?.primaryEmailAddress?.emailAddress || '';
   return <header className="topbar sticky top-0 z-20 flex items-center justify-between px-4 sm:px-8">
     <Brand />
     <div className="flex items-center gap-3">
-      {label && <span className="hidden max-w-40 truncate text-xs text-[#a5b6aa] sm:block">{label}</span>}
-      <button data-testid="button-logout" onClick={() => signOut({ redirectUrl: basePath || '/' })} className="btn-secondary min-h-10 rounded-lg px-3 text-xs font-bold">Sign out</button>
+      {isSignedIn && label && <span className="hidden max-w-40 truncate text-xs text-[#a5b6aa] sm:block">{label}</span>}
+      {isSignedIn
+        ? <button data-testid="button-logout" onClick={() => signOut({ redirectUrl: basePath || '/' })} className="btn-secondary min-h-10 rounded-lg px-3 text-xs font-bold">Sign out</button>
+        // Sign-in is an option, never a requirement: a modal keeps the page (and any clip in progress) in place.
+        : <button data-testid="button-login" onClick={() => openSignIn({ forceRedirectUrl: window.location.href })} className="btn-secondary min-h-10 rounded-lg px-3 text-xs font-bold">Sign in</button>}
     </div>
   </header>;
+}
+
+/**
+ * Optional sign-up offer for guests, shown 5 seconds after their paid clip
+ * starts being made (the wait is about 90 seconds), and once more when it is
+ * ready. Never blocks the clip: "Continue as guest" closes it, and the clip
+ * keeps playing and downloading either way. Signing up attaches the clip to
+ * the new account on the server without pausing the render.
+ */
+function SaveToAccountPrompt({ jobId, status }: { jobId: string; status: string }) {
+  const { isSignedIn, isLoaded } = useAuth();
+  const { openSignUp } = useClerk();
+  const making = status === 'queued' || status === 'processing';
+  const ready = status === 'completed';
+  const phase = ready ? 'ready' : making ? 'making' : null;
+  const storageKey = phase ? `sps-save-prompt:${jobId}:${phase}` : '';
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    setVisible(false);
+    if (!isLoaded || isSignedIn || !phase) return;
+    let dismissed = false;
+    try { dismissed = sessionStorage.getItem(storageKey) === 'dismissed'; } catch { /* storage unavailable */ }
+    if (dismissed) return;
+    const timer = window.setTimeout(() => setVisible(true), phase === 'making' ? 5000 : 800);
+    return () => window.clearTimeout(timer);
+  }, [isLoaded, isSignedIn, phase, storageKey]);
+  if (!visible || isSignedIn) return null;
+  const dismiss = () => {
+    try { sessionStorage.setItem(storageKey, 'dismissed'); } catch { /* storage unavailable */ }
+    setVisible(false);
+  };
+  return <div role="dialog" aria-modal="false" aria-labelledby="save-prompt-title" data-testid="save-to-account-prompt"
+    className="fixed inset-x-3 bottom-3 z-30 mx-auto max-w-md sm:bottom-6">
+    <div className="panel fade-up border border-[#d4f24a]/30 p-5 shadow-2xl">
+      <p className="eyebrow">{ready ? 'Your clip is ready' : 'Your commentary is being made'}</p>
+      <h2 id="save-prompt-title" className="display mt-1 text-2xl font-bold">Keep this clip in your account</h2>
+      <p className="mt-2 text-xs leading-5 text-[#b4c2b8]">{ready
+        ? 'Create a free account to find this clip again later and keep all your clips in one place.'
+        : 'Create a free account while you wait — your clip keeps being made, and you can find it again later.'}</p>
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <button data-testid="button-save-signup" onClick={() => { setVisible(false); openSignUp({ forceRedirectUrl: window.location.href }); }}
+          className="btn-primary flex min-h-11 flex-1 items-center justify-center rounded-xl px-4 text-sm font-extrabold">Sign up</button>
+        <button data-testid="button-save-guest" onClick={dismiss}
+          className="btn-secondary flex min-h-11 flex-1 items-center justify-center rounded-xl px-4 text-sm font-bold">Continue as guest</button>
+      </div>
+    </div>
+  </div>;
 }
 
 function formatDuration(value?: number | null) {
@@ -496,6 +535,7 @@ function JobDetail() {
   const created = new Date(job.createdAt);
   return <div className="shell min-h-[100dvh]">
     <Header />
+    <SaveToAccountPrompt jobId={job.id} status={job.status} />
     <main className="mx-auto max-w-[1280px] px-4 pb-16 pt-6 sm:px-8 sm:pt-9">
       <Link href="/" className="inline-flex min-h-10 items-center gap-2 text-xs font-bold text-[#a5b6aa] hover:text-[#d4f24a]" data-testid="link-back-jobs"><ArrowLeft size={15} /> Back to my clips</Link>
       <div className="mt-5 flex flex-col justify-between gap-5 border-b border-[#22362b] pb-6 sm:flex-row sm:items-end">
@@ -561,7 +601,7 @@ function JobDetail() {
   </div>;
 }
 function Meta({ label, value }: { label: string; value: string }) { return <div className="px-3 py-3 text-center"><p className="eyebrow text-[8px]">{label}</p><p className="mono mt-1 text-[11px]">{value}</p></div>; }
-function AuthenticatedStudio() {
+function Studio() {
   const summary = useGetCommentarySummary({ query: { retry: false } });
   if (summary.isPending) return <main className="shell min-h-[100dvh] p-8" role="status">Loading your studio…</main>;
   if (summary.isError) return <div className="shell min-h-[100dvh]"><Header /><main className="panel mx-auto mt-12 max-w-md p-8" role="alert">
@@ -589,7 +629,8 @@ function StudioRoutes() {
   return <Switch>
     <Route path="/sign-in/*?" component={SignInPage} />
     <Route path="/sign-up/*?" component={SignUpPage} />
-    <Route>{isSignedIn ? <AuthenticatedStudio /> : <AuthGate />}</Route>
+    {/* No sign-in wall: visitors land straight on the studio. Signing in is optional. */}
+    <Route><Studio key={isSignedIn ? 'account' : 'guest'} /></Route>
   </Switch>;
 }
 

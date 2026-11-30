@@ -26,7 +26,9 @@ import {
 } from "@workspace/db";
 import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { Router, type Request, type Response } from "express";
-import { requireAuth } from "../middlewares/requireAuth";
+import { limitUploadStarts, requireAuth, resolveOwner } from "../middlewares/requireAuth";
+import { clearGuestCookie, createRateLimiter, guestUserId, readGuestToken } from "../lib/guestSession";
+import { claimGuestClips } from "../lib/guestClaim";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -65,10 +67,19 @@ const allowedMimeTypes = new Set([
 let voiceCache: { expiresAt: number; voices: Awaited<ReturnType<typeof listAvailableVoices>> } | null =
   null;
 
+// Abuse control for open (no-account) uploads. The per-address and new-guest
+// limits run before any identity is created (limitUploadStarts, resolveOwner).
+const uploadsPerOwner = createRateLimiter(10, 60 * 60 * 1000);
+
 router.post(
   "/commentary-jobs/uploads/request",
-  requireAuth,
+  limitUploadStarts,
+  resolveOwner("create"),
   async (request, response) => {
+    if (!uploadsPerOwner.allow(authenticatedOwner(request))) {
+      response.status(429).json({ message: "You've uploaded a lot of clips in a short time. Please wait a little and try again." });
+      return;
+    }
     const parsed = RequestCommentaryUploadBody.safeParse(request.body);
     if (!parsed.success) {
       response.status(400).json({ message: "Choose an MP4 or MOV video under 100 MB." });
@@ -128,7 +139,7 @@ router.post(
 
 router.post(
   "/commentary-jobs/uploads/:uploadId/complete",
-  requireAuth,
+  resolveOwner("required"),
   async (request, response) => {
     const params = CompleteCommentaryUploadParams.safeParse(request.params);
     if (!params.success) {
@@ -223,7 +234,10 @@ router.post(
           .insert(commentaryUploadsTable)
           .values({
             id: intent.id,
-            ownerId: intent.ownerId,
+            // The owner read under the row lock, not the earlier copy: if the
+            // guest signed in and their clips were claimed meanwhile, the
+            // upload belongs to the account (claiming locks the same rows).
+            ownerId: current.ownerId,
             fileName: intent.fileName,
             mimeType: intent.mimeType,
             sizeBytes: actualSize,
@@ -245,11 +259,10 @@ router.post(
       if (!upload) {
         await deletePrivateObject(sealedPath);
         sealedPath = null;
+        // Authorised above against this intent; the upload may since have been
+        // claimed into the signed-in account, so look it up by id.
         const [existing] = await db.select().from(commentaryUploadsTable)
-          .where(and(
-            eq(commentaryUploadsTable.id, intent.id),
-            eq(commentaryUploadsTable.ownerId, intent.ownerId),
-          )).limit(1);
+          .where(eq(commentaryUploadsTable.id, intent.id)).limit(1);
         if (!existing) throw new Error("COMMENTARY_UPLOAD_INSERT_FAILED");
         response.status(201).json(CompleteCommentaryUploadResponse.parse({
           uploadId: existing.id, ...existing,
@@ -282,7 +295,7 @@ router.post(
   },
 );
 
-router.get("/commentary-voices", requireAuth, async (request, response) => {
+router.get("/commentary-voices", async (request, response) => {
   try {
     const voices = await getVoices();
     response.json(ListCommentaryVoicesResponse.parse({ voices }));
@@ -301,7 +314,13 @@ router.get("/commentary-voices", requireAuth, async (request, response) => {
   }
 });
 
-router.get("/commentary-jobs/summary", requireAuth, async (request, response) => {
+router.get("/commentary-jobs/summary", resolveOwner("optional"), async (request, response) => {
+  if (!request.dbUser) {
+    response.json(GetCommentarySummaryResponse.parse({
+      totalJobs: 0, completedJobs: 0, failedJobs: 0, activeJobs: 0, averageGenerationSeconds: null,
+    }));
+    return;
+  }
   const rows = await db
     .select({
       status: commentaryJobsTable.status,
@@ -335,8 +354,12 @@ router.get("/commentary-jobs/summary", requireAuth, async (request, response) =>
   response.json(GetCommentarySummaryResponse.parse(summary));
 });
 
-router.get("/commentary-jobs", requireAuth, async (request, response) => {
+router.get("/commentary-jobs", resolveOwner("optional"), async (request, response) => {
   const query = ListCommentaryJobsQueryParams.parse(request.query);
+  if (!request.dbUser) {
+    response.json(ListCommentaryJobsResponse.parse({ jobs: [] }));
+    return;
+  }
   const rows = await db
     .select({ job: commentaryJobsTable, upload: commentaryUploadsTable })
     .from(commentaryJobsTable)
@@ -357,7 +380,7 @@ router.get("/commentary-jobs", requireAuth, async (request, response) => {
   response.json(ListCommentaryJobsResponse.parse({ jobs }));
 });
 
-router.post("/commentary-jobs", requireAuth, async (request, response) => {
+router.post("/commentary-jobs", resolveOwner("required"), async (request, response) => {
   let body: ReturnType<typeof CreateCommentaryJobBody.parse>;
   try {
     body = CreateCommentaryJobBody.parse(request.body);
@@ -447,10 +470,18 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
       return;
     }
 
-    const [job] = await db
+    // Lock the upload and take its CURRENT owner: if this browser's guest
+    // clips were claimed into an account while the request was in flight, the
+    // new clip belongs to that account too (claiming locks the same rows), so
+    // a clip can never be left behind on an emptied guest identity.
+    const job = await db.transaction(async (tx) => {
+      const [locked] = await tx.select({ ownerId: commentaryUploadsTable.ownerId })
+        .from(commentaryUploadsTable).where(eq(commentaryUploadsTable.id, upload.id)).for("update");
+      if (!locked) return undefined;
+      const [inserted] = await tx
       .insert(commentaryJobsTable)
       .values({
-        ownerId: authenticatedOwner(request),
+        ownerId: locked.ownerId,
         uploadId: upload.id,
         personality: body.personality,
         language: body.language,
@@ -464,6 +495,8 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
         ...focus,
       })
       .returning();
+      return inserted;
+    });
     if (!job) throw new Error("COMMENTARY_JOB_INSERT_FAILED");
     response.status(201).json(
       CreateCommentaryJobResponse.parse(
@@ -482,7 +515,9 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
         .where(
           and(
             eq(commentaryJobsTable.uploadId, upload.id),
-            eq(commentaryJobsTable.ownerId, authenticatedOwner(request)),
+            // The request was authorised for this upload above; its clip may
+            // since have been claimed into the signed-in account.
+            eq(commentaryJobsTable.ownerId, commentaryUploadsTable.ownerId),
             sql`${commentaryJobsTable.parentJobId} IS NULL`,
           ),
         )
@@ -521,7 +556,7 @@ router.post("/commentary-jobs", requireAuth, async (request, response) => {
 
 router.post(
   "/commentary-jobs/:jobId/checkout",
-  requireAuth,
+  resolveOwner("required"),
   async (request, response) => {
     const params = GetCommentaryJobParams.safeParse(request.params);
     if (!params.success || !isUuid(params.data.jobId)) {
@@ -556,7 +591,7 @@ router.post(
 
 router.get(
   "/commentary-jobs/:jobId/video",
-  requireAuth,
+  resolveOwner("required"),
   async (request, response) => {
     const params = GetCommentaryJobParams.parse(request.params);
     if (!isUuid(params.jobId)) {
@@ -619,7 +654,7 @@ router.get(
   },
 );
 
-router.get("/commentary-jobs/:jobId", requireAuth, async (request, response) => {
+router.get("/commentary-jobs/:jobId", resolveOwner("required"), async (request, response) => {
   const params = GetCommentaryJobParams.parse(request.params);
   if (!isUuid(params.jobId)) {
     response.status(404).json({ message: "Job not found." });
@@ -652,7 +687,7 @@ router.get("/commentary-jobs/:jobId", requireAuth, async (request, response) => 
 
 router.post(
   "/commentary-jobs/:jobId/retry",
-  requireAuth,
+  resolveOwner("required"),
   async (request, response) => {
     const params = RetryCommentaryJobParams.parse(request.params);
     if (!isUuid(params.jobId)) {
@@ -730,7 +765,7 @@ router.post(
   },
 );
 
-router.patch("/commentary-jobs/:jobId/name", requireAuth, async (request, response) => {
+router.patch("/commentary-jobs/:jobId/name", resolveOwner("required"), async (request, response) => {
   const params = RenameCommentaryJobParams.parse(request.params);
   const parsed = RenameCommentaryJobBody.safeParse(request.body);
   const displayName = parsed.success ? parsed.data.displayName.trim() : "";
@@ -763,7 +798,7 @@ router.patch("/commentary-jobs/:jobId/name", requireAuth, async (request, respon
 
 router.delete(
   "/commentary-jobs/:jobId",
-  requireAuth,
+  resolveOwner("required"),
   async (request, response) => {
     const params = DeleteCommentaryJobParams.parse(request.params);
     if (!isUuid(params.jobId)) {
@@ -1023,5 +1058,23 @@ function getDbErrorCode(error: unknown): string | null {
   }
   return null;
 }
+
+/** Explicitly attach this browser's guest clips to the signed-in account
+ * (also happens automatically on the first signed-in request; see resolveOwner). */
+router.post("/guest/claim", requireAuth, async (request, response) => {
+  const token = readGuestToken(request);
+  if (!token) {
+    response.json({ claimedJobs: 0 });
+    return;
+  }
+  try {
+    const claimedJobs = await claimGuestClips(guestUserId(token), authenticatedOwner(request));
+    clearGuestCookie(request, response);
+    response.json({ claimedJobs });
+  } catch (error) {
+    request.log.error({ errorName: getErrorName(error) }, "Could not attach guest clips to account");
+    response.status(500).json({ message: "We couldn't move your clip into your account. It's still safe here; please try again." });
+  }
+});
 
 export default router;

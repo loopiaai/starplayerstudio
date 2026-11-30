@@ -10,7 +10,7 @@ import { access, copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile
 import path from "node:path";
 import { logger } from "./logger";
 import { queueVerifiedPaidCommentaryJobs, refreshPendingCommentaryPayments } from "./commentaryPayments";
-import { cleanupExpiredMedia, migrateLegacyMedia } from "./commentaryMediaLifecycle";
+import { cleanupAbandonedGuestMedia, cleanupExpiredMedia, migrateLegacyMedia } from "./commentaryMediaLifecycle";
 import { mediaExpired } from "./commentaryRetention";
 import {
   ensureLocalPrivateSource,
@@ -132,6 +132,9 @@ export function startCommentaryWorker(): void {
     setInterval(() => { void reconcilePayments(); }, 5_000);
     void reconcilePayments();
     cleanupTimer = setInterval(() => {
+      void cleanupAbandonedGuestMedia(ROOT).catch((error: unknown) => {
+        logger.error({ errorName: errorName(error) }, "Unpaid guest upload cleanup failed");
+      });
       void cleanupExpiredMedia(ROOT).catch((error: unknown) => {
         logger.error({ errorName: errorName(error) }, "Commentary file cleanup failed");
       });

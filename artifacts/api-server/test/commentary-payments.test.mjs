@@ -41,6 +41,7 @@ function harness({ existing = null, rows = [], pending = [] } = {}) {
       getStripeSync: async () => ({ syncSingleEntity: async (id) => { calls.synced.push(id); } }),
     },
     "./logger": { logger: { info() {}, error() {} } },
+    "./guestSession": { isGuestUserId: (id) => typeof id === "string" && id.startsWith("guest_") },
   };
   new Function("require", "module", "exports", code)(
     (name) => { assert.ok(name in deps, `Unexpected import ${name}`); return deps[name]; },
