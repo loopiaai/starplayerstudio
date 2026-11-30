@@ -99,6 +99,7 @@ export const pool = {
 export function seedJobs(count) {
   for (let i = 0; i < count; i++) {
     const id = randomUUID(), uploadId = randomUUID(), now = new Date();
+    const input = settings.inputProfiles[i % settings.inputProfiles.length];
     state.jobs.push({
       job: { id, uploadId, ownerId: "capacity-synthetic", personality: "professional",
         language: "en", voiceId: "capacity-tone", voiceName: "Synthetic tone",
@@ -109,9 +110,10 @@ export function seedJobs(count) {
         events: [], segments: [], shotstackRenderId: null, shotstackSourceId: null,
         resultObjectPath: null, resultPath: null, errorMessage: null },
       upload: { id: uploadId, ownerId: "capacity-synthetic", fileName: "synthetic.mp4",
-        createdAt: now, durationSeconds: settings.clipSeconds, sizeBytes: 1,
-        width: settings.width, height: settings.height, frameRate: 25,
-        sourceObjectPath: "/capacity/source", footballCheck: null },
+        createdAt: now, durationSeconds: input.durationSeconds, sizeBytes: input.sizeBytes,
+        width: input.width, height: input.height,
+        frameRate: Number(input.frameRate.split("/")[0]) / Number(input.frameRate.split("/")[1] ?? 1),
+        sourceObjectPath: `/capacity/${input.fileName}`, footballCheck: null },
     });
   }
 }
@@ -124,9 +126,9 @@ export async function refreshPendingCommentaryPayments() { state.payments++; }
 export async function cleanupExpiredMedia() {}
 export async function migrateLegacyMedia() {}
 export async function deleteOwnedJobMedia() { throw new Error("Capacity must not delete app media"); }
-export async function ensureLocalPrivateSource(_object, _size, destination) {
+export async function ensureLocalPrivateSource(objectPath, _size, destination) {
   await provider("storage-download");
-  await copyFile(path.join(fixtureDir, "source.mp4"), destination);
+  await copyFile(path.join(fixtureDir, path.basename(objectPath)), destination);
 }
 export async function privateObjectExists() { return false; }
 export async function uploadLocalFileToPrivateStorage(file) {
@@ -164,11 +166,12 @@ export async function listAvailableVoices() {
 export async function generateSpeechWithTimestamps({ text }) {
   await provider("speech");
   const characters = [...text];
+  const duration = settings.voiceDurationSeconds ?? 1.5;
   return {
     audio: await readFile(path.join(fixtureDir, "voice.mp3")),
     alignment: { characters,
-      character_start_times_seconds: characters.map((_, i) => i * 1.5 / characters.length),
-      character_end_times_seconds: characters.map((_, i) => (i + 1) * 1.5 / characters.length) },
+      character_start_times_seconds: characters.map((_, i) => i * duration / characters.length),
+      character_end_times_seconds: characters.map((_, i) => (i + 1) * duration / characters.length) },
   };
 }
 export function forbidden() { throw new Error("Unstubbed capacity boundary invoked"); }
@@ -180,8 +183,16 @@ export const analyzeFootballFrames = forbidden, generateCommentarySegments = for
 export function requireAuth(req, _res, next) { req.dbUser = { id: "capacity-synthetic" }; next(); }
 export async function syntheticScript() {
   await provider("writer");
-  return [0.2, settings.clipSeconds / 3, settings.clipSeconds * 2 / 3].map((startSeconds, i) => ({
-    startSeconds, targetDurationSeconds: 2, spokenText: i ? "Moving forward again." : "Capacity FC move forward.",
+  const lineCount = settings.scriptLines ?? 3;
+  const starts = lineCount === 3
+    ? [0.2, settings.clipSeconds / 3, settings.clipSeconds * 2 / 3]
+    : Array.from({ length: lineCount }, (_, i) =>
+      0.2 + i * (settings.clipSeconds - 1.4) / (lineCount - 1));
+  return starts.map((startSeconds, i) => ({
+    startSeconds, targetDurationSeconds: lineCount === 3 ? 2 : 1.15,
+    spokenText: lineCount === 3
+      ? (i ? "Moving forward again." : "Capacity FC move forward.")
+      : (i === 0 ? `Capacity FC forward play ${i + 1}.` : `Forward play ${i + 1}.`),
     delivery: i === 1 ? "Steady; crowd=swell@0" : "Steady",
   }));
 }

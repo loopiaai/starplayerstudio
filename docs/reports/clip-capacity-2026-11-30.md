@@ -125,12 +125,92 @@ Do not raise worker/server counts or advertise an orders/hour number from
 this experiment. Sustained arrivals above real completion capacity will grow
 the queue; an admission/queue-wait policy needs separate approval.
 
-Unqualified: 4K/maximum-size, HEVC/variable-frame-rate/rotated phone media;
-longer scripts and voice rewrites; rate limits/outages; real database contention;
-restart/recovery; multiple server processes; long-running memory retention.
+The initial 720p run did not qualify 4K/maximum-size, HEVC/variable-frame-rate/
+rotated phone media or dense scripts; see the upper-bound addendum below for
+synthetic samples. Real handset media, voice rewrites, rate limits/outages,
+database contention, restart/recovery, multiple processes and long-running
+memory retention remain unqualified.
 The real app's clients, caches and connection pools also add baseline memory.
 Short bursts and zero observed errors do not prove a rare-failure target or
 24-hour stability. No fixes or operational changes are applied by this report.
+
+## Addendum: upper-bound synthetic workload
+
+### Finding for approval
+
+**For the tested 4-vCPU / 8-GiB machine, propose a temporary ceiling of one
+simultaneous job for the combined maximum-input and 24-line synthetic workload.**
+Both one-slot repetitions completed all three jobs. The two-slot probe crossed
+the harness's 2-GiB process-tree RSS guard at **2,056 MiB**; the test stopped
+before trying three slots. This is a conservative test boundary, **not proof
+that the full 8-GiB machine is exhausted**. No worker setting or production
+behavior was changed; approval is required before applying this proposed
+maximum-input ceiling. The original three-slot recommendation applies only to
+its smaller 720p/three-line test workload.
+
+### Inputs and acceptance
+
+Two locally generated 30-second, 3840×2160 video patterns were alternated in
+each scenario. The H.264 MP4 was **104,166,977 bytes**, 99.34% of the current
+104,857,600-byte cap, at 30 fps. The HEVC MOV was **30,208,131 bytes** and had
+90-degree display rotation metadata. Its packet timestamps varied from
+**33.333 to 66.667 ms** (four distinct positive intervals). Both had audio,
+passed the production `probeVideo` function, and were within current duration
+and dimension limits. The current upload route permits MP4/MOV containers with
+matching MIME types and does not apply a codec, rotation or frame-rate deny
+rule. These generated patterns are not real handset footage or device
+compatibility certification.
+
+Each job used 24 short synthetic script lines, the current schema maximum,
+with 0.75-second synthetic tone files so the lines fit. This is not spoken
+commentary and is not an audio-quality or timing review.
+
+### Measurements and comparison
+
+| Concurrency / repeat | Completed | Queue drain | Synthetic clips/min | API p95 | API p99 | Peak process-tree RSS | Outcome |
+|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 / 1 | 3/3 | 157.5 s | 1.14 | 12.4 ms | 41.1 ms | 1,931 MiB | Pass |
+| 1 / 2 | 3/3 | 151.6 s | 1.19 | 10.9 ms | 28.7 ms | 1,920 MiB | Pass |
+| 2 / 1 | Not captured | Not captured | Not captured | Not captured | Not captured | 2,056 MiB | 2-GiB guard |
+| 3 / — | Not run | — | — | — | — | — | Stopped after guard |
+
+At one slot, the mean batch drain was **154.5 seconds for three jobs**; six
+jobs completed across the two repetitions with no pipeline errors. The two-slot
+probe's job/API counters were not captured before the guard; they are unknown,
+not zero. Sampled process-tree RSS includes Node and FFmpeg/FFprobe descendants
+at 200-ms intervals; it may overcount shared pages and miss short peaks.
+
+The earlier report's one-slot runs took **124.5/122.0 seconds** for **12**
+720p jobs with three script lines, API p95 **11.1/10.1 ms**, and tree RSS
+**583/570 MiB**. The new runs used only three jobs per scenario, 4K inputs and
+24 lines. Drain time and throughput are therefore **not like-for-like**. API
+p95 remained close to the earlier values, while one-slot tree RSS rose to
+1,920–1,931 MiB. The two-slot guard result is the practical boundary under the
+same conservative 2-GiB stop rule.
+
+The earlier report used pipeline fingerprint
+`55c02ad6a5d197b300ca2ee0f77c7bd8afefc8b96db69696d0dca9d48a6cf00e`; this
+addendum used `3ccc7e6c644f4c20ce7c20c1a4f7722eef53cb982eade88f098307dfe9a3391d`.
+The source versions differ, so the comparison is descriptive rather than a
+controlled before/after test.
+
+### Bounds and remaining uncertainty
+
+The matrix planned concurrency 1, 2 and 3, three jobs per scenario, two
+repetitions and a 900-second scenario deadline. Both one-slot runs passed; the
+first two-slot run hit the 2-GiB guard, so escalation stopped and concurrency
+three was not run. The 4-vCPU / 8-GiB cgroup started at 2,297,610,240 bytes of
+usage, including other workspace processes and page cache. The worker's
+production default remains three; no setting was changed.
+
+Vision, script, speech, storage, Ingest, render and final-review responses used
+the existing 100-ms doubles; the database used its 2-ms in-memory double.
+These figures are local-compute evidence only, not a paid-order rate or
+turnaround promise. Real provider quotas, network delays, PostgreSQL behavior,
+multiple server processes, repeated long-running memory retention, real phone
+encoders, and spoken audio were not tested. Keep this one-slot proposal limited
+to the tested synthetic upper-bound combination and seek approval before any
+operational change.
 
 ## Reproduction, checks and retained evidence
 
@@ -139,6 +219,7 @@ See [the capacity harness instructions](../../artifacts/api-server/test/capacity
 ```sh
 pnpm --filter @workspace/api-server run capacity --smoke
 pnpm --filter @workspace/api-server run capacity
+pnpm --filter @workspace/api-server run capacity --upper-bound
 node --test artifacts/api-server/test/capacity/offline-state.test.mjs
 node artifacts/api-server/test/capacity/report.mjs generated-artifacts/capacity/<timestamp>/summary.json
 ```
@@ -151,7 +232,12 @@ memory samples, termination evidence and `summary.json`. Media/scratch were
 removed. Raw outputs are ignored by Git; the downloadable self-contained HTML
 report embeds the full compact machine-readable summary for retention.
 
-Verification: smoke wiring passed; four offline-adapter tests passed; API
-TypeScript check passed; script syntax checks passed. The report generator
-rejects smoke-only results so a wiring run cannot be presented as capacity
-qualification. No live app code or settings changed.
+The upper-bound run and its retained evidence are under
+`generated-artifacts/capacity/2026-11-30T17-12-58-191Z/`.
+
+Verification: smoke wiring passed; five offline-adapter tests passed; API
+TypeScript check and capacity-script syntax checks passed. The upper-bound run
+completed both one-slot repetitions and stopped at the two-slot 2-GiB guard;
+the three-slot probe was not run. The command exits nonzero by design when a
+capacity threshold is crossed, and retains its summary. The report generator
+rejects smoke-only results. No live app code or settings changed.

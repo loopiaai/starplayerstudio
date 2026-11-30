@@ -682,3 +682,17 @@ mtime_ms = 1796054644452
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/7a821a63-07d4-4c90-aa45-591b14e3d9a7/724b07fa-5a43-4581-85d2-8311a482fa32"
 storage_version_token = "1796054697945028"
 content_type = "text/html"
+
+[[outputs]]
+id = "L873vzhHsXlqKuRt-iZWt"
+uri = "file://generated-artifacts/capacity/2026-11-30T17-12-58-191Z/capacity-report.html"
+type = "html"
+title = "4K clip capacity report"
+description = "Results for one-slot 4K tests and the two-slot 2 GiB guard boundary; includes the proposed one-slot maximum-input ceiling for approval."
+logical_id = "c4f0b7fd-5302-4653-a3cd-384cdf461767"
+content_hash = "sha256:1f5b0b3fc6f5b9187d3fade76beebe6ceec119f94f2469f69f452e69d192ecf8"
+size = 27512
+mtime_ms = 1796059633722
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/c4f0b7fd-5302-4653-a3cd-384cdf461767/8c1e7268-7317-4a81-bf57-38299d3d6199"
+storage_version_token = "1796059703615325"
+content_type = "text/html"

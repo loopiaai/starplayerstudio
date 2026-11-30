@@ -5,13 +5,25 @@ Run from the workspace root:
 ```sh
 pnpm --filter @workspace/api-server run capacity --smoke
 pnpm --filter @workspace/api-server run capacity
+pnpm --filter @workspace/api-server run capacity --upper-bound
 node --test artifacts/api-server/test/capacity/offline-state.test.mjs
 node artifacts/api-server/test/capacity/report.mjs generated-artifacts/capacity/<timestamp>/summary.json
 ```
 
 No credentials, database URL, deployment access or paid providers are needed.
-The smoke run checks the wiring, not capacity. The full matrix uses concurrency
+The smoke run checks the wiring, not capacity. The standard matrix uses concurrency
 **1, 2, 3, 4, 6**, **12 jobs per scenario**, **two repetitions** (120 jobs).
+The separate `--upper-bound` matrix uses concurrency **1, 2 and 3**, **3 jobs
+per scenario**, **two repetitions**. Three queued jobs are enough to reach and
+observe three simultaneous worker slots, while keeping the most expensive
+4K-plus-dense-script workload bounded. Every upper-bound scenario alternates two
+locally generated 30-second 3840×2160 fixtures: near-100-MiB H.264 and HEVC
+with rotation metadata and variable frame timestamps. Each synthetic job uses
+24 commentary lines, the production schema maximum. Fixture bytes, dimensions,
+duration, codec, rates and rotation metadata are retained and checked against
+the current upload bounds and production `probeVideo` function. This is a
+bounded local-compute probe, not a phone-compatibility guarantee or a test of
+all devices, file encoders or accepted upload paths.
 The runnable files are intentionally outside `src/` and the production entry.
 
 ## What executes
@@ -36,9 +48,13 @@ The runnable files are intentionally outside `src/` and the production entry.
   Actual SQL is submitted to that double; PostgreSQL execution plans, pool
   saturation, locking across instances and durability are **not** exercised.
   Unsupported query operations fail rather than silently succeeding.
-- Generated 30-second 1280×720, 25 fps moving test-pattern video with an audio
-  tone; three 1.5-second synthetic voice tones. These are not spoken commentary,
-  real phone media, difficult scripts or a quality/listening approval.
+- Standard scenarios use generated 30-second 1280×720, 25 fps moving
+  test-pattern video. Upper-bound scenarios use generated 4K H.264/HEVC
+  patterns, with the latter carrying rotation metadata and nonuniform frame
+  timestamps. The standard run uses 1.5-second tone clips; upper-bound runs
+  use 0.75-second tones so 24 short synthetic lines fit the 30-second clip.
+  These are not spoken commentary, real phone media, or a quality/listening
+  approval.
 - Vision, writer, TTS, storage, Ingest, render and final-review responses wait a
   fixed 100 ms per call. The actual local preparation/performance/mixing code
   runs around these doubles. Names and script are synthetic and deterministic.
@@ -52,9 +68,11 @@ The runnable files are intentionally outside `src/` and the production entry.
 
 ## Bounds and measurements
 
-- Each full scenario gets 180 seconds plus a 10-second kill grace; the entire
-  matrix gets 25 minutes. A sampled process-tree RSS above 2 GiB kills the
-  scenario; the matrix never increases load after any failed stage.
+- Standard scenarios get 180 seconds plus a 10-second kill grace; upper-bound
+  scenarios get 900 seconds plus a 10-second kill grace. The whole-run budget
+  is 25 minutes standard or 45 minutes upper-bound. A sampled process-tree RSS
+  above 2 GiB kills the scenario; the matrix never increases load after any
+  failed stage.
 - An independent parent samples Node **and descendant FFmpeg/FFprobe RSS** every
   200 ms; this is a sampled sum, can double-count shared pages and can miss
   short peaks. It is not just V8 heap, cgroup memory, or a hard memory limit.
