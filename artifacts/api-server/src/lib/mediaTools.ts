@@ -273,21 +273,21 @@ export async function mixNarrationIntoVideo({
     `${mixInputs.join("")}amix=inputs=${mixInputs.length}:duration=longest:dropout_transition=0:normalize=0,loudnorm=I=-14:TP=-1:LRA=9,aresample=48000[mixed]`,
   );
 
-  args.push(
+  // The video stream is COPIED, not re-encoded: Shotstack already renders
+  // the final video, so encoding it here too only burned server CPU. The
+  // audio mix is unchanged. If the source cannot be copied into MP4, fall
+  // back to the previous local encode.
+  const videoCodec = (encode: boolean) => encode
+    ? ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
+    : ["-c:v", "copy"];
+  const outputArgs = (encode: boolean) => [
     "-filter_complex",
     filters.join(";"),
     "-map",
     "0:v:0",
     "-map",
     "[mixed]",
-    "-c:v",
-    "libx264",
-    "-preset",
-    "veryfast",
-    "-crf",
-    "20",
-    "-pix_fmt",
-    "yuv420p",
+    ...videoCodec(encode),
     "-c:a",
     "aac",
     "-b:a",
@@ -299,12 +299,21 @@ export async function mixNarrationIntoVideo({
     "-t",
     String(durationSeconds),
     outputPath,
-  );
+  ];
 
-  await execFileAsync("ffmpeg", args, {
-    timeout: 180_000,
-    maxBuffer: 4 * 1024 * 1024,
-  });
+  try {
+    await execFileAsync("ffmpeg", [...args, ...outputArgs(false)], { timeout: 180_000, maxBuffer: 4 * 1024 * 1024 });
+    lastMixMethod = "video-copy";
+  } catch {
+    await execFileAsync("ffmpeg", [...args, ...outputArgs(true)], { timeout: 180_000, maxBuffer: 4 * 1024 * 1024 });
+    lastMixMethod = "video-encode";
+  }
+}
+
+let lastMixMethod: "video-copy" | "video-encode" | null = null;
+/** For diagnostics and the benchmark: whether the last mix copied or re-encoded the video. */
+export function lastMixVideoMethod(): "video-copy" | "video-encode" | null {
+  return lastMixMethod;
 }
 
 /** Peak level of an audio file in dB (volumedetect). Digital silence is about -91 dB. */

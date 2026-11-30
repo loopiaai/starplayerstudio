@@ -1,7 +1,9 @@
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, readFile, rm, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import path from "node:path";
@@ -114,14 +116,18 @@ export async function uploadSourceToShotstack(
   const signedUrl = upload.data?.attributes?.url;
   if (!sourceId || !signedUrl) throw new Error("SHOTSTACK_INGEST_URL_MISSING");
 
-  const bytes = await readFile(filePath);
+  // Stream from disk with a known length: memory stays bounded however large
+  // the video is (no whole-file buffering). A fresh stream per attempt.
+  const { size } = await stat(filePath);
   let putStatus = 0;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const put = await fetch(signedUrl, {
       method: "PUT",
-      body: bytes,
+      headers: { "Content-Length": String(size) },
+      body: Readable.toWeb(createReadStream(filePath)) as ReadableStream<Uint8Array>,
+      duplex: "half",
       signal: AbortSignal.timeout(5 * 60 * 1000),
-    });
+    } as RequestInit & { duplex: "half" });
     putStatus = put.status;
     await put.arrayBuffer().catch(() => undefined);
     if (put.ok) break;
