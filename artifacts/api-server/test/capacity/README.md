@@ -102,6 +102,32 @@ Interrupts kill the active scenario's process group. An interrupted run can
 leave ignored scratch in its output directory for diagnosis; delete that
 specific directory when it is no longer needed.
 
+## Disposable PostgreSQL contention check
+
+Run the separate database-backed check from the workspace root:
+
+```sh
+pnpm --filter @workspace/api-server run capacity:postgres
+```
+
+It starts a temporary local PostgreSQL cluster, creates one randomly named
+schema with only seven synthetic paid jobs, then stops and removes the cluster
+in `finally` cleanup. It does not use the inherited `DATABASE_URL`, any
+configured application database, or customer rows. A single Node process runs
+the actual pipeline claim query, lease recovery, heartbeat and fenced update
+functions alongside the real job summary, list and detail routes. AI, storage,
+rendering and payment providers are stubbed; media/AI processing itself is
+intentionally bypassed by a short synthetic job callback.
+
+The check adds a 12 ms PostgreSQL update trigger delay, fills the app's
+three-connection pool for 120 ms, locks the oldest queued row to verify
+`SKIP LOCKED`, and makes concurrent summary/list/detail requests while the
+queue drains. Its JSON report records duplicate claims, recovery and attempt
+counts, queue drain, per-route API latency, request errors, heartbeat checks
+and cleanup status under ignored `generated-artifacts/postgres-contention/`.
+These timings describe this bounded local database scenario only; they are
+not production-capacity or end-to-end media-processing measurements.
+
 ## Interpreting results
 
 Use the report in `docs/reports/` for the measured run and proposed operating

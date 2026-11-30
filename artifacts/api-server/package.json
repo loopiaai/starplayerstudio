@@ -8,7 +8,8 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "capacity": "node test/capacity/run.mjs"
+    "capacity": "node test/capacity/run.mjs",
+    "capacity:postgres": "node test/capacity/postgres-contention.mjs"
   },
   "dependencies": {
     "@clerk/express": "^2.1.99",
