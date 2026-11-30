@@ -14,7 +14,7 @@ import type { CommentaryPersonality, CommentarySegment } from "@workspace/db";
 import { languageDirection, type CommentaryLanguage } from "./commentaryLanguage";
 import { mentionsName } from "./commentaryPersonalisation";
 import { goalCry, hasCelebratoryGoalCall } from "./goalPerformance";
-import { getCommentaryVoicePerformance } from "./voiceCatalogue";
+import { getCommentaryVoicePerformance, voicePace } from "./voiceCatalogue";
 import type { SharedTimeline } from "./premiumTimeline";
 
 export const crowdKinds = ["swell", "ooh", "roar", "applause"] as const;
@@ -41,10 +41,6 @@ const personalityStyle: Record<CommentaryPersonality, string> = {
   savage: "a cheeky, banter-loving commentator with real swagger: playful about the play, never insulting anyone, and full-blooded on the big moment",
 };
 
-/** Comfortable speaking pace, words per second, by language. */
-export function wordsPerSecond(language: CommentaryLanguage): number {
-  return language === "es" || language === "pt-BR" ? 3.2 : language === "ar" ? 2.6 : 2.9;
-}
 const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 export function writerPrompt({
@@ -81,7 +77,7 @@ export function writerPrompt({
     "",
     `MUST CALL (each line that calls one sets "calls" to its id, and starts at that moment, at most half a second after it): ${JSON.stringify(required.map(m => ({ id: m.id, at: m.atSeconds, kind: m.kind })))}`,
     timeline.goalIds.length ? "" : "There is NO confirmed goal in this clip: do not call a goal.",
-    `TIMING: about ${wordsPerSecond(language)} words per second. A line must finish before the next starts and before ${durationSeconds.toFixed(1)}s, so count your words against the gap. Start within the first second.`,
+    `TIMING: this commentator speaks at about ${voicePace(voiceId, language)} words per second. A line must finish before the next starts and before ${durationSeconds.toFixed(1)}s, so count your words against the gap. Start within the first second.`,
     `LANGUAGE: ${languageDirection[language]}`,
     "",
     "Return JSON only:",
@@ -103,6 +99,7 @@ const isGoalCall = (text: string, language: CommentaryLanguage) =>
 /** The safety net. Returns the reasons a script would disappoint; empty means it passes. */
 export function checkScript(
   script: Script, timeline: SharedTimeline, durationSeconds: number, language: CommentaryLanguage,
+  voiceId = "",
 ): ScriptIssue[] {
   const issues: ScriptIssue[] = [];
   const lines = [...script.lines].sort((a, b) => a.startSeconds - b.startSeconds);
@@ -134,7 +131,9 @@ export function checkScript(
     if (name?.trim() && !lines.some(l => mentionsName(l.text, name))) issues.push(`The name ${JSON.stringify(name)} must be spoken.`);
   }
 
-  const pace = wordsPerSecond(language);
+  // The selected voice's own pace, as an estimate: allow 15% plus a word of slack.
+  // Real recorded timing is what decides placement later.
+  const pace = voicePace(voiceId, language) * 1.15;
   lines.forEach((line, index) => {
     const end = Math.min(lines[index + 1]?.startSeconds ?? durationSeconds, durationSeconds) - 0.1;
     const window = end - line.startSeconds;
@@ -216,7 +215,7 @@ export async function writeCheckedScript({
   const attempt = async (text: string): Promise<{ script: Script; issues: ScriptIssue[] } | null> => {
     try {
       const script = scriptSchema.parse(await write(text));
-      return { script, issues: checkScript(script, timeline, durationSeconds, language) };
+      return { script, issues: checkScript(script, timeline, durationSeconds, language, voiceId) };
     } catch {
       return null;
     }

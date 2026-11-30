@@ -27,7 +27,6 @@ import {
   simpleCommentaryEnabled, writeCommentary,
 } from "./simpleCommentary";
 import { premiumListenEnabled } from "./premiumListen";
-import { renderOneTakeVoice } from "./oneTakeVoice";
 import { commentaryLanguage, type CommentaryLanguage } from "./commentaryLanguage";
 import {
   analyzeFootballFrames,
@@ -40,6 +39,7 @@ import {
 import {
   changeAudioTempo,
   extractFrames,
+  measureMaxVolumeDb,
   mixNarrationIntoVideo,
   probeAudioDuration,
   probeVideo,
@@ -498,17 +498,8 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
           await assertClaimActive(claim);
           return generateSpeechWithTimestamps(request);
         },
-        oneTake: async (segments, onPlan) => {
-          await assertClaimActive(claim);
-          return renderOneTakeVoice({
-            language, workDir, segments, voiceId: loaded.job.voiceId, personality,
-            clipDuration: loaded.upload.durationSeconds,
-            requiredNames: suppliedNames(loaded.job.playerName, loaded.job.teamName),
-            synthesize: generateSpeechWithTimestamps,
-            probeDuration: probeAudioDuration,
-            onPlan,
-          });
-        },
+        // Customers: line by line (the approved reference path).
+        voicePath: "line-by-line",
         rewrite: (previous, notes) => rewriteForTiming({
           ...subject, previous, notes, events: loaded.job.events,
           durationSeconds: loaded.upload.durationSeconds, personality, language,
@@ -517,6 +508,7 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         onNewScript: async (segments) => { await updateJob(jobId, { segments }); },
         probeDuration: probeAudioDuration,
         changeTempo: changeAudioTempo,
+        measureLoudness: measureMaxVolumeDb,
         onReport: premiumReport,
       }).then(result => result.tracks).catch(async (error: unknown) => {
         // Essential calls could not be performed on time: a free retry must

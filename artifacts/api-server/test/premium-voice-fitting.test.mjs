@@ -41,7 +41,7 @@ const stubs = {
     };`,
   "./mediaTools": `
     import { readFile, writeFile } from "node:fs/promises";
-    ${noopExports(["extractFrames", "mixNarrationIntoVideo", "probeVideo"])}
+    ${noopExports(["extractFrames", "measureMaxVolumeDb", "mixNarrationIntoVideo", "probeVideo"])}
     export const probeAudioDuration = async file => JSON.parse(await readFile(file, "utf8")).seconds;
     export const changeAudioTempo = async (input, output, factor) => {
       const data = JSON.parse(await readFile(input, "utf8"));

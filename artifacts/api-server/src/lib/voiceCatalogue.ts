@@ -143,3 +143,40 @@ export function verifiedGoalCall(
   const call = localizedGoalCalls[language][style];
   return availableSeconds < 1.55 ? call.short : call.full;
 }
+
+/**
+ * Each commentator's real speaking speed (words per second), measured from
+ * their own audition recordings with leading/trailing silence removed.
+ * Commentators differ a lot (about 1.4–3.0), so the writer must use the
+ * selected voice's own pace, never one general figure.
+ */
+const measuredPace: Record<string, Partial<Record<CommentaryLanguage, number>>> = {
+  "9rR45HW0vcBmpCbkc4m9": {"en": 2.18},
+  "5yxxAsPSblJFgzmGPID3": {"en": 2.17},
+  "euv8HtSJzYx5ZagGoj6l": {"en": 3.01},
+  "GzxksUrWRrk9tFrELoIQ": {"en": 2.22},
+  "3yYws6XCYZg6jQAvPmEx": {"en": 2.19},
+  "7FpGlLjWT73imQl5Tvwl": {"en": 2.11},
+  "NflOKZtAoTwEuos34jhH": {"en": 2.28},
+  "fUQhiPmk7ACM3eYmZLS8": {"en": 1.86},
+  "FH5Hsf2BnFEdzfZzHNKG": {"en": 1.95},
+  "obshAI5FXKn65jhfMvHh": {"en": 1.81},
+  "8fHFx4ejZ6Y0VC0EtwXP": {"en": 2.45},
+  "r6SPDMKgXJUZiMYXIuUc": {"en": 2.78},
+  "kYrMKf3i1zezntcj0J5K": {"en": 2.84},
+  "IKne3meq5aSn9XLyUdCD": {"en": 2.41},
+  "SOYHLrjzK2X1ezoPC6cr": {"en": 1.63},
+  "TX3LPaxmHKxFdv7VOQHJ": {"en": 2.62},
+  "onwK4e9ZLuTAKqWW03F9": {"en": 2.03},
+  "pNInz6obpgDQGcFmaJgB": {"en": 2.23},
+  "SxQeHbQflWybAz4UUcEn": {"es": 1.37, "en": 2.76},
+  "pPBsFdVmaF5YyUFXSyiK": {"pt-BR": 1.43, "en": 1.48},
+  "68ZJvgd1Npt0M123CuRa": {"ar": 1.59, "en": 2.28},
+};
+const defaultPace: Record<CommentaryLanguage, number> = { en: 2.2, es: 2.2, "pt-BR": 2.2, ar: 2.0 };
+
+export function voicePace(voiceId: string, language: CommentaryLanguage): number {
+  const measured = measuredPace[voiceId]?.[language] ?? measuredPace[voiceId]?.en;
+  // Auditions include dramatic pauses and held cries; never plan slower than 1.5 words/s.
+  return Math.max(1.5, Math.min(3.2, measured ?? defaultPace[language]));
+}

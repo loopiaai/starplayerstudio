@@ -239,3 +239,33 @@ test("premium one take: the goal WORD lands 0.1s after the crossing, build-up wo
   assert(Math.abs(goalWordAt - 4.1) < 0.01, `goal word at ${goalWordAt}`);
   assert(piece.placeAt < 4, "the build-up words start before the goal");
 });
+
+test("REGRESSION: every cut piece of a real take stays audible (fades timed on the piece, not the take)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { readFileSync } = await import("node:fs");
+  const { renderOneTakeVoice } = await import(pathToFileURL(path.join(temp, "oneTakeVoice.js")));
+  const dir = await mkdtemp(path.join(tmpdir(), "one-take-real-"));
+  const probe = async f => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString());
+  const loud = async f => Number(/max_volume:\s*(-?[\d.]+)/.exec(
+    execFileSync("sh", ["-c", `ffmpeg -hide_banner -nostats -i "${f}" -af volumedetect -f null - 2>&1`]).toString())[1]);
+  const segments = [
+    line(0, "Rangers break forward down the left"),
+    line(3, "into the box, he shoots"),
+    line(5.5, "and it is GOAL!", "explosive; must=m3:goal@6.00"),
+  ];
+  const tracks = await renderOneTakeVoice({
+    language: "en", workDir: dir, segments, voiceId: "x", personality: "epic", clipDuration: 10, requiredNames: [],
+    probeDuration: probe, measureLoudness: loud,
+    synthesize: async ({ text }) => {
+      execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `sine=f=220:d=${(text.length * 0.05 + 0.3).toFixed(2)}`,
+        "-c:a", "libmp3lame", path.join(dir, "fake.mp3")]);
+      const characters = [...text];
+      return { audio: readFileSync(path.join(dir, "fake.mp3")), alignment: { characters,
+        character_start_times_seconds: characters.map((_, i) => 0.1 + i * 0.05),
+        character_end_times_seconds: characters.map((_, i) => 0.15 + i * 0.05) } };
+    },
+  });
+  assert(tracks && tracks.length === 3, "all three pieces kept");
+  for (const t of tracks) assert(t.maxVolumeDb > -45, `piece "${t.segment.spokenText}" is silent (${t.maxVolumeDb} dB)`);
+  await rm(dir, { recursive: true, force: true });
+});

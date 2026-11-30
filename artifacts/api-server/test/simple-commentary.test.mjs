@@ -180,48 +180,54 @@ test("line-by-line placement locks the goal word to the crossing; build-up waits
     /PREMIUM_REQUIRED_CALL_DOES_NOT_FIT/);
 });
 
-test("voice: a perfect one take is used as it is (one generation)", async () => {
+const alignmentFor = text => { const characters = [...text]; return { characters,
+  character_start_times_seconds: characters.map((_, i) => 0.05 + i * 0.05), character_end_times_seconds: characters.map((_, i) => 0.1 + i * 0.05) }; };
+const voiceInput = (segments, overrides = {}) => ({ focusMode: "team", playerName: null, teamName: "Rangers",
+  segments, events: [], clipDuration: 12, workDir: temp, voiceId: "SOYHLrjzK2X1ezoPC6cr", personality: "epic", language: "en",
+  synthesize: async ({ text }) => ({ audio: Buffer.from(text), alignment: alignmentFor(text) }),
+  probeDuration: async () => 1, changeTempo: async () => {}, measureLoudness: async () => -12, ...overrides });
+
+test("customers: line by line; a clean result is used as it is (one generation, no rewrite)", async () => {
   const goal = seg(5, "GOAL!", "m1:goal@5.00");
-  let takes = 0;
-  const result = await performCommentary({ focusMode: "team", playerName: null, teamName: "Rangers",
-    segments: [goal], events: [], clipDuration: 9, workDir: temp, voiceId: "x", personality: "epic", language: "en",
-    synthesize: async () => { throw new Error("no line-by-line"); },
-    oneTake: async () => { takes++; return [{ path: "take", startSeconds: 4.98, segment: goal, speechAt: 5.1, goalWordAt: 5.1 }]; },
-    rewrite: async () => { throw new Error("no rewrite"); },
-    probeDuration: async () => 1, changeTempo: async () => {} });
-  assert.equal(takes, 1);
-  assert.equal(result.tracks[0].path, "take");
+  let rewrites = 0, oneTakes = 0;
+  const result = await performCommentary(voiceInput([seg(0.3, "Rangers on the attack"), goal], {
+    rewrite: async () => { rewrites++; return []; }, oneTake: async () => { oneTakes++; return null; } }));
+  assert.equal(rewrites, 0);
+  assert.equal(oneTakes, 0, "one take is never used for customers");
+  assert.equal(result.tracks.length, 2);
+  assert(result.tracks.every(t => t.maxVolumeDb > -45));
+  const goalTrack = result.tracks.find(t => /GOAL/.test(t.segment.spokenText));
+  assert(goalTrack.goalWordAt >= 5 && goalTrack.goalWordAt <= 5.5);
 });
 
-test("voice: lines left out of the take → one rewrite with the measured timings → a second take", async () => {
+test("silence guard: a silent recording never counts as speech; a silent goal → one rewrite with this voice's pace → voiced again", async () => {
   const goal = seg(5, "GOAL!", "m1:goal@5.00");
-  const rewritten = [seg(0.3, "short build"), goal];
+  let generation = 0;
   const notes = [];
-  let takes = 0;
-  const result = await performCommentary({ focusMode: "team", playerName: null, teamName: "Rangers",
-    segments: [seg(0.3, "a very long build-up line"), goal], events: [], clipDuration: 9, workDir: temp, voiceId: "x",
-    personality: "epic", language: "en", synthesize: async () => { throw new Error("no line-by-line"); },
-    oneTake: async (segments, onPlan) => {
-      takes++;
-      if (takes === 1) { onPlan({ dropped: [0] }); return [{ path: "t1", startSeconds: 4.98, segment: goal, goalWordAt: 5.1 }]; }
-      return segments.map((s, i) => ({ path: `t2-${i}`, startSeconds: s.startSeconds, segment: s, speechAt: s.startSeconds, goalWordAt: 5.1 }));
-    },
-    rewrite: async (_previous, reasons) => { notes.push(...reasons); return rewritten; },
-    probeDuration: async () => 1, changeTempo: async () => {} });
-  assert.equal(takes, 2);
+  const reports = [];
+  const result = await performCommentary(voiceInput([goal], {
+    synthesize: async ({ text }) => { generation++; return { audio: Buffer.from(text), alignment: alignmentFor(text) }; },
+    measureLoudness: async () => (generation === 1 ? -91 : -12),
+    rewrite: async (_previous, reasons) => { notes.push(...reasons); return [goal]; },
+    onReport: r => reports.push(r) }));
+  assert.equal(result.tracks.length, 1);
+  assert.equal(reports[0].audible, 0);
+  assert.equal(reports[0].silent.length, 1, "the silent take is reported as silent, not as spoken");
   assert(notes.some(n => /did not fit/.test(n)));
-  assert.equal(result.segments, rewritten);
+  assert(notes.some(n => /about 1\.63 words per second/.test(n)), "the rewrite gets this voice's own pace");
 });
 
-test("voice: if neither take works, line by line; if the goal still can't land, the clip is not delivered", async () => {
-  const goal = seg(8.5, "GOAL! What a strike, the keeper had no chance at all!", "m1:goal@8.50");
-  const alignment = text => { const characters = [...text]; return { characters,
-    character_start_times_seconds: characters.map((_, i) => 0.05 + i * 0.06), character_end_times_seconds: characters.map((_, i) => 0.11 + i * 0.06) }; };
-  await assert.rejects(performCommentary({ focusMode: "team", playerName: null, teamName: "Rangers",
-    segments: [goal], events: [], clipDuration: 10, workDir: temp, voiceId: "x", personality: "epic", language: "en",
-    synthesize: async ({ text }) => ({ audio: Buffer.from("x"), alignment: alignment(text) }),
-    oneTake: async () => null, rewrite: async () => [goal],
-    probeDuration: async () => 4, changeTempo: async () => {} }), /PREMIUM_REQUIRED_CALL_DOES_NOT_FIT/);
+test("still no audible goal after the rewrite → the clip is not delivered", async () => {
+  const goal = seg(5, "GOAL!", "m1:goal@5.00");
+  await assert.rejects(performCommentary(voiceInput([goal], {
+    measureLoudness: async () => -91, rewrite: async () => [goal] })), /PREMIUM_REQUIRED_CALL_DOES_NOT_FIT/);
+});
+
+test("comparison path only: voicePath one-take uses the repaired take", async () => {
+  const goal = seg(5, "GOAL!", "m1:goal@5.00");
+  const result = await performCommentary(voiceInput([goal], { voicePath: "one-take",
+    oneTake: async () => [{ path: "take", startSeconds: 4.98, segment: goal, speechAt: 5.1, goalWordAt: 5.1, maxVolumeDb: -10 }] }));
+  assert.equal(result.tracks[0].path, "take");
 });
 
 // ---------- CROWD
