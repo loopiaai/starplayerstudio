@@ -37,6 +37,7 @@ import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import { getCommentaryVoicePerformance, voicePace } from "./voiceCatalogue";
 import { listenPrompt, listenSchema, listenVerdict, mustCallsFrom, reviewCopy } from "./premiumListen";
 import { logger } from "./logger";
+import { placedAudioTimingEvidence } from "./voiceTimingEvidence";
 
 const execFileAsync = promisify(execFile);
 
@@ -360,6 +361,7 @@ export async function performCommentary(input: Subject & {
       t.segment.spokenText === s.spokenText)).map(s => s.spokenText);
     input.onReport?.({ stage: "voice", generation, method, voicePaceWordsPerSecond: pace,
       planned: segments.length, audible: tracks?.length ?? 0, omitted, silent, problems,
+      placedAudioTiming: placedAudioTimingEvidence(segments, tracks),
       ...(method === "one-take" ? { oneTake: details } : {}) });
     if (!measured.length && tracks) measured = tracks.map(t => ({ segment: t.segment, seconds: t.segment.targetDurationSeconds }));
     return { tracks, problems, omitted, measured };

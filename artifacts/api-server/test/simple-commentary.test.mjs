@@ -190,7 +190,9 @@ const voiceInput = (segments, overrides = {}) => ({ focusMode: "team", playerNam
 test("customers: line by line; a clean result is used as it is (one generation, no rewrite)", async () => {
   const goal = seg(5, "GOAL!", "m1:goal@5.00");
   let rewrites = 0, oneTakes = 0;
+  const reports = [];
   const result = await performCommentary(voiceInput([seg(0.3, "Rangers on the attack"), goal], {
+    onReport: r => reports.push(r),
     rewrite: async () => { rewrites++; return []; }, oneTake: async () => { oneTakes++; return null; } }));
   assert.equal(rewrites, 0);
   assert.equal(oneTakes, 0, "one take is never used for customers");
@@ -198,6 +200,11 @@ test("customers: line by line; a clean result is used as it is (one generation, 
   assert(result.tracks.every(t => t.maxVolumeDb > -45));
   const goalTrack = result.tracks.find(t => /GOAL/.test(t.segment.spokenText));
   assert(goalTrack.goalWordAt >= 5 && goalTrack.goalWordAt <= 5.5);
+  const evidence = reports.find(r => r.stage === "voice").placedAudioTiming;
+  assert.equal(evidence.essentialCalls.length, 1);
+  assert.equal(evidence.essentialCalls[0].goalWordAtSeconds, goalTrack.goalWordAt);
+  assert.equal(evidence.essentialCalls[0].trackStartSeconds, goalTrack.startSeconds);
+  assert.equal(evidence.essentialCalls[0].durationSeconds, goalTrack.segment.targetDurationSeconds);
 });
 
 test("silence guard: a silent recording never counts as speech; a silent goal → one rewrite with this voice's pace → voiced again", async () => {
@@ -213,6 +220,9 @@ test("silence guard: a silent recording never counts as speech; a silent goal �
   assert.equal(result.tracks.length, 1);
   assert.equal(reports[0].audible, 0);
   assert.equal(reports[0].silent.length, 1, "the silent take is reported as silent, not as spoken");
+  assert.equal(reports[0].placedAudioTiming.essentialCalls[0].placed, false);
+  assert.equal(reports[0].placedAudioTiming.essentialCalls[0].goalWordOffsetSeconds, null);
+  assert.equal(reports[1].placedAudioTiming.essentialCalls[0].placed, true);
   assert(notes.some(n => /did not fit/.test(n)));
   assert(notes.some(n => /about 1\.63 words per second/.test(n)), "the rewrite gets this voice's own pace");
 });

@@ -12,6 +12,7 @@
  */
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { audioTimingReport } from "./audio-timing-report.mjs";
 
 const base = path.resolve(process.argv[2] ?? "generated-artifacts/pilot");
 const read = file => readFile(file, "utf8").then(JSON.parse, () => null);
@@ -24,6 +25,8 @@ for (const entry of await readdir(base, { withFileTypes: true })) {
   const result = await read(path.join(dir, "simple-result.json"));
   const review = await read(path.join(dir, "listening.json"));
   const human = await read(path.join(dir, "listen-score.json"));
+  const timing = audioTimingReport(reports, review,
+    await read(path.join(dir, "audio-timing-verification.json")));
   const timeline = reports.find(r => r.stage === "timeline")?.timeline;
   const voice = reports.filter(r => r.stage === "voice");
   const goals = timeline?.goalIds?.length ?? 0;
@@ -42,6 +45,9 @@ for (const entry of await readdir(base, { withFileTypes: true })) {
     quietestDb: spoken.length ? Math.min(...spoken.map(s => s.maxVolumeDb)).toFixed(1) : "-",
     essentialSpoken: spoken.filter(s => s.essential).length,
     goalWordAt: spoken.filter(s => s.goalWordAt !== null).map(s => s.goalWordAt?.toFixed(2)).join(" ") || "-",
+    measuredGoalOffsetsSeconds: timing.placedAudio?.essentialCalls
+      .filter(c => c.kind === "goal").map(c => c.goalWordOffsetSeconds) ?? null,
+    audioTiming: timing,
     voiceGenerations: voice.length ? Math.max(...voice.map(v => v.generation ?? 1)) : "?",
     scriptRewrites: reports.filter(r => r.stage === "script-rewrite").length,
     linesLeftOut: result?.leftOut?.length ?? "?",
@@ -54,7 +60,7 @@ for (const entry of await readdir(base, { withFileTypes: true })) {
     transcript: review?.transcript ?? spoken.map(s => s.text).join(" / "),
   });
 }
-console.table(rows.map(({ transcript, ...row }) => row));
+console.table(rows.map(({ transcript, audioTiming, ...row }) => row));
 const delivered = rows.filter(r => r.delivered).length;
 const scored = rows.filter(r => typeof r.humanScore === "number");
 console.log(`\nDelivered ${delivered}/${rows.length}.` +

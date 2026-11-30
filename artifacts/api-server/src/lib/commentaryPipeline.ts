@@ -364,6 +364,8 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
       playerCue: loaded.job.playerCue,
       focusNote: loaded.job.focusNote,
     };
+    // Voice reports include text-free placedAudioTiming evidence. Keep the
+    // nested object intact: workDir audio is deleted after delivery.
     const premiumReport = (report: Record<string, unknown>) => logger.info({ jobId, ...report }, "Premium commentary");
     if (simpleCommentaryEnabled() && (loaded.job.stage === "analysis" || loaded.job.events.length === 0)) {
       // SEE: Gemini watches the clip after payment.

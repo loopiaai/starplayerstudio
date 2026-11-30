@@ -14,6 +14,7 @@
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --simple --one-take
  */
 import assert from "node:assert/strict";
+import { audioTimingReport } from "./audio-timing-report.mjs";
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -171,6 +172,9 @@ if (process.argv.includes("--simple")) {
     reports.push(report);
     console.log(JSON.stringify(report));
     writeFileSync(path.join(out, "simple-report.json"), JSON.stringify(reports, null, 2));
+    if (report.stage === "voice") {
+      writeFileSync(path.join(out, "audio-timing.json"), JSON.stringify(audioTimingReport(reports), null, 2));
+    }
   };
   const events = await stage("premium-timeline", () => runtime.seeClip({
     ...subject, videoPath: sourcePath, workDir: simpleDir, durationSeconds: metadata.durationSeconds, onReport }));
@@ -212,6 +216,7 @@ if (process.argv.includes("--simple")) {
   const listen = await stage("simple-listen", () => runtime.listenToFinishedClip(outputPath, simpleDir, finalSegments,
     runtime.suppliedNames(input.subject.playerName, input.subject.teamName)));
   await save("simple-report", reports);
+  await save("audio-timing", audioTimingReport(reports));
   const voiceReports = reports.filter(r => r.stage === "voice");
   const audible = [];
   for (const t of tracks) audible.push({ at: t.startSeconds, goalWordAt: t.goalWordAt ?? null, text: t.segment.spokenText,
@@ -259,5 +264,10 @@ if (process.argv.includes("--review")) {
     return { scope: "Automated real-clip listening observations, not human creative sign-off", ...observation };
   });
   console.log(JSON.stringify({ stage: "reviewed", ...report }));
+  // This is observational only; never retime audio from the reviewer's estimate.
+  const reports = await exists(path.join(out, "simple-report.json")) ? await read("simple-report") : [];
+  const verification = await exists(path.join(out, "audio-timing-verification.json"))
+    ? await read("audio-timing-verification") : null;
+  await save("audio-timing", audioTimingReport(reports, report, verification));
 }
 process.exit(0);
