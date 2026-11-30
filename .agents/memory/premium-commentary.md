@@ -3,11 +3,11 @@ name: Premium commentary expectations
 description: User-defined launch quality, personalisation, voice selection and limits on claims about finished clips.
 ---
 
-The user listened to the Toby Player Spotlight and Nathaniel Whole Team pilot outputs and called both “great.” Preserve their sound and performance as accepted listening references.
+The user listened to the Toby Player Spotlight and Nathaniel Whole Team pilot outputs and called both “great.” After the expanded rerun, they said “I'm actually happy” and “we've reached a standard.” Preserve the established sound and performance rather than redesigning the creative approach.
 
 **Why:** This is direct customer-quality feedback, not an automated-check result or an inference from successful rendering.
 
-**How to apply:** Compare subsequent outputs against these references before changing the creative approach. This acceptance does not prove every voice, language or type of footage works.
+**How to apply:** Compare subsequent outputs against the original approved references before changing the creative approach. The user's overall satisfaction does not individually approve every rerun output, resolve the documented failures, or prove every voice, language or type of footage works.
 
 The user locked line-by-line speech as the customer release path. Repaired continuous-take speech is comparison-only until it matches the accepted quality.
 
