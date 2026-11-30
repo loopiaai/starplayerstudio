@@ -472,3 +472,115 @@ mtime_ms = 1796044025612
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/279cdcf7-53a3-4916-9838-22f2f96b7ae8/8f3a17f7-a973-4f69-b5a4-b5a5567aedf1"
 storage_version_token = "1796044139701118"
 content_type = "text/plain"
+
+[[outputs]]
+id = "8Xm09vt-Q5kGT3GOLuEvg"
+uri = "file://generated-artifacts/pilot3/01-team-rafa/commentary-simple.mp4"
+type = "video"
+title = "Rafa — Whole Team — English"
+description = "Final check passed; 6/7 lines placed, zero silent pieces. Real Madrid heard. Automated reference comparison: stronger energy."
+logical_id = "be20f53c-7769-4b2e-86fd-48c4dc76f905"
+content_hash = "sha256:aa60070fe50682b0302f509a39cd93902a8b2ff03ab4aec3e1ea05f429d19de3"
+size = 13304874
+mtime_ms = 1796045964153
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/be20f53c-7769-4b2e-86fd-48c4dc76f905/b7a525d5-b506-48f5-87a2-c7a5b6252825"
+storage_version_token = "1796046495937525"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "lVe0AmYHYYeiOFXDUA0cB"
+uri = "file://generated-artifacts/pilot3/03-player-rafa/commentary-simple.mp4"
+type = "video"
+title = "Rafa — Player Spotlight — English"
+description = "Final check passed; 4/4 lines, zero omissions or silent pieces. Mandy and Southall Rangers heard."
+logical_id = "60876505-6e87-43a2-bc40-4a392d98b593"
+content_hash = "sha256:2c862ed11f134ccdb1605aee8f82bb2c58c47ed72838ec4a0dd59fcbc8fb14f1"
+size = 4562061
+mtime_ms = 1796046060169
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/60876505-6e87-43a2-bc40-4a392d98b593/d0e055b4-9196-48b0-9948-eb9670c9c0cf"
+storage_version_token = "1796046497302780"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "AmPKXJHSnkfVTHHM9jZLw"
+uri = "file://generated-artifacts/pilot3/04-player-toby/commentary-simple.mp4"
+type = "video"
+title = "Toby — Player Spotlight — Regression"
+description = "Final check passed; 6/7 lines placed. Both player and club remain audible despite the omitted closing payoff."
+logical_id = "4710ff1f-1cb8-4e67-afb4-d3b417f5a564"
+content_hash = "sha256:7c3c7b9bf57d7f72003bc43bb10ad2b4cb6b8b810a81f5ea20a8418d607ac590"
+size = 10883239
+mtime_ms = 1796046135870
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/4710ff1f-1cb8-4e67-afb4-d3b417f5a564/58c1fb19-8886-47e7-a7b7-fd8e18b86678"
+storage_version_token = "1796046498721104"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "k1GW8SUW0OpGv_K-O5rUo"
+uri = "file://generated-artifacts/pilot3/05-team-nathaniel/commentary-simple.mp4"
+type = "video"
+title = "Nathaniel — Whole Team — Regression"
+description = "Final check passed; 6/8 lines placed, zero silent pieces. Holland Park Rangers heard."
+logical_id = "f66dd6e6-46c7-447b-88ee-12e008dcafdf"
+content_hash = "sha256:20cd399457bb2669554dc6f6bbcb51029f04d1e97616108e8f86fa85e7d73ecc"
+size = 13311662
+mtime_ms = 1796046214602
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/f66dd6e6-46c7-447b-88ee-12e008dcafdf/56b57817-88c1-4d25-a1ec-db2cd532028c"
+storage_version_token = "1796046500181352"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "O6yjM83-lZXuG0a9nKY5b"
+uri = "file://generated-artifacts/pilot3/measured-scorecard.csv"
+type = "table"
+title = "Five-case scorecard"
+description = "Actual method, placed and omitted lines, measured silence, final verdicts and separately labelled spoken-name evidence."
+logical_id = "c9745485-e511-4196-9c8c-1bf2b12b0358"
+content_hash = "sha256:fa2c36dccb8a0494ce543134ba388705816c7db9b29a90e121ddbf855e69e747"
+size = 2902
+mtime_ms = 1796046244501
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/c9745485-e511-4196-9c8c-1bf2b12b0358/6c6e8cca-beb9-4333-a2f3-70cb26ee6de9"
+storage_version_token = "1796046501457540"
+content_type = "text/csv"
+
+[[outputs]]
+id = "uKRTuaaddPm1_WFK2SKA4"
+uri = "file://generated-artifacts/pilot3-evidence/per-piece-audio-measurements.csv"
+type = "table"
+title = "Per-piece audio measurements"
+description = "Independent levels and durations for all 22 placed voice pieces; all non-silent and consistent with the recorded measurements."
+logical_id = "02924d2e-20a7-45cd-ad38-cf3113a65489"
+content_hash = "sha256:cac5f1879eed457f27483e0fe72f015078b7e76b7ab6e2ccf1d848a69a2a94e7"
+size = 3027
+mtime_ms = 1796046326478
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/02924d2e-20a7-45cd-ad38-cf3113a65489/f4c92eed-37fc-4eee-b5fd-fcf24b31a588"
+storage_version_token = "1796046502725605"
+content_type = "text/csv"
+
+[[outputs]]
+id = "U4l-HN0trB6s945vQ4pI1"
+uri = "file://generated-artifacts/pilot3-evidence/report-for-claude.txt"
+type = "text"
+title = "Results and precise remaining corrections for Claude"
+description = "Four English passes; exact Arabic spelling mismatch; final name-array persistence and failed-run report gaps. No source patches applied."
+logical_id = "67c06f73-f5e4-4e30-8d38-daa7a60c9462"
+content_hash = "sha256:c144b4e27843db37403ab308daa3c38dda570435be6bb1d18e3e12c93c9d9b31"
+size = 7467
+mtime_ms = 1796046418046
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/67c06f73-f5e4-4e30-8d38-daa7a60c9462/57f50a25-e3f0-4e0b-936e-948412f76860"
+storage_version_token = "1796046504051190"
+content_type = "text/plain"
+
+[[outputs]]
+id = "8aU4eO8ktvHbwcRsoyPGx"
+uri = "file://generated-artifacts/pilot3-evidence/rejected-scripts.txt"
+type = "text"
+title = "Rejected scripts and validation reasons"
+description = "Preserved drafts from the runs, including both Arabic goal calls that the recogniser rejected."
+logical_id = "d24549da-9b74-4b47-943e-d8757e968c82"
+content_hash = "sha256:fba98b161639b0a16af06480a91bd39479333daf9fda3844741b7d5f04b50d7c"
+size = 7017
+mtime_ms = 1796046326482
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/d24549da-9b74-4b47-943e-d8757e968c82/e9d2741f-b112-4ac5-8470-cb21672c5db5"
+storage_version_token = "1796046505353229"
+content_type = "text/plain"

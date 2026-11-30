@@ -6,9 +6,9 @@ description: Locked delivery-first product policy, payment order, provider resil
   **Why:** one hung or bad provider reply must not stall the single worker or fail a paid clip.
 - A worker may only write to the job attempt it claimed; a timed-out attempt is cancelled and fenced out, never left racing its successor.
   **Why:** stale workers and double retries could otherwise overwrite newer state.
-- Product rule: customers get commentary and crowd sound. Commentary quality determines whether they return. There are no refunds; do not propose or keep raising that policy with the user.
-  **Why:** the user explicitly rejected the previous policy and said the inexpensive product lives or dies on repeat use.
-  **How to apply:** Prioritize completing the paid video with speech and crowd. Report quality and delivery defects honestly; do not turn creative-quality checks into an automatic rejection policy.
+- Product rule: customers get a video with commentary and crowd sound. Quality determines whether they buy again and share with friends. The existing live platform already explains the price and deliverable; do not add refund-policy copy or introduce that discussion.
+  **Why:** the user repeatedly said the inexpensive product lives or dies on repeat use and sharing, not additional policy messaging.
+  **How to apply:** Prioritize completing the paid video with speech and crowd. Report quality and delivery defects honestly; keep the current customer-facing pricing and deliverable explanation unchanged.
 - Flow: Create commentary → Stripe → payment → AI watches the clip and generates commentary. No pre-payment AI scan and no paid-job clarification pauses.
   **Why:** the user locked this flow, superseding the earlier pre-payment screening decision.
   **How to apply:** Keep the existing dashboard and optional identifying fields; when identity is unresolved, use a general named dedication without implying a specific unverified action.
