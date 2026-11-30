@@ -122,8 +122,10 @@ export function resolveOwner(mode: "required" | "optional" | "create") {
       }
       if (token) {
         const id = guestUserId(token);
-        const [existing] = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
-        const user = existing ?? (mode === "create" ? await ensureUserRow(id) : undefined);
+        const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
+        // An unknown cookie is never allowed to create its own guest: every
+        // new guest is created below, behind the limits, with a secret the
+        // server generated itself.
         if (user) {
           request.dbUser = user;
           request.ownerKind = "guest";
@@ -140,6 +142,7 @@ export function resolveOwner(mode: "required" | "optional" | "create") {
           response.status(429).json({ message: "Lots of clips are being started right now. Please wait a moment and try again." });
           return;
         }
+        // The only place a guest row is ever inserted.
         const fresh = newGuestToken();
         const user = await ensureUserRow(guestUserId(fresh));
         if (!user) {

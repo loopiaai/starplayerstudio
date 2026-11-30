@@ -50,7 +50,7 @@ await build({
 const load = (name) => import(pathToFileURL(path.join(temp, `${name}.js`)));
 const { resolveOwner } = await load("auth");
 const { claimGuestClips } = await load("claim");
-const { cleanupAbandonedGuestMedia } = await load("lifecycle");
+const { cleanupAbandonedGuestMedia, deleteOwnedJobMedia } = await load("lifecycle");
 const { isVerifiedPaidCommentaryCheckout } = await load("payments");
 const { guestUserId } = await load("session");
 const { pool } = await load("db");
@@ -242,4 +242,33 @@ test("empty guest identities are removed after the retention period, not before"
   await cleanupAbandonedGuestMedia(path.join(temp, "root"));
   assert.equal(await exists("users", old), false);
   assert.equal(await exists("users", young), true);
+});
+
+test("payment landing during cleanup: the newly paid clip is kept (re-checked under the lock)", async () => {
+  globalThis.__stripe = { checkout: { sessions: { retrieve: async (id) => ({ id, status: "expired", payment_status: "unpaid" }), expire: async () => ({}) } } };
+  const g = (await run("create")).request.dbUser.id;
+  const clip = await insertClip(g, { hoursOld: 25 });
+  // Payment's queue update holds the job row lock but has not committed yet.
+  const payment = await pool.connect();
+  await payment.query("BEGIN");
+  await payment.query("UPDATE commentary_jobs SET status = 'queued', stage = 'queued', paid_at = NOW() WHERE id = $1", [clip.jobId]);
+  // Cleanup's first look still sees "awaiting payment"; its locked re-check waits for the payment.
+  const cleanup = cleanupAbandonedGuestMedia(path.join(temp, "root"));
+  await new Promise(resolve => setTimeout(resolve, 300));
+  await payment.query("COMMIT");
+  payment.release();
+  await cleanup;
+  assert.equal(await exists("commentary_jobs", clip.jobId), true, "paid clip kept");
+  assert.equal(await exists("commentary_uploads", clip.uploadId), true);
+});
+
+test("scheduled cleanup refuses a clip that was paid or claimed since its first look; customer deletion is unchanged", async () => {
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const g = (await run("create")).request.dbUser.id;
+  const paid = await insertClip(g, { hoursOld: 25, status: "queued", paid: true });
+  assert.equal(await deleteOwnedJobMedia(paid.jobId, g, path.join(temp, "root"), cutoff), "kept");
+  const recent = await insertClip(g, { hoursOld: 1 });
+  assert.equal(await deleteOwnedJobMedia(recent.jobId, g, path.join(temp, "root"), cutoff), "kept");
+  // A customer deleting their own unpaid clip is still allowed, as before.
+  assert.equal(await deleteOwnedJobMedia(recent.jobId, g, path.join(temp, "root")), "deleted");
 });

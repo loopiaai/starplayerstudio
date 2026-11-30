@@ -13,6 +13,7 @@ import {
 } from "./commentaryStorage";
 import { retentionCutoff } from "./commentaryRetention";
 import { logger } from "./logger";
+import { isGuestUserId } from "./guestSession";
 import { getUncachableStripeClient } from "./stripeClient";
 
 async function deleteLocal(file: string | null): Promise<void> {
@@ -24,7 +25,11 @@ export async function deleteOwnedJobMedia(
   jobId: string,
   ownerId: string,
   root: string,
-): Promise<"deleted" | "missing" | "processing" | "payment_confirming"> {
+  /** Scheduled cleanup only: delete only if still an abandoned, unpaid guest
+   * clip older than this, re-checked under the row locks. Customer-requested
+   * deletion passes nothing and keeps its existing behaviour. */
+  abandonedGuestBefore?: Date,
+): Promise<"deleted" | "missing" | "processing" | "payment_confirming" | "kept"> {
   return db.transaction(async (tx) => {
     const [initial] = await tx.select({ uploadId: commentaryJobsTable.uploadId })
       .from(commentaryJobsTable)
@@ -38,6 +43,14 @@ export async function deleteOwnedJobMedia(
       .where(eq(commentaryJobsTable.uploadId, upload.id)).for("update");
     const job = jobs.find(item => item.id === jobId && item.ownerId === ownerId);
     if (!job) return "missing";
+    if (abandonedGuestBefore && !(
+      isGuestUserId(upload.ownerId) &&
+      upload.createdAt < abandonedGuestBefore &&
+      jobs.every(item => item.status === "awaiting_payment" && item.paidAt === null && isGuestUserId(item.ownerId))
+    )) {
+      // Paid, queued, claimed or too recent since the first look: keep it.
+      return "kept";
+    }
     if (job.status === "processing") return "processing";
     if (job.status === "awaiting_payment" && job.stripeCheckoutSessionId) {
       const stripe = await getUncachableStripeClient();
@@ -187,13 +200,13 @@ export async function cleanupAbandonedGuestMedia(root: string, now = Date.now())
         .where(eq(commentaryJobsTable.uploadId, upload.id));
       if (jobs.some(job => job.paidAt !== null || job.status !== "awaiting_payment")) continue;
       if (jobs.length) {
-        for (const job of jobs) await deleteOwnedJobMedia(job.id, upload.ownerId, root);
+        for (const job of jobs) await deleteOwnedJobMedia(job.id, upload.ownerId, root, cutoff);
         continue;
       }
       await db.transaction(async (tx) => {
         const [locked] = await tx.select().from(commentaryUploadsTable)
           .where(eq(commentaryUploadsTable.id, upload.id)).for("update");
-        if (!locked) return;
+        if (!locked || !isGuestUserId(locked.ownerId) || !(locked.createdAt < cutoff)) return;
         const [anyJob] = await tx.select({ id: commentaryJobsTable.id }).from(commentaryJobsTable)
           .where(eq(commentaryJobsTable.uploadId, upload.id)).limit(1);
         if (anyJob) return;

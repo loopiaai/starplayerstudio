@@ -18,13 +18,16 @@ const temp = await mkdtemp(path.join(cacheDir, "guest-routes-"));
 
 const stubs = {
   "@clerk/express": "export const getAuth = (request) => globalThis.__clerk?.(request) ?? { userId: null };",
-  commentaryStorage: `export const createPrivateUploadUrl = async () => ({ uploadURL: "https://storage.example/put", objectPath: "/objects/uploads/" + Math.random() });
-    export const deletePrivateObject = async () => {}; export const downloadPrivateObject = async () => {};
-    export const getPrivateObjectMetadata = async () => null; export const uploadLocalFileToPrivateStorage = async () => "/objects/x.mp4";`,
+  commentaryStorage: `import { writeFile } from "node:fs/promises";
+    export const createPrivateUploadUrl = async () => ({ uploadURL: "https://storage.example/put", objectPath: "/objects/uploads/" + Math.random() });
+    export const deletePrivateObject = async () => {};
+    export const downloadPrivateObject = async (_p, dest, size) => { await writeFile(dest, Buffer.alloc(size)); };
+    export const getPrivateObjectMetadata = async () => ({ size: 1000, contentType: "video/mp4" });
+    export const uploadLocalFileToPrivateStorage = async () => "/objects/sources/x.mp4";`,
   commentaryAi: `export const listAvailableVoices = async () => [{ voiceId: "v1", name: "Voice", category: "premade", previewUrl: null, languages: ["en"], previewUrls: {} }];`,
-  commentaryPipeline: `export const getMatchdayDataRoot = () => "/tmp/sps-test-root";`,
+  commentaryPipeline: `export const getMatchdayDataRoot = () => globalThis.__root;`,
   servePrivateMedia: `export const sendPrivateObject = async (_q, res) => { res.status(200).send("video"); };`,
-  mediaTools: `export const probeVideo = async () => ({});`,
+  mediaTools: `export const probeVideo = async () => ({ durationSeconds: 15, width: 1080, height: 1920, frameRate: 30, hasAudio: true });`,
   commentaryPayments: `export const createOrReuseCommentaryCheckout = async () => { throw new Error("not in this test"); };`,
   stripeClient: `export const getUncachableStripeClient = async () => ({}); export const getStripeSync = async () => ({});`,
 };
@@ -51,6 +54,7 @@ await build({
   plugins: [plugin], logLevel: "error",
   banner: { js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);' },
 });
+globalThis.__root = path.join(temp, "root");
 const { default: router } = await import(pathToFileURL(path.join(temp, "routes.js")));
 const { pool } = await import(pathToFileURL(path.join(temp, "db.js")));
 const express = requireFromServer("express");
@@ -209,4 +213,74 @@ test("customers behind the same load balancer are not lumped together as one add
     assert(r.status < 300, `customer ${i + 1} allowed (got ${r.status})`);
   }
   (await guestRows()).filter(id => !before.has(id)).forEach(id => owners.add(id));
+});
+
+const idOf = (cookie) => "guest_" + createHashSync("sha256").update(cookie.split("=")[1]).digest("hex").slice(0, 48);
+import { createHash as createHashSync, randomBytes } from "node:crypto";
+
+test("rotating unknown (well-formed) cookies cannot create guests past the limits", async () => {
+  const before = new Set(await guestRows());
+  const forged = [];
+  const statuses = [];
+  for (let i = 0; i < 26; i++) {
+    const token = randomBytes(32).toString("base64url");
+    forged.push("guest_" + createHashSync("sha256").update(token).digest("hex").slice(0, 48));
+    const r = await call("POST", "/commentary-jobs/uploads/request", { cookie: `sps_guest=${token}`,
+      body: { name: "clip.mp4", size: 1000, contentType: "video/mp4" }, forwardedFor: "192.0.2.77" });
+    statuses.push(r.status);
+  }
+  const createdNow = (await guestRows()).filter(id => !before.has(id));
+  createdNow.forEach(id => owners.add(id));
+  assert(statuses.includes(429), "refused once the new-guest limit is reached");
+  assert(createdNow.length <= 20, `at most 20 new guests (created ${createdNow.length})`);
+  assert(!createdNow.some(id => forged.includes(id)), "an unknown cookie never becomes a guest identity");
+});
+
+/** Simulate a claim that has started moving rows but not yet committed. */
+async function claimInFlight(statements) {
+  const client = await pool.connect();
+  await client.query("BEGIN");
+  for (const [sql, params] of statements) await client.query(sql, params);
+  return { commit: async () => { await client.query("COMMIT"); client.release(); } };
+}
+
+test("clip creation racing a claim: the clip follows the upload into the account", async () => {
+  const guest = await startGuest();
+  const guestId = idOf(guest.cookie);
+  owners.add(guestId);
+  const { rows: [upload] } = await pool.query(
+    `INSERT INTO commentary_uploads (owner_id, file_name, mime_type, size_bytes, duration_seconds, width, height, frame_rate)
+     VALUES ($1, 'clip.mp4', 'video/mp4', 1000, 15, 1080, 1920, 30) RETURNING id`, [guestId]);
+  const accountId = `acct_${randomUUID()}`;
+  owners.add(accountId);
+  await pool.query("INSERT INTO users (id) VALUES ($1)", [accountId]);
+  // Claim has moved the upload but not committed; the guest's request is already in flight.
+  const claim = await claimInFlight([["UPDATE commentary_uploads SET owner_id = $1 WHERE id = $2", [accountId, upload.id]]]);
+  const pending = call("POST", "/commentary-jobs", { cookie: guest.cookie, body: {
+    uploadId: upload.id, language: "en", personality: "epic", voiceId: "v1", focusMode: "team",
+    teamName: "Rangers", rightsConfirmed: true } });
+  await new Promise(resolve => setTimeout(resolve, 300));
+  await claim.commit();
+  await pending;
+  const { rows } = await pool.query("SELECT owner_id FROM commentary_jobs WHERE upload_id = $1", [upload.id]);
+  assert.equal(rows.length, 1, "exactly one clip");
+  assert.equal(rows[0].owner_id, accountId, "the clip is not left behind on the emptied guest");
+});
+
+test("upload completion racing a claim: the upload is saved under the account", async () => {
+  const guest = await startGuest();
+  const guestId = idOf(guest.cookie);
+  owners.add(guestId);
+  const uploadId = guest.result.json.uploadId;
+  const accountId = `acct_${randomUUID()}`;
+  owners.add(accountId);
+  await pool.query("INSERT INTO users (id) VALUES ($1)", [accountId]);
+  const claim = await claimInFlight([["UPDATE commentary_upload_intents SET owner_id = $1 WHERE id = $2", [accountId, uploadId]]]);
+  const pending = call("POST", `/commentary-jobs/uploads/${uploadId}/complete`, { cookie: guest.cookie });
+  await new Promise(resolve => setTimeout(resolve, 300));
+  await claim.commit();
+  const result = await pending;
+  assert.equal(result.status, 201, JSON.stringify(result.json));
+  const { rows } = await pool.query("SELECT owner_id FROM commentary_uploads WHERE id = $1", [uploadId]);
+  assert.equal(rows[0]?.owner_id, accountId, "saved under the authoritative (locked) owner");
 });

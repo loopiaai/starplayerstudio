@@ -234,7 +234,10 @@ router.post(
           .insert(commentaryUploadsTable)
           .values({
             id: intent.id,
-            ownerId: intent.ownerId,
+            // The owner read under the row lock, not the earlier copy: if the
+            // guest signed in and their clips were claimed meanwhile, the
+            // upload belongs to the account (claiming locks the same rows).
+            ownerId: current.ownerId,
             fileName: intent.fileName,
             mimeType: intent.mimeType,
             sizeBytes: actualSize,
@@ -256,11 +259,10 @@ router.post(
       if (!upload) {
         await deletePrivateObject(sealedPath);
         sealedPath = null;
+        // Authorised above against this intent; the upload may since have been
+        // claimed into the signed-in account, so look it up by id.
         const [existing] = await db.select().from(commentaryUploadsTable)
-          .where(and(
-            eq(commentaryUploadsTable.id, intent.id),
-            eq(commentaryUploadsTable.ownerId, intent.ownerId),
-          )).limit(1);
+          .where(eq(commentaryUploadsTable.id, intent.id)).limit(1);
         if (!existing) throw new Error("COMMENTARY_UPLOAD_INSERT_FAILED");
         response.status(201).json(CompleteCommentaryUploadResponse.parse({
           uploadId: existing.id, ...existing,
@@ -468,10 +470,18 @@ router.post("/commentary-jobs", resolveOwner("required"), async (request, respon
       return;
     }
 
-    const [job] = await db
+    // Lock the upload and take its CURRENT owner: if this browser's guest
+    // clips were claimed into an account while the request was in flight, the
+    // new clip belongs to that account too (claiming locks the same rows), so
+    // a clip can never be left behind on an emptied guest identity.
+    const job = await db.transaction(async (tx) => {
+      const [locked] = await tx.select({ ownerId: commentaryUploadsTable.ownerId })
+        .from(commentaryUploadsTable).where(eq(commentaryUploadsTable.id, upload.id)).for("update");
+      if (!locked) return undefined;
+      const [inserted] = await tx
       .insert(commentaryJobsTable)
       .values({
-        ownerId: authenticatedOwner(request),
+        ownerId: locked.ownerId,
         uploadId: upload.id,
         personality: body.personality,
         language: body.language,
@@ -485,6 +495,8 @@ router.post("/commentary-jobs", resolveOwner("required"), async (request, respon
         ...focus,
       })
       .returning();
+      return inserted;
+    });
     if (!job) throw new Error("COMMENTARY_JOB_INSERT_FAILED");
     response.status(201).json(
       CreateCommentaryJobResponse.parse(
@@ -503,7 +515,9 @@ router.post("/commentary-jobs", resolveOwner("required"), async (request, respon
         .where(
           and(
             eq(commentaryJobsTable.uploadId, upload.id),
-            eq(commentaryJobsTable.ownerId, authenticatedOwner(request)),
+            // The request was authorised for this upload above; its clip may
+            // since have been claimed into the signed-in account.
+            eq(commentaryJobsTable.ownerId, commentaryUploadsTable.ownerId),
             sql`${commentaryJobsTable.parentJobId} IS NULL`,
           ),
         )
