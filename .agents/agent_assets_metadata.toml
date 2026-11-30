@@ -668,3 +668,17 @@ mtime_ms = 1796051263205
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/a61e746e-58eb-4fc1-916a-951c45acff88/89f7fb8b-d3f6-430c-a83f-4832a48229ca"
 storage_version_token = "1796051383228731"
 content_type = "text/plain"
+
+[[outputs]]
+id = "28o44kYepNiEgwa0PVOqV"
+uri = "file://generated-artifacts/capacity/2026-11-30T15-46-01-446Z/capacity-report.html"
+type = "html"
+title = "Concurrent clip capacity report"
+description = "Measured results, machine settings, safety stop, limitations and proposed three-clip operating ceiling. Includes the machine-readable summary."
+logical_id = "7a821a63-07d4-4c90-aa45-591b14e3d9a7"
+content_hash = "sha256:70c84f030231fccbc900d3b06f4d172609e302babb4f47a69762e413b5afd8c6"
+size = 42414
+mtime_ms = 1796054644452
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/7a821a63-07d4-4c90-aa45-591b14e3d9a7/724b07fa-5a43-4581-85d2-8311a482fa32"
+storage_version_token = "1796054697945028"
+content_type = "text/html"
