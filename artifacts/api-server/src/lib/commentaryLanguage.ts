@@ -12,7 +12,3 @@ export function commentaryLanguage(value: string): CommentaryLanguage {
   if (!commentaryLanguages.includes(value as CommentaryLanguage)) throw new Error("UNSUPPORTED_COMMENTARY_LANGUAGE");
   return value as CommentaryLanguage;
 }
-
-export function highlightIntroduction(language: CommentaryLanguage): string {
-  return { en: "Here we go!", es: "¡Vamos allá!", "pt-BR": "Vamos nessa!", ar: "هيا بنا!" }[language];
-}

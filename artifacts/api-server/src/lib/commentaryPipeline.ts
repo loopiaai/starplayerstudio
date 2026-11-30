@@ -371,8 +371,11 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
       focusNote: loaded.job.focusNote,
     };
     const premiumReport = (report: Record<string, unknown>) => logger.info({ jobId, ...report }, "Premium commentary");
-    if (simpleCommentaryEnabled() && (loaded.job.stage === "analysis" || loaded.job.events.length === 0)) {
-      // SEE: Gemini watches the clip after payment.
+    const personality = loaded.job.personality as "professional" | "epic" | "hilarious" | "savage";
+    const language = commentaryLanguage(loaded.job.language);
+
+    // SEE: after payment, Gemini watches the clip.
+    if (loaded.job.stage === "analysis" || loaded.job.events.length === 0) {
       await setStage(jobId, "analysis", 10);
       const events = await seeClip({
         ...subject, videoPath: sourcePath, workDir,
@@ -381,96 +384,19 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
       await updateJob(jobId, { events, stage: "commentary", progress: 34 });
       loaded = await requireJob(jobId);
     }
-    if (loaded.job.stage === "analysis" || loaded.job.events.length === 0) {
-      await setStage(jobId, "analysis", 10);
-      const frames = await extractFrames(
-        sourcePath,
-        path.join(workDir, "frames"),
-      );
-      let events: typeof loaded.job.events;
-      try {
-        events = await analyzeFootballFrames(
-        frames,
-        loaded.upload.durationSeconds,
-        (completed, total) => {
-          reportProgress(10 + Math.round((completed / Math.max(total, 1)) * 22));
-        },
-        {
-          focusMode,
-          playerName: loaded.job.playerName,
-          teamName: loaded.job.teamName,
-          playerRole: loaded.job.playerRole as "goalkeeper" | "defender" | "midfielder" | "forward" | "unspecified" | null,
-          playerCue: loaded.job.playerCue,
-          focusNote: loaded.job.focusNote,
-        },
-        undefined,
-        signal,
-      );
-      } catch (error) {
-        if (signal.aborted || !loaded.upload.footballCheck?.passed ||
-          !loaded.upload.footballCheck.events.length) throw error;
-        events = loaded.upload.footballCheck.events;
-        logger.warn({ jobId, errorName: errorName(error) },
-          "Detailed analysis unavailable; using verified pre-payment observations");
-      }
-      if (events.length === 0) {
-        // The customer paid after a successful pre-payment check. Narrate the
-        // moments that check actually saw rather than refusing the clip.
-        events = loaded.upload.footballCheck?.passed ? loaded.upload.footballCheck.events : [];
-        if (events.length) {
-          logger.warn({ jobId, events: events.length }, "Detailed analysis empty; using pre-payment check events");
-        }
-      }
-      if (events.length === 0) {
-        throw new Error("NO_VERIFIED_FOOTBALL_ACTION");
-      }
-      await updateJob(jobId, {
-        events,
-        stage: "commentary",
-        progress: 34,
-      });
-      loaded = await requireJob(jobId);
-    }
 
+    // WRITE: Claude writes one connected script from the timeline.
     if (loaded.job.stage === "commentary" || loaded.job.segments.length === 0) {
       await assertJobStillProcessing(jobId);
-      // WRITE: Claude writes one connected script from the timeline.
-      const segments = simpleCommentaryEnabled() ? await writeCommentary({
-        ...subject,
-        events: loaded.job.events,
-        durationSeconds: loaded.upload.durationSeconds,
-        personality: loaded.job.personality as "professional" | "epic" | "hilarious" | "savage",
-        language: commentaryLanguage(loaded.job.language),
-        voiceId: loaded.job.voiceId,
-        onReport: premiumReport,
-      }) : await generateCommentarySegments({
-        language: commentaryLanguage(loaded.job.language),
-        voiceId: loaded.job.voiceId,
-        events: commentaryEvents(loaded.job.events),
-        durationSeconds: loaded.upload.durationSeconds,
-        personality: loaded.job.personality as
-          | "professional"
-          | "epic"
-          | "hilarious"
-          | "savage",
-        focusMode,
-        playerName: loaded.job.playerName,
-        teamName: loaded.job.teamName,
-        playerRole: loaded.job.playerRole as "goalkeeper" | "defender" | "midfielder" | "forward" | "unspecified" | null,
-        playerCue: loaded.job.playerCue,
-        focusNote: loaded.job.focusNote,
+      const segments = await writeCommentary({
+        ...subject, events: loaded.job.events, durationSeconds: loaded.upload.durationSeconds,
+        personality, language, voiceId: loaded.job.voiceId, onReport: premiumReport,
       });
-      if (segments.length === 0) {
-        throw new Error("NO_COMMENTARY_SEGMENTS");
-      }
-      await updateJob(jobId, {
-        segments,
-        stage: "voice",
-        progress: 42,
-      });
+      await updateJob(jobId, { segments, stage: "voice", progress: 42 });
       loaded = await requireJob(jobId);
     }
 
+    // VOICE + CROWD: one take → one rewrite with measured timings → line by line (max 3 generations).
     const mixedVideoPath = path.join(workDir, "mixed.mp4");
     if (
       loaded.job.stage === "voice" ||
@@ -478,22 +404,19 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
     ) {
       await assertJobStillProcessing(jobId);
       await setStage(jobId, "voice", Math.max(42, loaded.job.progress));
-      // A historical choice must remain renderable even when removed from
-      // the shortlist for new jobs.
+      // A historical choice must remain renderable even when removed from the shortlist.
       const voice = (await listAvailableVoices({ curated: false })).find(
         (item) => item.voiceId === loaded.job.voiceId,
       );
       if (!voice) throw new Error("ELEVENLABS_VOICE_NOT_AVAILABLE");
 
-      const personality = loaded.job.personality as "professional" | "epic" | "hilarious" | "savage";
-      const language = commentaryLanguage(loaded.job.language);
-      // VOICE: one take → one rewrite with measured timings → line by line (max 3 generations).
-      const audioTracks = simpleCommentaryEnabled() ? await performCommentary({
+      const job = loaded.job;
+      const audioTracks = await performCommentary({
         ...subject,
-        segments: loaded.job.segments,
-        events: loaded.job.events,
+        segments: job.segments,
+        events: job.events,
         clipDuration: loaded.upload.durationSeconds,
-        workDir, voiceId: loaded.job.voiceId, personality, language,
+        workDir, voiceId: job.voiceId, personality, language,
         synthesize: async (request) => {
           await assertClaimActive(claim);
           return generateSpeechWithTimestamps(request);
@@ -501,18 +424,18 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         oneTake: async (segments, onPlan) => {
           await assertClaimActive(claim);
           return renderOneTakeVoice({
-            language, workDir, segments, voiceId: loaded.job.voiceId, personality,
-            clipDuration: loaded.upload.durationSeconds,
-            requiredNames: suppliedNames(loaded.job.playerName, loaded.job.teamName),
+            language, workDir, segments, voiceId: job.voiceId, personality,
+            clipDuration: loaded!.upload.durationSeconds,
+            requiredNames: suppliedNames(job.playerName, job.teamName),
             synthesize: generateSpeechWithTimestamps,
             probeDuration: probeAudioDuration,
             onPlan,
           });
         },
         rewrite: (previous, notes) => rewriteForTiming({
-          ...subject, previous, notes, events: loaded.job.events,
-          durationSeconds: loaded.upload.durationSeconds, personality, language,
-          voiceId: loaded.job.voiceId, onReport: premiumReport,
+          ...subject, previous, notes, events: job.events,
+          durationSeconds: loaded!.upload.durationSeconds, personality, language,
+          voiceId: job.voiceId, onReport: premiumReport,
         }),
         onNewScript: async (segments) => { await updateJob(jobId, { segments }); },
         probeDuration: probeAudioDuration,
@@ -525,23 +448,6 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
           await updateJob(jobId, { segments: [], stage: "commentary" }).catch(() => undefined);
         }
         throw error;
-      }) : await makeAudioTracks({
-        language: commentaryLanguage(loaded.job.language),
-        jobId,
-        workDir,
-        segments: loaded.job.segments,
-        voiceId: loaded.job.voiceId,
-        personality: loaded.job.personality as
-          | "professional"
-          | "epic"
-          | "hilarious"
-          | "savage",
-        clipDuration: loaded.upload.durationSeconds,
-        requiredNames: suppliedNames(loaded.job.playerName, loaded.job.teamName),
-        primaryPlayerName: focusMode === "player" ? loaded.job.playerName : null,
-        events: loaded.job.events,
-        checkActive: () => assertClaimActive(claim),
-        onProgress: async (completed, total) => reportProgress(45 + Math.round(completed / Math.max(total, 1) * 20)),
       });
 
       await mixNarrationIntoVideo({
@@ -551,23 +457,8 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         durationSeconds: loaded.upload.durationSeconds,
         hasAudio: (await probeVideo(sourcePath)).hasAudio,
         ambiencePath: serverAudioAssetPath("stadiumCrowdLoop"),
-        reactionTracks: (() => {
-          // Premium: the crowd follows the commentator's own cues.
-          const premiumCues = simpleCommentaryEnabled()
-            ? crowdCuesFromTracks(audioTracks, loaded.upload.durationSeconds,
-              goalTimesFromEvents(loaded.job.events))
-            : [];
-          if (premiumCues.length) {
-            return premiumCues.map((cue) => ({ ...cue, path: crowdSoundPath(cue.kind) }));
-          }
-          return planCrowdReactionCues(
-            loaded.job.events,
-            loaded.upload.durationSeconds,
-          ).map((cue) => ({
-            ...cue,
-            path: serverAudioAssetPath("crowdReaction"),
-          }));
-        })(),
+        reactionTracks: crowdCuesFromTracks(audioTracks, loaded.upload.durationSeconds, goalTimesFromEvents(job.events))
+          .map((cue) => ({ ...cue, path: crowdSoundPath(cue.kind) })),
       });
       await updateJob(jobId, {
         segments: audioTracks.map((track) => track.segment),
@@ -634,7 +525,7 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
       if (!resultObjectPath || !(await privateObjectExists(resultObjectPath))) {
         resultPath = await downloadShotstackOutput(remoteOutputUrl, jobId, { signal });
         // FINAL CHECK on the exact file the customer will receive.
-        if (simpleCommentaryEnabled() && premiumListenEnabled()) {
+        if (premiumListenEnabled()) {
           const verdict = await listenToFinishedClip(resultPath, workDir, loaded.job.segments);
           logger.info({ jobId, pass: verdict?.pass ?? null, problems: verdict?.problems ?? null,
             transcript: verdict?.transcript ?? null }, "Premium final check");
@@ -679,325 +570,6 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
   } finally {
     // Nothing to release: in-flight tracking is owned by pollForJob.
   }
-}
-
-const VOICE_CACHE_VERSION = BROADCAST_VOICE_VERSION;
-const MAX_SHORTEN_ATTEMPTS = 2;
-
-type FittedLine = {
-  path: string;
-  duration: number;
-  segment: CommentarySegment;
-};
-
-export async function makeAudioTracks({
-  language,
-  jobId,
-  workDir,
-  segments,
-  voiceId,
-  personality,
-  clipDuration,
-  requiredNames,
-  primaryPlayerName = null,
-  events = [],
-  checkActive,
-  onProgress,
-}: {
-  language: CommentaryLanguage;
-  jobId: string;
-  workDir: string;
-  segments: CommentarySegment[];
-  voiceId: string;
-  personality: "professional" | "epic" | "hilarious" | "savage";
-  clipDuration: number;
-  requiredNames: string[];
-  primaryPlayerName?: string | null;
-  events?: import("@workspace/db").SportEvent[];
-  checkActive: () => Promise<void>;
-  onProgress?: (completed: number, total: number) => Promise<void>;
-}): Promise<Array<{ path: string; startSeconds: number; segment: CommentarySegment }>> {
-  const { lines: fitted, omitted, recovered, degraded } = await fitAdaptiveVoiceTracks({
-    segments, clipDuration, requiredNames, primaryPlayerName, language, voiceId, events, onProgress,
-    fit: async (slot, protectedNames) => {
-      await checkActive();
-      return fitLineToSlot({ language, jobId, workDir, slot, voiceId, personality, protectedNames, checkActive });
-    },
-  });
-
-  // Measured production diagnostics, never marketed as a listening score.
-  const speechSeconds = fitted.reduce((total, line) => total + line.duration, 0);
-  let cursor = 0;
-  let longestGapSeconds = 0;
-  for (const line of fitted) {
-    longestGapSeconds = Math.max(longestGapSeconds, line.segment.startSeconds - cursor);
-    cursor = line.segment.startSeconds + line.duration;
-  }
-  longestGapSeconds = Math.max(longestGapSeconds, clipDuration - cursor);
-  logger.info({ jobId, speechRatio: Number((speechSeconds / clipDuration).toFixed(3)),
-    longestGapSeconds: Number(longestGapSeconds.toFixed(2)), omitted: omitted.length, recovered,
-    goalCalls: fitted.filter(line => line.segment.delivery.startsWith("CONFIRMED_GOAL_CALL")).length },
-  "Measured commentary coverage");
-
-  if (omitted.length > 0 || degraded.length > 0) {
-    logger.warn(
-      { jobId, omitted, degraded, kept: fitted.length, total: segments.length, recovered },
-      "Voice timing adapted; spoken names verified, goal omissions listed in degradation",
-    );
-  }
-
-  return fitted.map(({ path: trackPath, segment }) => ({
-    path: trackPath,
-    startSeconds: segment.startSeconds,
-    segment,
-  }));
-}
-
-/**
- * Fits one line into its real speaking window. Ladder:
- * 1. synthesize as written; 2. gentle speed-up (≤8%);
- * 3. rewrite shorter using the voice's measured pace, then repeat;
- * 4. at the final recovery only, allow up to 18% speed-up;
- * 5. omit the line rather than failing the whole clip.
- */
-export async function fitLineToSlot({
-  language,
-  jobId,
-  workDir,
-  slot,
-  voiceId,
-  personality,
-  protectedNames,
-  checkActive,
-}: {
-  language: CommentaryLanguage;
-  jobId: string;
-  workDir: string;
-  slot: VoiceSlot;
-  voiceId: string;
-  personality: "professional" | "epic" | "hilarious" | "savage";
-  protectedNames: string[];
-  checkActive: () => Promise<void>;
-}): Promise<{ ok: true; value: FittedLine } | { ok: false; reason: string }> {
-  const { segment, slotSeconds, index } = slot;
-  if (slotSeconds < MIN_SLOT_SECONDS) {
-    return { ok: false, reason: "slot_too_short" };
-  }
-
-  const outputPath = path.join(workDir, `speech-${index}.mp3`);
-  const metadataPath = path.join(workDir, `speech-${index}.json`);
-  const rawPath = path.join(workDir, `speech-${index}-raw.mp3`);
-  const reservePath = path.join(workDir, `speech-${index}-reserve.mp3`);
-
-  const cached = await readCachedLine(outputPath, metadataPath, {
-    language,
-    voiceId,
-    sourceText: segment.spokenText,
-    slotSeconds,
-    personality,
-    delivery: segment.delivery,
-  });
-  if (cached && protectedNames.every(name => mentionsName(cached.spokenText, name))) {
-    return {
-      ok: true,
-      value: {
-        path: outputPath,
-        duration: cached.duration,
-        segment: {
-          ...segment,
-          spokenText: cached.spokenText,
-          targetDurationSeconds: round2(cached.duration),
-        },
-      },
-    };
-  }
-  // Repeated worker attempts must not re-bill the same impossible short slot.
-  // A wider slot or changed script/voice gets a fresh attempt.
-  try {
-    const previous = JSON.parse(await readFile(metadataPath, "utf8"));
-    if (previous.version === VOICE_CACHE_VERSION && previous.language === language &&
-      previous.voiceId === voiceId && previous.personality === personality &&
-      previous.delivery === segment.delivery && previous.sourceText === segment.spokenText &&
-      previous.omittedForSlot === slotSeconds) {
-      return { ok: false, reason: "cached_timing_omission" };
-    }
-  } catch { /* No valid timing omission was cached. */ }
-
-  let text = segment.spokenText.trim();
-  let lastResort: { text: string; tempo: number } | null = null;
-  const finishTake = async (spokenText: string, tempo: number): Promise<FittedLine | null> => {
-    if (tempo === 1) {
-      await rename(rawPath, outputPath);
-    } else {
-      await changeAudioTempo(rawPath, outputPath, tempo);
-      await rm(rawPath, { force: true });
-    }
-    const duration = await probeAudioDuration(outputPath);
-    if (!(duration > 0 && duration <= slotSeconds)) return null;
-    await writeFile(metadataPath, JSON.stringify({
-      version: VOICE_CACHE_VERSION, language, voiceId, personality,
-      delivery: segment.delivery, sourceText: segment.spokenText, spokenText,
-    }));
-    await rm(reservePath, { force: true }).catch(() => undefined);
-    return {
-      path: outputPath, duration,
-      segment: { ...segment, spokenText, targetDurationSeconds: round2(duration) },
-    };
-  };
-  for (let attempt = 0; attempt <= MAX_SHORTEN_ATTEMPTS; attempt += 1) {
-    await checkActive();
-    await writeFile(
-      rawPath,
-      await generateSpeech({
-        language,
-        voiceId,
-        text,
-        personality,
-        delivery: segment.delivery,
-      }),
-    );
-    const rawDuration = await probeAudioDuration(rawPath);
-    if (!(rawDuration > 0)) throw new Error("ELEVENLABS_EMPTY_AUDIO");
-
-    const tempo = tempoFactorToFit(rawDuration, slotSeconds);
-    if (tempo !== null) {
-      // Keep a viable take before attempting rewrites. A one-word call, a
-      // names-only line or an unavailable rewriter must not skip the final
-      // recovery option or require another billable synthesis.
-      await copyFile(rawPath, reservePath);
-      lastResort = { text, tempo };
-    }
-    if (acceptVoiceTempo(tempo, attempt === MAX_SHORTEN_ATTEMPTS ||
-      segment.delivery.startsWith("CONFIRMED_GOAL_CALL")) && tempo !== null) {
-      const value = await finishTake(text, tempo);
-      if (value) return { ok: true, value };
-    }
-
-    if (attempt === MAX_SHORTEN_ATTEMPTS) break;
-    if (segment.delivery.startsWith("CONFIRMED_GOAL_CALL")) {
-      // Remove incidental whole phrases before reducing a defining celebration
-      // to a cry and disconnected names. Use the measured voice pace, not the
-      // script's guessed duration, and keep the same bounded fitting ladder.
-      const maxWords = shortenedWordBudget(text, rawDuration, slotSeconds);
-      const phrased = compactGoalPhrases(text, language, maxWords, protectedNames);
-      if (phrased) {
-        text = phrased;
-        continue;
-      }
-      if (maxWords >= countWords(protectedNames.join(" ")) + 4) {
-        try {
-          const shorter = (await shortenCommentarySegment({
-            text, maxWords, personality, protectedNames, language, voiceId, preserveGoalCall: true,
-          })).trim();
-          if (shorter && countWords(shorter) < countWords(text) &&
-            protectedNames.every(name => mentionsName(shorter, name)) && goalCry(shorter, language) &&
-            (!hasCelebratoryGoalCall(text, language) || hasCelebratoryGoalCall(shorter, language))) {
-            text = shorter;
-            continue;
-          }
-        } catch (error) {
-          logger.warn({ jobId, lineIndex: index, errorName: errorName(error) },
-            "Could not compact goal phrasing; using bounded goal recovery");
-        }
-      }
-      // Emergency fallback for genuinely tiny windows or unavailable rewrites,
-      // not the first response to an over-written goal paragraph.
-      const compactCalls: Record<CommentaryLanguage, string> = {
-        en: "Goal!", es: "¡Gol!", "pt-BR": "Gol!", ar: "هدف!",
-      };
-      const cry = attempt === 0 ? goalCry(text, language) : undefined;
-      text = `${cry ? `${cry}!` : compactCalls[language]} ${protectedNames.join(". ")}`.trim();
-      continue;
-    }
-    if (protectedNames.length && countWords(text) <= countWords(protectedNames.join(" "))) break;
-    const maxWords = shortenedWordBudget(text, rawDuration, slotSeconds * MAX_TEMPO_FACTOR);
-    if (maxWords < 1) break;
-    try {
-      const shorter = (
-        await shortenCommentarySegment({ text, maxWords, personality, protectedNames, language, voiceId })
-      ).trim();
-      if (!shorter || countWords(shorter) >= countWords(text)) {
-        const minimal = protectedNames.join(". ") + ".";
-        if (!protectedNames.length || text === minimal) break;
-        text = minimal;
-        continue;
-      }
-      // The model may still ignore preservation instructions; never silently
-      // ship a paid personalised clip without its names.
-      text = protectedNames.every((name) => mentionsName(shorter, name))
-        ? shorter
-        : protectedNames.join(". ") + ".";
-    } catch (error) {
-      logger.warn(
-        { jobId, lineIndex: index, errorName: errorName(error) },
-        "Could not shorten commentary line; omitting it",
-      );
-      break;
-    }
-  }
-
-  if (lastResort) {
-    await checkActive();
-    await copyFile(reservePath, rawPath);
-    const value = await finishTake(lastResort.text, lastResort.tempo);
-    if (value) return { ok: true, value };
-  }
-  await rm(reservePath, { force: true }).catch(() => undefined);
-  await rm(rawPath, { force: true }).catch(() => undefined);
-  await rm(outputPath, { force: true }).catch(() => undefined);
-  await writeFile(metadataPath, JSON.stringify({
-    version: VOICE_CACHE_VERSION, language, voiceId, personality,
-    delivery: segment.delivery, sourceText: segment.spokenText, omittedForSlot: slotSeconds,
-  }));
-  return { ok: false, reason: "too_long_after_shortening" };
-}
-
-async function readCachedLine(
-  outputPath: string,
-  metadataPath: string,
-  expected: {
-    language: CommentaryLanguage;
-    voiceId: string;
-    sourceText: string;
-    slotSeconds: number;
-    personality: string;
-    delivery: string;
-  },
-): Promise<{ duration: number; spokenText: string } | null> {
-  if (!(await fileExists(outputPath)) || !(await fileExists(metadataPath))) {
-    return null;
-  }
-  try {
-    const metadata = JSON.parse(await readFile(metadataPath, "utf8")) as {
-      language?: string;
-      version?: number;
-      voiceId?: string;
-      sourceText?: string;
-      spokenText?: string;
-      personality?: string;
-      delivery?: string;
-    };
-    if (
-      metadata.version !== VOICE_CACHE_VERSION ||
-      metadata.language !== expected.language ||
-      metadata.voiceId !== expected.voiceId ||
-      metadata.personality !== expected.personality ||
-      metadata.delivery !== expected.delivery ||
-      metadata.sourceText !== expected.sourceText ||
-      typeof metadata.spokenText !== "string"
-    ) {
-      return null;
-    }
-    const duration = await probeAudioDuration(outputPath);
-    if (duration <= 0 || duration > expected.slotSeconds) return null;
-    return { duration, spokenText: metadata.spokenText };
-  } catch {
-    return null;
-  }
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 async function loadJob(jobId: string) {
@@ -1113,13 +685,6 @@ async function markJobFailed(claim: JobClaim, message: string): Promise<void> {
 }
 
 /** Events used for script writing: confident ones, else the relaxed set. */
-function commentaryEvents(events: import("@workspace/db").SportEvent[]) {
-  const confident = events.filter((event) => event.confidence >= MIN_CONFIDENCE);
-  return confident.length
-    ? confident
-    : events.filter((event) => event.confidence >= RELAXED_EVENT_CONFIDENCE);
-}
-
 async function removeIfOlder(target: string, maxAgeMs: number): Promise<void> {
   try {
     const info = await stat(target);

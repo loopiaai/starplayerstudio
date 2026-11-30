@@ -1,33 +1,26 @@
 /**
- * EXPERIMENT (off by default): synthesize the whole script as ONE continuous
- * ElevenLabs take, so energy builds through the move instead of resetting on
- * every line. Character timestamps locate each phrase; the take is cut in the
- * natural pauses between phrases and each piece is placed at its action time.
- *
- * Same script, voice, tags and crowd mix as the per-line path, so a listening
- * comparison isolates one variable: how the voice is recorded.
- *
- * Premium commentary uses it by default (COMMENTARY_VOICE_MODE=per-line to
- * turn it off). Any failure returns null and the caller voices line by line.
+ * VOICE. The whole script is performed as ONE continuous ElevenLabs take, so
+ * the energy builds through the move like a real commentator. Character
+ * timestamps locate each phrase; the take is cut in the natural pauses and
+ * each piece is placed on the clip, with essential calls on their moments.
  */
 import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { CommentaryPersonality, CommentarySegment, SportEvent } from "@workspace/db";
+import type { CommentaryPersonality, CommentarySegment } from "@workspace/db";
 import { performanceTags } from "./broadcastAudio";
 import { mentionsName } from "./commentaryPersonalisation";
 import type { CommentaryLanguage } from "./commentaryLanguage";
-import { END_PADDING_SECONDS, MAX_TEMPO_FACTOR } from "./voiceTiming";
 import { getCommentaryVoicePerformance, type GoalCallStyle } from "./voiceCatalogue";
 import { goalCry } from "./goalPerformance";
 
-const execFileAsync = promisify(execFile);
+/** Small tail kept before the clip ends so the final word is not clipped. */
+const END_PADDING_SECONDS = 0.05;
+/** Fastest uniform speed-up of the whole take before it sounds unnatural. */
+const MAX_TEMPO_FACTOR = 1.15;
 
-export const ONE_TAKE_MODE = "one-take";
-export function oneTakeVoiceEnabled(): boolean {
-  return process.env.COMMENTARY_VOICE_MODE !== "per-line";
-}
+const execFileAsync = promisify(execFile);
 
 /** Most silence kept before a phrase's first word inside its piece. */
 const LEAD_IN_SECONDS = 0.12;
@@ -40,9 +33,8 @@ const TEMPO_LADDER = [1, 1.04, 1.08, 1.12, MAX_TEMPO_FACTOR];
 /** Eleven v3 per-request text limit is 5,000 characters; stay well inside it. */
 const MAX_TAKE_CHARACTERS = 4500;
 
-/** Lines locked to their moment: verified goal calls (legacy) and premium must-call lines. */
-const isGoal = (segment: CommentarySegment) =>
-  segment.delivery.startsWith("CONFIRMED_GOAL_CALL") || /;\s*must=/.test(segment.delivery);
+/** Lines locked to their moment: the essential calls (goals and the star's moment). */
+const isGoal = (segment: CommentarySegment) => /;\s*must=/.test(segment.delivery);
 const cleanText = (text: string) => text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
 
 export type PhraseTiming = {
@@ -135,26 +127,20 @@ export function locatePhrases(
  * name is still spoken. Optional phrases may be dropped; essential ones never.
  */
 export function planOneTakePieces({
-  timings, segments, takeDuration, clipDuration, requiredNames, events = [],
+  timings, segments, takeDuration, clipDuration, requiredNames,
 }: {
   timings: PhraseTiming[];
   segments: CommentarySegment[];
   takeDuration: number;
   clipDuration: number;
   requiredNames: string[];
-  events?: SportEvent[];
 }): OneTakePlan | null {
   if (!segments.length || timings.length !== segments.length) return null;
   const names = [...new Set(requiredNames.filter(name => name.trim()))];
   const essential = (index: number) => {
     const segment = segments[index];
     return isGoal(segment) ||
-      names.some(name => mentionsName(segment.spokenText, name)) ||
-      // Same protection as the per-line fitter (adaptiveVoiceTracks isEssential),
-      // including the selected player's featured actions in Player Spotlight.
-      events.some(event => Math.abs(event.timestampSeconds - segment.startSeconds) <= 0.5 &&
-        (/^(shot|save|tackle|interception|skill)$/i.test(event.kind) ||
-          event.actorRole === "featured" || event.recipientRole === "featured"));
+      names.some(name => mentionsName(segment.spokenText, name));
   };
   // Cut points sit in the natural pause between phrases, capped so a long
   // breath in the take is not carried into the clip.
@@ -233,46 +219,6 @@ export function planOneTakePieces({
   return best;
 }
 
-/** Default lateness allowed for a matched A/B: speech may start at most this long after the baseline. */
-export const MATCHED_START_TOLERANCE_SECONDS = 0.25;
-
-export type MatchedComparisonReport = {
-  matched: boolean;
-  reasons: string[];
-  tempo: number;
-  phrases: Array<{ index: number; baselineStart: number; oneTakeSpeechStart: number | null; offsetSeconds: number | null }>;
-};
-
-/**
- * A/B-only gate (production planning is unchanged): a one-take result counts
- * as a matched comparison only if EVERY baseline phrase survives, in order,
- * and its alignment-derived speech start is within tolerance of the baseline.
- * Any speed adjustment is reported, never hidden.
- */
-export function checkMatchedComparison({
-  plan, timings, segments, toleranceSeconds = MATCHED_START_TOLERANCE_SECONDS,
-}: {
-  plan: OneTakePlan;
-  timings: PhraseTiming[];
-  segments: CommentarySegment[];
-  toleranceSeconds?: number;
-}): MatchedComparisonReport {
-  const reasons: string[] = [];
-  if (plan.dropped.length) reasons.push(`dropped_phrases:${plan.dropped.join(",")}`);
-  const order = plan.pieces.map(piece => piece.index);
-  if (order.some((index, i) => i > 0 && index <= order[i - 1])) reasons.push("phrases_out_of_order");
-  const phrases = segments.map((segment, index) => {
-    const piece = plan.pieces.find(p => p.index === index);
-    if (!piece) return { index, baselineStart: segment.startSeconds, oneTakeSpeechStart: null, offsetSeconds: null };
-    const speechStart = piece.placeAt + (timings[index].speechStart - piece.cutStart) / plan.tempo;
-    const offset = Math.round((speechStart - segment.startSeconds) * 1000) / 1000;
-    if (Math.abs(offset) > toleranceSeconds) reasons.push(`phrase_${index}_offset_${offset}s`);
-    return { index, baselineStart: segment.startSeconds, oneTakeSpeechStart: Math.round(speechStart * 1000) / 1000, offsetSeconds: offset };
-  });
-  if (plan.pieces.length !== segments.length) reasons.push(`kept_${plan.pieces.length}_of_${segments.length}`);
-  return { matched: reasons.length === 0, reasons: [...new Set(reasons)], tempo: plan.tempo, phrases };
-}
-
 export type OneTakeTrack = {
   path: string;
   startSeconds: number;
@@ -289,8 +235,8 @@ export type OneTakeTrack = {
  * placed without breaking a delivery rule.
  */
 export async function renderOneTakeVoice({
-  language, workDir, segments, voiceId, personality, clipDuration, requiredNames, events = [],
-  synthesize, probeDuration, onPlan, matchedComparison,
+  language, workDir, segments, voiceId, personality, clipDuration, requiredNames,
+  synthesize, probeDuration, onPlan,
 }: {
   language: CommentaryLanguage;
   workDir: string;
@@ -299,13 +245,10 @@ export async function renderOneTakeVoice({
   personality: CommentaryPersonality;
   clipDuration: number;
   requiredNames: string[];
-  events?: SportEvent[];
   synthesize: (input: { voiceId: string; text: string; personality: CommentaryPersonality; language: CommentaryLanguage })
     => Promise<{ audio: Buffer; alignment: Alignment }>;
   probeDuration: (filePath: string) => Promise<number>;
   onPlan?: (details: Record<string, unknown>) => void;
-  /** A/B only: refuse unless every phrase survives at matching times. */
-  matchedComparison?: { toleranceSeconds?: number; onReport: (report: MatchedComparisonReport) => void };
 }): Promise<OneTakeTrack[] | null> {
   const ordered = [...segments].filter(segment => cleanText(segment.spokenText))
     .sort((a, b) => a.startSeconds - b.startSeconds);
@@ -328,20 +271,10 @@ export async function renderOneTakeVoice({
     onPlan?.({ outcome: "fallback", reason: "alignment_unmatched" });
     return null;
   }
-  const plan = planOneTakePieces({ timings, segments: ordered, takeDuration, clipDuration, requiredNames, events });
+  const plan = planOneTakePieces({ timings, segments: ordered, takeDuration, clipDuration, requiredNames });
   if (!plan) {
     onPlan?.({ outcome: "fallback", reason: "no_valid_placement", takeDuration });
     return null;
-  }
-  if (matchedComparison) {
-    const report = checkMatchedComparison({
-      plan, timings, segments: ordered, toleranceSeconds: matchedComparison.toleranceSeconds,
-    });
-    matchedComparison.onReport(report);
-    if (!report.matched) {
-      onPlan?.({ outcome: "not_a_matched_comparison", reasons: report.reasons, tempo: plan.tempo });
-      return null;
-    }
   }
 
   const tracks: OneTakeTrack[] = [];

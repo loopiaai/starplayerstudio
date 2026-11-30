@@ -74,48 +74,6 @@ function parseFrameRate(value?: string): number {
   return Number.isFinite(result) && result > 0 ? result : 25;
 }
 
-export async function extractFrames(
-  videoPath: string,
-  outputDir: string,
-): Promise<Array<{ path: string; timestampSeconds: number }>> {
-  await mkdir(outputDir, { recursive: true });
-  await execFileAsync(
-    "ffmpeg",
-    [
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      "-y",
-      "-i",
-      videoPath,
-      "-vf",
-      "fps=4,scale='min(960,iw)':-2",
-      "-q:v",
-      "6",
-      "-frames:v",
-      "120",
-      path.join(outputDir, "frame-%05d.jpg"),
-    ],
-    { timeout: 90_000, maxBuffer: 4 * 1024 * 1024 },
-  );
-
-  const names = (await readdir(outputDir))
-    .filter((name) => /^frame-\d{5}\.jpg$/.test(name))
-    .sort();
-
-  if (names.length === 0) {
-    throw new Error("No readable video frames were produced.");
-  }
-
-  return names.map((name) => {
-    const frameNumber = Number(name.match(/\d+/)?.[0] ?? "1");
-    return {
-      path: path.join(outputDir, name),
-      timestampSeconds: Math.max(0, (frameNumber - 1) / 4),
-    };
-  });
-}
-
 export async function probeAudioDuration(filePath: string): Promise<number> {
   const { stdout } = await execFileAsync(
     "ffprobe",
