@@ -23,7 +23,10 @@ import type {
 } from "@workspace/db";
 import type { CommentaryLanguage } from "./commentaryLanguage";
 import { resilientCall } from "./providerResilience";
-import { buildSharedTimeline, seePrompt, storySchema, type StoryResponse } from "./premiumTimeline";
+import {
+  applyGoalCheck, buildSharedTimeline, disputedGoals, goalCheckPrompt, goalCheckSchema, seePrompt, storySchema,
+  type StoryResponse,
+} from "./premiumTimeline";
 import { crowdKinds, scriptToSegments, writeCheckedScript, writerPrompt, type CrowdKind } from "./premiumWriter";
 import { logger } from "./logger";
 
@@ -114,6 +117,18 @@ export async function writeCommentaryFromVideo(input: {
     response: story, events: input.events, durationSeconds: input.durationSeconds,
     focusMode: input.focusMode, playerName: input.playerName, teamName: input.teamName,
   });
+  // Second look at any goal only one analysis saw: never miss a real goal,
+  // never announce a false one.
+  for (const goal of disputedGoals(timeline)) {
+    let verdict = null;
+    try {
+      verdict = goalCheckSchema.parse(await askGemini(goalCheckPrompt(goal.atSeconds), video, 0));
+    } catch (error) {
+      logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Goal second look unavailable; keeping goal");
+    }
+    applyGoalCheck(timeline, goal.id, verdict);
+    input.onReport?.({ stage: "goal-check", at: goal.atSeconds, verdict });
+  }
   input.onReport?.({ stage: "timeline", timeline });
   if (!timeline.moments.length) throw new Error("NO_VERIFIED_FOOTBALL_ACTION");
 

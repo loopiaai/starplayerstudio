@@ -41,6 +41,8 @@ export type TimelineMoment = {
   confidence: number;
   /** Must be called in the script, at its moment. */
   required: boolean;
+  /** For goals: which analyses saw it. One source only means it gets a second look. */
+  sources?: Array<"story" | "frames">;
 };
 
 export type SharedTimeline = {
@@ -109,7 +111,8 @@ export function buildSharedTimeline({
   const inClip = (t: number) => Number.isFinite(t) && t >= 0 && t < durationSeconds - 0.2;
   const moments: TimelineMoment[] = (response?.moments ?? [])
     .filter(m => inClip(m.atSeconds) && m.confidence >= 0.4)
-    .map(m => ({ ...m, id: "", required: false }));
+    .map(m => ({ ...m, id: "", required: false,
+      ...(m.kind === "goal" ? { sources: ["story" as const] } : {}) }));
 
   // Goals from the frame analysis that the story missed, or timed differently.
   for (const event of events.filter(isGoalEvent)) {
@@ -118,9 +121,11 @@ export function buildSharedTimeline({
     if (near) {
       near.atSeconds = event.timestampSeconds;
       near.confidence = Math.max(near.confidence, event.confidence);
+      near.sources = ["story", "frames"];
     } else {
       moments.push({ id: "", atSeconds: event.timestampSeconds, kind: "goal", description: event.description,
-        starInvolved: event.actorRole === "featured", importance: 3, confidence: event.confidence, required: false });
+        starInvolved: event.actorRole === "featured", importance: 3, confidence: event.confidence, required: false,
+        sources: ["frames"] });
     }
   }
   // Fall back to the frame analysis entirely if the video model gave nothing.
@@ -172,4 +177,53 @@ export function buildSharedTimeline({
     goalIds: goals.map(g => g.id),
     starMomentId,
   };
+}
+
+/** Goals only one analysis saw: these get a focused second look before anyone announces them. */
+export function disputedGoals(timeline: SharedTimeline): TimelineMoment[] {
+  return timeline.goalIds.map(id => timeline.moments.find(m => m.id === id)!)
+    .filter(goal => (goal.sources?.length ?? 2) < 2);
+}
+
+export function goalCheckPrompt(atSeconds: number): string {
+  return [
+    `Look closely at this football clip around ${atSeconds.toFixed(1)} seconds.`,
+    "Does the ball fully cross the goal line into the goal (a goal), or not (a save, a miss, off the post, or no shot)?",
+    "Only say it is a goal if you can see the ball go in.",
+    "Return JSON only: {\"goal\":true,\"atSeconds\":0.0,\"confidence\":0.0,\"whatHappened\":\"...\"}",
+  ].join("\n");
+}
+export const goalCheckSchema = z.object({
+  goal: z.boolean(),
+  atSeconds: z.number().finite().min(0),
+  confidence: z.number().min(0).max(1),
+  whatHappened: z.string().max(300).default(""),
+});
+
+/**
+ * Apply the second look. Confirmed: keep (with the refined time). Clearly
+ * not a goal: it becomes the shot/near miss it was, and is no longer called
+ * as a goal. A failed check (null) keeps the goal: missing a real goal is
+ * the worse failure for this product.
+ */
+export function applyGoalCheck(
+  timeline: SharedTimeline, goalId: string, verdict: z.infer<typeof goalCheckSchema> | null,
+): SharedTimeline {
+  if (!verdict) return timeline;
+  const goal = timeline.moments.find(m => m.id === goalId);
+  if (!goal) return timeline;
+  if (verdict.goal && verdict.confidence >= GOAL_CONFIDENCE) {
+    if (Math.abs(verdict.atSeconds - goal.atSeconds) <= 1.5) goal.atSeconds = verdict.atSeconds;
+    goal.sources = ["story", "frames"];
+    return timeline;
+  }
+  if (!verdict.goal && verdict.confidence >= GOAL_CONFIDENCE) {
+    goal.kind = "near_miss";
+    goal.importance = Math.min(goal.importance, 2);
+    if (verdict.whatHappened) goal.description = verdict.whatHappened;
+    goal.required = timeline.starMomentId === goal.id;
+    timeline.goalIds = timeline.goalIds.filter(id => id !== goalId);
+  }
+  // An unsure second look keeps the goal, for the same reason as a failed one.
+  return timeline;
 }

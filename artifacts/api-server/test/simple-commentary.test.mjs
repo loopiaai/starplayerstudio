@@ -23,7 +23,7 @@ await build({
 });
 const load = n => import(pathToFileURL(path.join(temp, `${n}.js`)));
 const { simpleCommentaryEnabled, placeLines, crowdCuesFromTracks, voiceDelivery } = await load("simpleCommentary");
-const { buildSharedTimeline } = await load("premiumTimeline");
+const { buildSharedTimeline, disputedGoals, applyGoalCheck } = await load("premiumTimeline");
 const { checkScript, scriptToSegments, writeCheckedScript, writerPrompt } = await load("premiumWriter");
 
 const moment = (atSeconds, kind, extra = {}) =>
@@ -204,4 +204,45 @@ test("a writer's swell can never cancel the goal roar; clashing cues are skipped
   assert.deepEqual(cues.map(c => c.kind), ["swell", "roar"]);
   assert.equal(cues[1].startSeconds, 17.5);
   assert(cues[1].gain > cues[0].gain);
+});
+
+// ---------- SECOND LOOK at goals only one analysis saw
+
+test("a goal both analyses saw is not questioned", () => {
+  const t = timelineFor([moment(17.9, "goal")], {
+    events: [{ kind: "goal", timestampSeconds: 17.5, description: "in", confidence: 0.85 }] });
+  assert.deepEqual(disputedGoals(t), []);
+});
+
+test("a goal only one analysis saw gets a second look", () => {
+  const t = timelineFor([moment(3, "pass")], {
+    events: [{ kind: "goal", timestampSeconds: 17.5, description: "in", confidence: 0.85 }] });
+  assert.equal(disputedGoals(t).length, 1);
+});
+
+test("second look says it went in: the goal is called, at the confirmed time", () => {
+  const t = timelineFor([moment(3, "pass")], {
+    events: [{ kind: "goal", timestampSeconds: 17.5, description: "in", confidence: 0.85 }] });
+  const id = t.goalIds[0];
+  applyGoalCheck(t, id, { goal: true, atSeconds: 17.7, confidence: 0.9, whatHappened: "" });
+  assert.deepEqual(t.goalIds, [id]);
+  assert.equal(t.moments.find(m => m.id === id).atSeconds, 17.7);
+});
+
+test("second look says it did not go in: no goal is announced, the near miss remains", () => {
+  const t = timelineFor([moment(3, "pass"), moment(12, "goal", { confidence: 0.75 })]);
+  const id = t.goalIds[0];
+  applyGoalCheck(t, id, { goal: false, atSeconds: 12, confidence: 0.9, whatHappened: "Saved by the keeper's fingertips" });
+  assert.deepEqual(t.goalIds, []);
+  assert.equal(t.moments.find(m => m.id === id).kind, "near_miss");
+  const issues = checkScript({ lines: [line(0.3, "Rangers, here's Mandy"), line(12, "GOAL! Mandy!", "peak")], crowd: [] }, t, 20, "en");
+  assert(issues.some(i => /no confirmed goal/.test(i)), "a false goal call is now caught");
+});
+
+test("second look unavailable or unsure: the goal is kept (never miss a real goal)", () => {
+  const t = timelineFor([moment(12, "goal", { confidence: 0.75 })]);
+  const id = t.goalIds[0];
+  applyGoalCheck(t, id, null);
+  applyGoalCheck(t, id, { goal: false, atSeconds: 12, confidence: 0.4, whatHappened: "" });
+  assert.deepEqual(t.goalIds, [id]);
 });
