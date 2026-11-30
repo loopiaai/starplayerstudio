@@ -3,7 +3,7 @@
  *
  * Runs after payment:
  *   SEE     Gemini watches the clip with what the customer told us
- *           (premiumTimeline.ts). Not football → automatic refund.
+ *           (premiumTimeline.ts). Not football → no commentary (no refund).
  *   WRITE   Claude writes one connected script from that timeline
  *           (premiumWriter.ts).
  *   VOICE   ElevenLabs performs it in one take; real word timings put each
@@ -33,6 +33,7 @@ import {
   type Alignment, type OneTakeTrack,
 } from "./oneTakeVoice";
 import { goalCry } from "./goalPerformance";
+import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import { getCommentaryVoicePerformance, voicePace } from "./voiceCatalogue";
 import { listenPrompt, listenSchema, listenVerdict, mustCallsFrom, reviewCopy } from "./premiumListen";
 import { logger } from "./logger";
@@ -103,7 +104,7 @@ type Report = (report: Record<string, unknown>) => void;
 
 // -------------------------------------------------------------------- SEE
 
-/** Gemini watches the clip. Returns the timeline as job events. Not football → NOT_FOOTBALL_REFUND. */
+/** Gemini watches the clip. Returns the timeline as job events. Not football → NOT_FOOTBALL (no commentary, no refund). */
 export async function seeClip(input: Subject & {
   videoPath: string; workDir: string; durationSeconds: number; onReport?: Report;
 }): Promise<SportEvent[]> {
@@ -113,7 +114,7 @@ export async function seeClip(input: Subject & {
     playerName: input.playerName, teamName: input.teamName, playerRole: input.playerRole ?? null,
     playerCue: input.playerCue ?? null, focusNote: input.focusNote ?? null,
   }), video));
-  if (!response.isFootball || !response.moments.length) throw new Error("NOT_FOOTBALL_REFUND");
+  if (!response.isFootball || !response.moments.length) throw new Error("NOT_FOOTBALL");
   let { timeline, unsureGoalTimes } = buildTimeline({
     response, durationSeconds: input.durationSeconds, focusMode: input.focusMode,
     playerName: input.playerName, teamName: input.teamName,
@@ -175,8 +176,14 @@ export function voiceDelivery(delivery: string): string {
 export type VoicedTrack = OneTakeTrack;
 
 /** Every essential call heard on its moment: the goal WORD within its window, other calls on their moment. */
-export function essentialProblems(segments: CommentarySegment[], tracks: VoicedTrack[]): string[] {
+export function essentialProblems(segments: CommentarySegment[], tracks: VoicedTrack[], names: string[] = []): string[] {
   const problems: string[] = [];
+  // Supplied names must survive placement, not just appear in the script.
+  for (const name of names) {
+    if (!tracks.some(t => mentionsName(t.segment.spokenText, name))) {
+      problems.push(`The name ${JSON.stringify(name)} is not in any line that fits; bring it into a line that does (the build-up, the moment or the goal call).`);
+    }
+  }
   for (const segment of segments.filter(isRequired)) {
     const call = mustCall(segment)!;
     const track = tracks.find(t => t.segment.delivery === segment.delivery);
@@ -251,7 +258,7 @@ export type Synthesize = (input: {
 /** Line by line with word timings: the third and last generation. */
 async function voiceLineByLine({
   segments, clipDuration, workDir, voiceId, personality, language, synthesize, probeDuration, changeTempo,
-  measureLoudness, generation, onSilent,
+  measureLoudness, generation, onSilent, onMeasured,
 }: {
   segments: CommentarySegment[]; clipDuration: number; workDir: string; voiceId: string;
   personality: CommentaryPersonality; language: CommentaryLanguage; synthesize: Synthesize;
@@ -260,6 +267,8 @@ async function voiceLineByLine({
   measureLoudness: (filePath: string) => Promise<number>;
   generation: number;
   onSilent: (line: string, maxVolumeDb: number) => void;
+  /** Every recorded line's real duration, reported even if placement then fails. */
+  onMeasured: (lines: Array<{ segment: CommentarySegment; seconds: number }>) => void;
 }): Promise<VoicedTrack[]> {
   const { goalCallStyle } = getCommentaryVoicePerformance(voiceId);
   const measured: Array<MeasuredLine & { maxVolumeDb: number }> = [];
@@ -280,6 +289,7 @@ async function voiceLineByLine({
       speechOffset: timing?.speechStart ?? 0,
       ...(timing?.goalWordOffset !== undefined ? { goalWordOffset: timing.speechStart + timing.goalWordOffset } : {}) });
   }
+  onMeasured(measured.map(m => ({ segment: m.segment, seconds: m.duration })));
   const tracks: VoicedTrack[] = [];
   for (const { index, startSeconds, tempo } of placeLines(measured, clipDuration)) {
     const m = measured[index];
@@ -325,8 +335,10 @@ export async function performCommentary(input: Subject & {
 }): Promise<{ tracks: VoicedTrack[]; segments: CommentarySegment[] }> {
   let segments = input.segments;
   const pace = voicePace(input.voiceId, input.language);
+  const names = suppliedNames(input.playerName, input.teamName);
   const voice = async (generation: number) => {
     const silent: Array<{ line: string; maxVolumeDb: number }> = [];
+    let measured: Array<{ segment: CommentarySegment; seconds: number }> = [];
     let tracks: VoicedTrack[] | null;
     let method: string = "line-by-line";
     const details: Record<string, unknown> = {};
@@ -335,20 +347,22 @@ export async function performCommentary(input: Subject & {
       tracks = await input.oneTake(segments, d => Object.assign(details, d));
     } else {
       tracks = await voiceLineByLine({ ...input, segments, generation,
-        onSilent: (line, maxVolumeDb) => silent.push({ line, maxVolumeDb }) })
+        onSilent: (line, maxVolumeDb) => silent.push({ line, maxVolumeDb }),
+        onMeasured: lines => { measured = lines; } })
         .catch((error: unknown) => {
           if (error instanceof Error && error.message === "PREMIUM_REQUIRED_CALL_DOES_NOT_FIT") return null;
           throw error;
         });
     }
-    const problems = tracks ? essentialProblems(segments, tracks)
+    const problems = tracks ? essentialProblems(segments, tracks, names)
       : [`The essential calls could not be placed on their moments (${String(details.reason ?? "did not fit")}).`];
     const omitted = segments.filter(s => !(tracks ?? []).some(t => t.segment.delivery === s.delivery &&
       t.segment.spokenText === s.spokenText)).map(s => s.spokenText);
     input.onReport?.({ stage: "voice", generation, method, voicePaceWordsPerSecond: pace,
       planned: segments.length, audible: tracks?.length ?? 0, omitted, silent, problems,
       ...(method === "one-take" ? { oneTake: details } : {}) });
-    return { tracks, problems, omitted };
+    if (!measured.length && tracks) measured = tracks.map(t => ({ segment: t.segment, seconds: t.segment.targetDurationSeconds }));
+    return { tracks, problems, omitted, measured };
   };
 
   const first = await voice(1);
@@ -358,7 +372,15 @@ export async function performCommentary(input: Subject & {
     const notes = [
       ...first.problems,
       `This voice speaks at about ${pace} words per second (an estimate from its own recordings; the measured times below are what really happened).`,
-      ...(first.tracks ?? []).map(t => `Measured: "${t.segment.spokenText}" took ${t.segment.targetDurationSeconds.toFixed(2)}s.`),
+      // Real recorded durations against the real time each line has (kept even when placement failed).
+      ...first.measured.map(({ segment, seconds }) => {
+        const index = segments.findIndex(s => s.delivery === segment.delivery && s.spokenText === segment.spokenText);
+        const nextStart = segments[index + 1]?.startSeconds ?? input.clipDuration;
+        const call = mustCall(segment);
+        const from = call?.kind === "goal" ? call.at : segment.startSeconds;
+        const available = Math.max(0, Math.min(nextStart, input.clipDuration - 0.05) - from);
+        return `Measured: "${segment.spokenText}" took ${seconds.toFixed(2)}s when spoken; it has ${available.toFixed(2)}s available${index + 1 >= segments.length ? " before the clip ends" : " before the next line"}.`;
+      }),
     ];
     try {
       segments = await input.rewrite(segments, notes);
@@ -442,12 +464,12 @@ export function crowdCuesFromTracks(
  * was unavailable (logged; a provider outage does not fail a paid clip).
  */
 export async function listenToFinishedClip(
-  videoPath: string, workDir: string, segments: CommentarySegment[],
+  videoPath: string, workDir: string, segments: CommentarySegment[], names: string[] = [],
 ): Promise<{ pass: boolean; problems: string[]; transcript: string } | null> {
   try {
     const calls = mustCallsFrom(segments);
-    const result = listenSchema.parse(await askGemini(listenPrompt(calls), await reviewCopy(videoPath, workDir)));
-    return { ...listenVerdict(result, calls), transcript: result.transcript };
+    const result = listenSchema.parse(await askGemini(listenPrompt(calls, names), await reviewCopy(videoPath, workDir)));
+    return { ...listenVerdict(result, calls, names), transcript: result.transcript };
   } catch (error) {
     logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Final check unavailable");
     return null;

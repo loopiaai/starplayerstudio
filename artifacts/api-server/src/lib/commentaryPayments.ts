@@ -246,24 +246,3 @@ export async function queueVerifiedPaidCommentaryJobs(): Promise<void> {
     }
   }
 }
-
-/**
- * Full automatic refund for a paid clip that turned out to have no football
- * in it. Idempotent per job (Stripe idempotency key). The job is marked
- * unpaid afterwards, so a "free retry" cannot generate it without payment.
- */
-export async function refundCommentaryJob(jobId: string): Promise<void> {
-  const { rows } = await pool.query<{ stripe_payment_intent_id: string | null }>(
-    "SELECT stripe_payment_intent_id FROM commentary_jobs WHERE id = $1",
-    [jobId],
-  );
-  const paymentIntent = rows[0]?.stripe_payment_intent_id;
-  if (!paymentIntent) throw new Error("REFUND_NO_PAYMENT_INTENT");
-  const stripe = await getUncachableStripeClient();
-  await stripe.refunds.create(
-    { payment_intent: paymentIntent, reason: "requested_by_customer", metadata: { jobId, cause: "no_football_in_clip" } },
-    { idempotencyKey: `star-player-refund-${jobId}` },
-  );
-  await pool.query("UPDATE commentary_jobs SET paid_at = NULL, updated_at = NOW() WHERE id = $1", [jobId]);
-  logger.info({ jobId }, "Refunded clip with no football");
-}
