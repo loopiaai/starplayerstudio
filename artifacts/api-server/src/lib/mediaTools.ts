@@ -166,7 +166,6 @@ export async function mixNarrationIntoVideo({
   audioTracks,
   outputPath,
   durationSeconds,
-  hasAudio,
   ambiencePath,
   reactionTracks,
 }: {
@@ -174,7 +173,6 @@ export async function mixNarrationIntoVideo({
   audioTracks: Array<{ path: string; startSeconds: number }>;
   outputPath: string;
   durationSeconds: number;
-  hasAudio: boolean;
   ambiencePath: string;
   reactionTracks: Array<{ path: string; startSeconds: number; gain?: number; durationSeconds?: number }>;
 }): Promise<void> {
@@ -193,21 +191,12 @@ export async function mixNarrationIntoVideo({
     voiceGainsDb.push(Math.max(-12, Math.min(12, -18 - Number(match[1]))));
   }
   const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", videoPath];
-  if (!hasAudio) {
-    args.push(
-      "-f",
-      "lavfi",
-      "-t",
-      String(durationSeconds),
-      "-i",
-      "anullsrc=channel_layout=stereo:sample_rate=44100",
-    );
-  }
 
-  const firstVoiceInput = hasAudio ? 1 : 2;
-  const ambienceInput = firstVoiceInput;
+  // The source contributes video only. Its uncontrolled recording audio is
+  // intentionally omitted from the delivered soundtrack.
+  const ambienceInput = 1;
   args.push("-stream_loop", "-1", "-i", ambiencePath);
-  const firstReactionInput = ambienceInput + 1;
+  const firstReactionInput = 2;
   for (const reaction of reactionTracks) {
     // A short source roar may need to sustain through a longer celebration.
     // Each cue is explicitly trimmed/faded below, so looping cannot outlive it.
@@ -218,11 +207,6 @@ export async function mixNarrationIntoVideo({
   }
 
   const filters: string[] = [];
-  if (hasAudio) {
-    filters.push(`[0:a]volume=0.28,apad=whole_dur=${durationSeconds}[original]`);
-  } else {
-    filters.push("[1:a]anull[original]");
-  }
 
   const firstVoiceInputAfterReactions = firstReactionInput + reactionTracks.length;
   const voiceLabels: string[] = [];
@@ -250,7 +234,7 @@ export async function mixNarrationIntoVideo({
   filters.push("[crowdfloor]volume=0.5[crowdbase]");
   filters.push("[duckedcrowd]volume=0.5[crowdduck]");
 
-  const mixInputs = ["[original]", "[crowdbase]", "[crowdduck]", "[voice]"];
+  const mixInputs = ["[crowdbase]", "[crowdduck]", "[voice]"];
   const reactionLabels: string[] = [];
   reactionTracks.forEach((track, index) => {
     const inputIndex = firstReactionInput + index;

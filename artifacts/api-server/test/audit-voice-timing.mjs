@@ -94,7 +94,7 @@ async function worker() {
         if (duration === 10) {
           const outputPath = path.join(workDir, "mixed.mp4");
           await mixNarrationIntoVideo({
-            videoPath: source, audioTracks: tracks, outputPath, durationSeconds: 10, hasAudio: false,
+            videoPath: source, audioTracks: tracks, outputPath, durationSeconds: 10,
             ambiencePath: path.join(root, "assets/audio/stadium-crowd-loop.mp3"), reactionTracks: [],
           });
           const metadata = await probeVideo(outputPath);

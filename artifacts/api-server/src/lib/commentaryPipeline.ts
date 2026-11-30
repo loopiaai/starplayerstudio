@@ -535,7 +535,6 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         audioTracks,
         outputPath: mixedVideoPath,
         durationSeconds: loaded.upload.durationSeconds,
-        hasAudio: (await probeVideo(sourcePath)).hasAudio,
         ambiencePath: serverAudioAssetPath("stadiumCrowdLoop"),
         reactionTracks: (() => {
           // Premium: the crowd follows the commentator's own cues.

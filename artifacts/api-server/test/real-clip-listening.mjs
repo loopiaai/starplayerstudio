@@ -143,7 +143,7 @@ if (process.argv.includes("--generate")) {
   if (!(await exists(outputPath))) {
     await runtime.mixNarrationIntoVideo({
       videoPath: sourcePath, audioTracks: tracks, outputPath,
-      durationSeconds: metadata.durationSeconds, hasAudio: metadata.hasAudio,
+      durationSeconds: metadata.durationSeconds,
       ambiencePath: path.join(root, "assets/audio/stadium-crowd-loop.mp3"),
       reactionTracks: cues.map(cue => ({ ...cue, path: path.join(root, "assets/audio/crowd-reaction.mp3") })),
     });
@@ -202,7 +202,7 @@ if (process.argv.includes("--simple")) {
   if (!(await exists(outputPath))) {
     await runtime.mixNarrationIntoVideo({
       videoPath: sourcePath, audioTracks: tracks, outputPath,
-      durationSeconds: metadata.durationSeconds, hasAudio: metadata.hasAudio,
+      durationSeconds: metadata.durationSeconds,
       ambiencePath: path.join(root, "assets/audio/stadium-crowd-loop.mp3"),
       reactionTracks: cues.map(cue => ({ ...cue, path: runtime.crowdSoundPath(cue.kind) })),
     });

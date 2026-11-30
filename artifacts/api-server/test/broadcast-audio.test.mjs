@@ -88,12 +88,13 @@ for (const hasAudio of [true, false]) {
     const voice = path.join(temp, "voice.wav");
     const output = path.join(temp, `mix-${hasAudio}.mp4`);
     ffmpeg(["-f", "lavfi", "-i", "color=s=96x96:r=25:d=23",
-      ...(hasAudio ? ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"] : []),
+      ...(hasAudio ? ["-f", "lavfi", "-i", "sine=f=1500:d=23:sample_rate=44100",
+        "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac"] : []),
       "-t", "23", "-c:v", "libx264", "-pix_fmt", "yuv420p", source]);
     ffmpeg(["-f", "lavfi", "-i", "sine=f=600:d=2", voice]);
     await mixNarrationIntoVideo({
       videoPath: source, audioTracks: [{ path: voice, startSeconds: 8 }],
-      outputPath: output, durationSeconds: 23, hasAudio,
+      outputPath: output, durationSeconds: 23,
       ambiencePath: path.join(root, "assets/audio/stadium-crowd-loop.mp3"),
       reactionTracks: [{ path: path.join(root, "assets/audio/crowd-reaction.mp3"), startSeconds: 14 }],
     });
@@ -111,6 +112,53 @@ for (const hasAudio of [true, false]) {
   });
 }
 
+test("source audio is muted while generated commentary and ambience remain audible", async () => {
+  const source = path.join(temp, "muted-source.mp4");
+  const voice = path.join(temp, "muted-voice.wav");
+  const ambience = path.join(temp, "muted-ambience.wav");
+  const output = path.join(temp, "muted-output.mp4");
+  ffmpeg(["-f", "lavfi", "-i", "color=s=96x96:r=25:d=6",
+    "-f", "lavfi", "-i", "sine=f=1500:d=6:sample_rate=44100",
+    "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-t", "6", source]);
+  ffmpeg(["-f", "lavfi", "-i", "sine=f=600:d=1", voice]);
+  ffmpeg(["-f", "lavfi", "-i", "sine=f=100:d=6", ambience]);
+  await mixNarrationIntoVideo({
+    videoPath: source,
+    audioTracks: [{ path: voice, startSeconds: 2.5 }],
+    outputPath: output,
+    durationSeconds: 6,
+    ambiencePath: ambience,
+    reactionTracks: [],
+  });
+
+  const amplitudeAt = (file, start, frequency) => {
+    const pcm = ffmpeg(["-ss", String(start), "-i", file, "-t", "0.3",
+      "-vn", "-ac", "1", "-ar", "8000", "-f", "f32le", "pipe:1"]);
+    const samples = pcm.length / 4;
+    let sin = 0, cos = 0;
+    for (let index = 0; index < samples; index++) {
+      const angle = 2 * Math.PI * frequency * index / 8000;
+      const value = pcm.readFloatLE(index * 4);
+      sin += value * Math.sin(angle);
+      cos += value * Math.cos(angle);
+    }
+    return 2 * Math.hypot(sin, cos) / samples;
+  };
+
+  const sourceTone = amplitudeAt(source, 0.5, 1500);
+  const outputSourceTone = amplitudeAt(output, 0.5, 1500);
+  assert(sourceTone > 0.05, `test source should contain the original tone: ${sourceTone}`);
+  assert(outputSourceTone < sourceTone * 0.1,
+    `source-audio tone leaked into output: ${outputSourceTone} vs ${sourceTone}`);
+  assert(amplitudeAt(output, 0.5, 100) > 0.01, "generated crowd ambience disappeared");
+  assert(amplitudeAt(output, 2.75, 600) > 0.01, "commentary disappeared");
+  const metadata = await probeVideo(output);
+  assert(metadata.hasAudio, "rendered output should keep its new soundtrack");
+  assert.equal(metadata.width, 96, "rendered video picture should remain present");
+  assert.equal(metadata.height, 96, "rendered video picture should remain present");
+});
+
 test("a sustained goal roar ducks beneath commentary and returns after the call", async () => {
   const source = path.join(temp, "duck-source.mp4");
   const voice = path.join(temp, "duck-voice.wav");
@@ -124,7 +172,7 @@ test("a sustained goal roar ducks beneath commentary and returns after the call"
   ffmpeg(["-f", "lavfi", "-i", "sine=f=1000:d=4", reaction]);
   await mixNarrationIntoVideo({
     videoPath: source, audioTracks: [{ path: voice, startSeconds: 2.5 }],
-    outputPath: output, durationSeconds: 7, hasAudio: false, ambiencePath: crowd,
+    outputPath: output, durationSeconds: 7, ambiencePath: crowd,
     reactionTracks: [{ path: reaction, startSeconds: 0, gain: 0.8, durationSeconds: 6.5 }],
   });
   // Separate the roar's 1 kHz tone from the voice (600 Hz) and bed (100 Hz).
