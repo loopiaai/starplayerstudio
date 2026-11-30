@@ -93,7 +93,7 @@ const goalExclamation: Record<CommentaryLanguage, RegExp> = {
   en: /\bgo+a+l+\s*!/i,
   es: /\bgo+l+\s*!/i,
   "pt-BR": /\bgo+l+\s*!/i,
-  ar: /(?<![\p{L}\p{M}])(?:ه+د+ف+|[جق]و+ل+)\s*!/u,
+  ar: /(?<![\p{L}\p{M}])(?:ه+د+ف+|[جقغ]و+ل+)\s*!/u,
 };
 const isGoalCall = (text: string, language: CommentaryLanguage) =>
   hasCelebratoryGoalCall(text, language) || goalExclamation[language].test(text);
