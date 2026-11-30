@@ -21,4 +21,7 @@ description: Rules that keep the commentary pipeline from failing on line length
   **Why:** user feedback on the first finished clip; don't regress to multilingual_v2 or remove the crowd bed.
 - Crowd reaction stings fire only on exact verified event kinds (shot, save, goal, overhead kick) with high confidence — never from description text.
   **Why:** avoids fake "goal" roars over non-goals.
+- Mute the uploaded video's original audio in the delivered render; keep the AI commentary, continuous generated stadium bed and timed crowd reactions.
+  **Why:** the user confirmed that irrelevant on-location chatter and shouting distract from the paid commentary-and-crowd experience.
+  **How to apply:** Remove only the source audio from the output mix. Keep the uploaded source/video available for analysis and picture; do not remove the designed commentary or crowd soundtrack.
 - Express sendFile 404s on paths under the hidden `.data/` folder unless `dotfiles: "allow"` is set.
