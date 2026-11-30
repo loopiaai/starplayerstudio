@@ -5,6 +5,12 @@ description: User-specified name and audience for the football commentary produc
 
 The product is called **Star Player Studio**. Its intended public domain is **starplayer.studio**. Adults/parents are the only users and account operators; children may appear in uploaded clips but do not use the app directly.
 
+The initial launch market is the UK, with an intended worldwide audience.
+
+**Why:** The user specified a global product ambition, “starting in the UK.”
+
+**How to apply:** Distinguish evidence for the initial UK launch from claims about worldwide quality or capacity; do not treat pilot passes as proof of service at millions-user scale.
+
 The user expects about 99% of clip uploads to happen on mobile. Prioritize a mobile-first upload flow.
 
 The user wants viewers to hear the commentary and crowd ambience; do not add captions as a default feature.

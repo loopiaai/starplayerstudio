@@ -612,3 +612,31 @@ mtime_ms = 1796047831786
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/74523ee1-9dd1-4ace-a3c4-c008c85fefe5/3904b82b-5a91-40e9-b18c-850e72477d6a"
 storage_version_token = "1796047890733160"
 content_type = "text/plain"
+
+[[outputs]]
+id = "nGgkyi3k84BeWbaD0HG5-"
+uri = "file://generated-artifacts/release-e2e/render/release-e2e-sami-ar-2026-11-30T14-21-45-698Z-9afbfab5-bf36-4a04-a738-fb9d73cdf598-1483a00c-d993-441a-99ff-e5c94ef69a0a.mp4"
+type = "video"
+title = "Sami — actual Shotstack-rendered output"
+description = "The exact downloaded Shotstack MP4. Production final check passed, including Arabic goal commentary and Real Madrid heard. This is not a local replacement render."
+logical_id = "a11ec15c-267a-4a15-a876-d282e6523fcc"
+content_hash = "sha256:6237fbdfd362af0aca5d54d65d791ff4e7e5bc7f01cd58e34982ca7961bad4ee"
+size = 42183102
+mtime_ms = 1796048597781
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/a11ec15c-267a-4a15-a876-d282e6523fcc/b2e288bc-7c7e-4b4d-8621-af4d89016ea8"
+storage_version_token = "1796049266976807"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "2Rcd4Hx6XK9mudxhrc_fY"
+uri = "file://generated-artifacts/release-e2e/release-review.txt"
+type = "text"
+title = "Two-reviewer release verification report"
+description = "Real rendered-file check passed; full payment-to-download journey remains blocked because Preview uses live Stripe. Includes evidence, limitations and the preserved conflicting auxiliary AI review."
+logical_id = "392bca5b-b176-4754-97a3-605b615e628f"
+content_hash = "sha256:fff30c20af382a4ed15e9add9bca2c28ded1b2e358f7875efc83c918ec331005"
+size = 5587
+mtime_ms = 1796049151677
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/392bca5b-b176-4754-97a3-605b615e628f/13174ec7-907a-4da7-85d4-be6712e8781d"
+storage_version_token = "1796049268277523"
+content_type = "text/plain"
