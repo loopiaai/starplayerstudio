@@ -8,9 +8,10 @@
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --generate
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --review
  *
- * SIMPLE MODE sample (after --prepare): the AI watches the clip, writes the
- * commentary, ElevenLabs voices it, crowd underneath. Saves the exact script.
+ * PREMIUM sample (after --prepare): the exact customer pipeline (line by line).
  * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --simple
+ * Comparison only (never customers): the repaired one-take path, in a separate folder.
+ * node test/real-clip-listening.mjs --live --out generated-artifacts/<run> --simple --one-take
  */
 import assert from "node:assert/strict";
 import { build } from "esbuild";
@@ -42,7 +43,7 @@ export { analyzeFootballFrames, generateCommentarySegments, listAvailableVoices 
 export { makeAudioTracks } from './src/lib/commentaryPipeline.ts';
 export { commentaryEvents } from './src/lib/commentaryPipeline.ts';
 export { suppliedNames, mentionsName } from './src/lib/commentaryPersonalisation.ts';
-export { mixNarrationIntoVideo, extractFrames, probeVideo, probeAudioDuration, changeAudioTempo } from './src/lib/mediaTools.ts';
+export { mixNarrationIntoVideo, extractFrames, probeVideo, probeAudioDuration, changeAudioTempo, measureMaxVolumeDb } from './src/lib/mediaTools.ts';
 export { planCrowdReactionCues } from './src/lib/broadcastAudio.ts';
 export { seeClip, writeCommentary, performCommentary, rewriteForTiming, crowdCuesFromTracks, goalTimesFromEvents, listenToFinishedClip } from './src/lib/simpleCommentary.ts';
 export { renderOneTakeVoice } from './src/lib/oneTakeVoice.ts';
@@ -175,11 +176,14 @@ if (process.argv.includes("--simple")) {
     ...subject, segments, events, clipDuration: metadata.durationSeconds, workDir: simpleDir,
     voiceId: input.voiceId, personality: input.personality, language: input.language,
     synthesize: runtime.generateSpeechWithTimestamps,
+    voicePath: process.argv.includes("--one-take") ? "one-take" : "line-by-line",
+    measureLoudness: runtime.measureMaxVolumeDb,
     oneTake: (segs, onPlan) => runtime.renderOneTakeVoice({
       language: input.language, workDir: simpleDir, segments: segs, voiceId: input.voiceId,
       personality: input.personality, clipDuration: metadata.durationSeconds,
       requiredNames: runtime.suppliedNames(input.subject.playerName, input.subject.teamName),
-      synthesize: runtime.generateSpeechWithTimestamps, probeDuration: runtime.probeAudioDuration, onPlan }),
+      synthesize: runtime.generateSpeechWithTimestamps, probeDuration: runtime.probeAudioDuration,
+      measureLoudness: runtime.measureMaxVolumeDb, onPlan }),
     rewrite: (previous, notes) => runtime.rewriteForTiming({ ...subject, previous, notes, events,
       durationSeconds: metadata.durationSeconds, personality: input.personality, language: input.language,
       voiceId: input.voiceId, onReport }),
@@ -201,11 +205,18 @@ if (process.argv.includes("--simple")) {
   const finalSegments = tracks.map(t => t.segment);
   const listen = await stage("simple-listen", () => runtime.listenToFinishedClip(outputPath, simpleDir, finalSegments));
   await save("simple-report", reports);
+  const voiceReports = reports.filter(r => r.stage === "voice");
+  const audible = [];
+  for (const t of tracks) audible.push({ at: t.startSeconds, goalWordAt: t.goalWordAt ?? null, text: t.segment.spokenText,
+    essential: /must=/.test(t.segment.delivery), maxVolumeDb: await runtime.measureMaxVolumeDb(t.path) });
   await save("simple-result", {
     outputPath: path.relative(workspace, outputPath),
+    voiceMethod: voiceReports.at(-1)?.method ?? "unknown",
+    // Three separate states, never mixed:
+    plannedSpeech: segments.map(s => ({ at: s.startSeconds, text: s.spokenText, essential: /must=/.test(s.delivery) })),
+    audibleAudio: audible,
     finalCheck: listen,
-    spoken: tracks.map(t => ({ at: t.startSeconds, goalWordAt: t.goalWordAt ?? null, text: t.segment.spokenText,
-      essential: /must=/.test(t.segment.delivery) })),
+    spoken: audible,
     leftOut: segments.filter(s => !tracks.some(t => t.segment.delivery === s.delivery && t.segment.spokenText === s.spokenText)).map(s => s.spokenText),
     crowd: cues,
   });

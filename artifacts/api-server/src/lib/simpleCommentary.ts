@@ -27,13 +27,13 @@ import {
   applyGoalCheck, buildTimeline, confirmedGoalTimes, goalCheckPrompt, goalCheckSchema, seePrompt, storySchema,
   timelineFromEvents, timelineToEvents, type SharedTimeline,
 } from "./premiumTimeline";
-import { crowdKinds, scriptToSegments, wordsPerSecond, writeCheckedScript, type CrowdKind } from "./premiumWriter";
+import { crowdKinds, scriptToSegments, writeCheckedScript, type CrowdKind } from "./premiumWriter";
 import {
-  buildOneTakeScript, GOAL_WORD_LEAD, GOAL_WORD_WINDOW, locatePhrases, mustCall,
+  buildOneTakeScript, GOAL_WORD_LEAD, GOAL_WORD_WINDOW, locatePhrases, mustCall, SILENT_DB,
   type Alignment, type OneTakeTrack,
 } from "./oneTakeVoice";
 import { goalCry } from "./goalPerformance";
-import { getCommentaryVoicePerformance } from "./voiceCatalogue";
+import { getCommentaryVoicePerformance, voicePace } from "./voiceCatalogue";
 import { listenPrompt, listenSchema, listenVerdict, mustCallsFrom, reviewCopy } from "./premiumListen";
 import { logger } from "./logger";
 
@@ -251,22 +251,32 @@ export type Synthesize = (input: {
 /** Line by line with word timings: the third and last generation. */
 async function voiceLineByLine({
   segments, clipDuration, workDir, voiceId, personality, language, synthesize, probeDuration, changeTempo,
+  measureLoudness, generation, onSilent,
 }: {
   segments: CommentarySegment[]; clipDuration: number; workDir: string; voiceId: string;
   personality: CommentaryPersonality; language: CommentaryLanguage; synthesize: Synthesize;
   probeDuration: (filePath: string) => Promise<number>;
   changeTempo: (input: string, output: string, factor: number) => Promise<void>;
+  measureLoudness: (filePath: string) => Promise<number>;
+  generation: number;
+  onSilent: (line: string, maxVolumeDb: number) => void;
 }): Promise<VoicedTrack[]> {
   const { goalCallStyle } = getCommentaryVoicePerformance(voiceId);
-  const measured: MeasuredLine[] = [];
+  const measured: Array<MeasuredLine & { maxVolumeDb: number }> = [];
   for (const [index, segment] of segments.entries()) {
     const { text, phrases } = buildOneTakeScript([segment], personality, goalCallStyle);
     const { audio, alignment } = await synthesize({ voiceId, text, personality, language });
-    const filePath = path.join(workDir, `premium-line-${index}.mp3`);
+    const filePath = path.join(workDir, `premium-g${generation}-line-${index}.mp3`);
     await writeFile(filePath, audio);
+    // Silence guard: a recording that is not audible is never placed as speech.
+    const maxVolumeDb = await measureLoudness(filePath);
+    if (!(maxVolumeDb > SILENT_DB)) {
+      onSilent(segment.spokenText, maxVolumeDb);
+      continue;
+    }
     const goalWord = mustCall(segment)?.kind === "goal" ? goalCry(phrases[0], language) : undefined;
     const timing = locatePhrases(alignment, phrases, [goalWord])?.[0];
-    measured.push({ segment, path: filePath, duration: await probeDuration(filePath),
+    measured.push({ segment, path: filePath, duration: await probeDuration(filePath), maxVolumeDb,
       speechOffset: timing?.speechStart ?? 0,
       ...(timing?.goalWordOffset !== undefined ? { goalWordOffset: timing.speechStart + timing.goalWordOffset } : {}) });
   }
@@ -274,12 +284,15 @@ async function voiceLineByLine({
   for (const { index, startSeconds, tempo } of placeLines(measured, clipDuration)) {
     const m = measured[index];
     let trackPath = m.path;
+    let maxVolumeDb = m.maxVolumeDb;
     if (tempo > 1.001) {
-      trackPath = path.join(workDir, `premium-line-${index}-fit.mp3`);
+      trackPath = path.join(workDir, `premium-g${generation}-line-${index}-fit.mp3`);
       await changeTempo(m.path, trackPath, tempo);
+      maxVolumeDb = await measureLoudness(trackPath);
+      if (!(maxVolumeDb > SILENT_DB)) { onSilent(m.segment.spokenText, maxVolumeDb); continue; }
     }
     tracks.push({
-      path: trackPath, startSeconds,
+      path: trackPath, startSeconds, maxVolumeDb,
       speechAt: startSeconds + m.speechOffset / tempo,
       ...(m.goalWordOffset !== undefined ? { goalWordAt: startSeconds + m.goalWordOffset / tempo } : {}),
       segment: { ...m.segment, startSeconds, targetDurationSeconds: await probeDuration(trackPath) },
@@ -289,65 +302,75 @@ async function voiceLineByLine({
 }
 
 /**
- * At most 3 voice generations per attempt:
- *   1. one continuous take — accepted if every line fits and every essential call is on its moment;
- *   2. otherwise Claude rewrites once with the measured timings, and the new script is taken again;
- *   3. otherwise line by line with essential lines locked.
- * If the essential calls still are not on their moments, the clip is not delivered.
+ * Customer path (locked): line by line, the path that produced the approved
+ * reference clips.
+ *   1. every line voiced on its own; essential calls locked to their moments;
+ *   2. if an essential call misses (or a line is silent), Claude rewrites once
+ *      using the measured timings and this voice's pace, and it is voiced again;
+ *   3. still missing → the clip is not delivered (free retry).
+ * voicePath "one-take" is the comparison path only (pilot), never customers.
  */
 export async function performCommentary(input: Subject & {
   segments: CommentarySegment[]; events: SportEvent[]; clipDuration: number; workDir: string;
   voiceId: string; personality: CommentaryPersonality; language: CommentaryLanguage;
   synthesize: Synthesize;
-  oneTake: (segments: CommentarySegment[], onPlan: Report) => Promise<VoicedTrack[] | null>;
+  voicePath?: "line-by-line" | "one-take";
+  oneTake?: (segments: CommentarySegment[], onPlan: Report) => Promise<VoicedTrack[] | null>;
   rewrite?: (previous: CommentarySegment[], notes: string[]) => Promise<CommentarySegment[]>;
   onNewScript?: (segments: CommentarySegment[]) => Promise<void>;
   probeDuration: (filePath: string) => Promise<number>;
   changeTempo: (input: string, output: string, factor: number) => Promise<void>;
+  measureLoudness: (filePath: string) => Promise<number>;
   onReport?: Report;
 }): Promise<{ tracks: VoicedTrack[]; segments: CommentarySegment[] }> {
   let segments = input.segments;
-  const take = async (generation: number) => {
+  const pace = voicePace(input.voiceId, input.language);
+  const voice = async (generation: number) => {
+    const silent: Array<{ line: string; maxVolumeDb: number }> = [];
+    let tracks: VoicedTrack[] | null;
+    let method: string = "line-by-line";
     const details: Record<string, unknown> = {};
-    const tracks = await input.oneTake(segments, d => Object.assign(details, d));
-    const dropped = Array.isArray(details.dropped) ? details.dropped.length : 0;
-    const problems = tracks ? essentialProblems(segments, tracks) : [`The take could not be placed (${String(details.reason ?? "unknown")}).`];
-    input.onReport?.({ stage: "voice", generation, method: "one-take", dropped, problems });
-    return { tracks, problems, dropped, details };
+    if (input.voicePath === "one-take" && input.oneTake) {
+      method = "one-take";
+      tracks = await input.oneTake(segments, d => Object.assign(details, d));
+    } else {
+      tracks = await voiceLineByLine({ ...input, segments, generation,
+        onSilent: (line, maxVolumeDb) => silent.push({ line, maxVolumeDb }) })
+        .catch((error: unknown) => {
+          if (error instanceof Error && error.message === "PREMIUM_REQUIRED_CALL_DOES_NOT_FIT") return null;
+          throw error;
+        });
+    }
+    const problems = tracks ? essentialProblems(segments, tracks)
+      : [`The essential calls could not be placed on their moments (${String(details.reason ?? "did not fit")}).`];
+    const omitted = segments.filter(s => !(tracks ?? []).some(t => t.segment.delivery === s.delivery &&
+      t.segment.spokenText === s.spokenText)).map(s => s.spokenText);
+    input.onReport?.({ stage: "voice", generation, method, voicePaceWordsPerSecond: pace,
+      planned: segments.length, audible: tracks?.length ?? 0, omitted, silent, problems,
+      ...(method === "one-take" ? { oneTake: details } : {}) });
+    return { tracks, problems, omitted };
   };
 
-  // 1. One continuous take.
-  const first = await take(1);
-  if (first.tracks && !first.problems.length && first.dropped === 0) return { tracks: first.tracks, segments };
+  const first = await voice(1);
+  if (first.tracks?.length && !first.problems.length) return { tracks: first.tracks, segments };
 
-  // 2. One rewrite using the measured timings, then one more take.
   if (input.rewrite) {
-    const pace = wordsPerSecond(input.language);
     const notes = [
       ...first.problems,
-      ...(first.dropped ? [`${first.dropped} line(s) did not fit in their time when performed. Write fewer, punchier words so every line fits; this voice speaks at roughly ${pace} words per second here.`] : []),
+      `This voice speaks at about ${pace} words per second (an estimate from its own recordings; the measured times below are what really happened).`,
       ...(first.tracks ?? []).map(t => `Measured: "${t.segment.spokenText}" took ${t.segment.targetDurationSeconds.toFixed(2)}s.`),
     ];
     try {
       segments = await input.rewrite(segments, notes);
       await input.onNewScript?.(segments);
-      const second = await take(2);
-      if (second.tracks && !second.problems.length) return { tracks: second.tracks, segments };
+      const second = await voice(2);
+      if (second.tracks?.length && !second.problems.length) return { tracks: second.tracks, segments };
     } catch (error) {
       input.onReport?.({ stage: "voice", generation: 2, outcome: "rewrite_failed",
         errorName: error instanceof Error ? error.message : "UnknownError" });
     }
-  } else if (first.tracks && !first.problems.length) {
-    return { tracks: first.tracks, segments };
   }
-
-  // 3. Line by line, essential lines locked.
-  const tracks = await voiceLineByLine({ ...input, segments });
-  const problems = essentialProblems(segments, tracks);
-  input.onReport?.({ stage: "voice", generation: 3, method: "line-by-line", kept: tracks.length,
-    lines: segments.length, problems });
-  if (problems.length || !tracks.length) throw new Error("PREMIUM_REQUIRED_CALL_DOES_NOT_FIT");
-  return { tracks, segments };
+  throw new Error("PREMIUM_REQUIRED_CALL_DOES_NOT_FIT");
 }
 
 /** Rewrite hook for the voice stage: same writer, same timeline, measured timing as the reason. */

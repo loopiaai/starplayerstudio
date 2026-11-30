@@ -306,3 +306,14 @@ export async function mixNarrationIntoVideo({
     maxBuffer: 4 * 1024 * 1024,
   });
 }
+
+/** Peak level of an audio file in dB (volumedetect). Digital silence is about -91 dB. */
+export async function measureMaxVolumeDb(filePath: string): Promise<number> {
+  const { stderr } = await execFileAsync(
+    "ffmpeg",
+    ["-hide_banner", "-nostats", "-i", filePath, "-af", "volumedetect", "-f", "null", "-"],
+    { timeout: 30_000, maxBuffer: 4 * 1024 * 1024 },
+  );
+  const match = stderr.match(/max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/);
+  return match ? Number(match[1]) : -Infinity;
+}

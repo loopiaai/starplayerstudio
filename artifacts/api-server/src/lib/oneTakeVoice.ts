@@ -60,6 +60,8 @@ export function mustCall(segment: CommentarySegment): { id: string; kind: string
 /** The goal word lands just after the ball crosses the line, never before. */
 export const GOAL_WORD_LEAD = 0.1;
 export const GOAL_WORD_WINDOW = 0.5;
+/** Peak level at or below which a piece counts as silent (speech peaks around -20 to -1 dB). */
+export const SILENT_DB = -45;
 export type Alignment = {
   characters: string[];
   character_start_times_seconds: number[];
@@ -281,6 +283,8 @@ export type OneTakeTrack = {
   goalWordAt?: number;
   /** Clip time at which the first word is actually heard. */
   speechAt?: number;
+  /** Measured peak level of this piece of audio (dB). */
+  maxVolumeDb?: number;
 };
 
 /**
@@ -290,7 +294,7 @@ export type OneTakeTrack = {
  */
 export async function renderOneTakeVoice({
   language, workDir, segments, voiceId, personality, clipDuration, requiredNames, events = [],
-  synthesize, probeDuration, onPlan, matchedComparison,
+  synthesize, probeDuration, measureLoudness, onPlan, matchedComparison,
 }: {
   language: CommentaryLanguage;
   workDir: string;
@@ -303,6 +307,8 @@ export async function renderOneTakeVoice({
   synthesize: (input: { voiceId: string; text: string; personality: CommentaryPersonality; language: CommentaryLanguage })
     => Promise<{ audio: Buffer; alignment: Alignment }>;
   probeDuration: (filePath: string) => Promise<number>;
+  /** Peak level in dB of an extracted piece (silence guard). */
+  measureLoudness: (filePath: string) => Promise<number>;
   onPlan?: (details: Record<string, unknown>) => void;
   /** A/B only: refuse unless every phrase survives at matching times. */
   matchedComparison?: { toleranceSeconds?: number; onReport: (report: MatchedComparisonReport) => void };
@@ -349,7 +355,11 @@ export async function renderOneTakeVoice({
     const piecePath = path.join(workDir, `one-take-piece-${piece.index}.wav`);
     const outSeconds = piece.end - piece.placeAt;
     const fade = Math.min(0.03, outSeconds / 4);
+    // Cut first and reset timestamps to the piece itself, THEN speed/fade.
+    // (Fading on the take's own timeline silenced every later piece.)
     const filters = [
+      `atrim=start=${piece.cutStart.toFixed(3)}:end=${piece.cutEnd.toFixed(3)}`,
+      "asetpts=PTS-STARTPTS",
       ...(plan.tempo !== 1 ? [`atempo=${plan.tempo.toFixed(4)}`] : []),
       `afade=t=in:d=${Math.min(0.015, outSeconds / 4).toFixed(3)}`,
       `afade=t=out:st=${Math.max(0, outSeconds - fade).toFixed(3)}:d=${fade.toFixed(3)}`,
@@ -357,7 +367,6 @@ export async function renderOneTakeVoice({
     await execFileAsync("ffmpeg", [
       "-hide_banner", "-loglevel", "error", "-y",
       "-i", takePath,
-      "-ss", piece.cutStart.toFixed(3), "-t", (piece.cutEnd - piece.cutStart).toFixed(3),
       "-af", filters.join(","),
       "-ar", "44100", "-ac", "2", piecePath,
     ], { timeout: 60_000, maxBuffer: 4 * 1024 * 1024 });
@@ -366,12 +375,19 @@ export async function renderOneTakeVoice({
       onPlan?.({ outcome: "fallback", reason: "piece_overruns_clip", index: piece.index });
       return null;
     }
+    // Silence guard: a piece that is not audible fails the whole take.
+    const maxVolumeDb = await measureLoudness(piecePath);
+    if (!(maxVolumeDb > SILENT_DB)) {
+      onPlan?.({ outcome: "fallback", reason: "silent_piece", index: piece.index, maxVolumeDb });
+      return null;
+    }
     const timing = timings[piece.index];
     const toClip = (takeSeconds: number) => piece.placeAt + (takeSeconds - piece.cutStart) / plan.tempo;
     tracks.push({
       path: piecePath,
       startSeconds: piece.placeAt,
       speechAt: toClip(timing.speechStart),
+      maxVolumeDb,
       ...(timing.goalWordOffset !== undefined ? { goalWordAt: toClip(timing.speechStart + timing.goalWordOffset) } : {}),
       segment: {
         ...ordered[piece.index],
