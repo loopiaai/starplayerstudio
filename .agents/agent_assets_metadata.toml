@@ -640,3 +640,31 @@ mtime_ms = 1796049151677
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/392bca5b-b176-4754-97a3-605b615e628f/13174ec7-907a-4da7-85d4-be6712e8781d"
 storage_version_token = "1796049268277523"
 content_type = "text/plain"
+
+[[outputs]]
+id = "JkaJ6FZ_r1ZYUL8Lh_5z-"
+uri = "file://generated-artifacts/release-e2e/sandbox-journey/download-source-commentary.mp4"
+type = "video"
+title = "Actual sandbox customer download — Rafa, Whole Team"
+description = "The MP4 downloaded through the customer journey after one verified test-mode payment, AI processing, Shotstack rendering and a positive final-file quality check."
+logical_id = "d1b09696-93be-4066-b228-44479f627593"
+content_hash = "sha256:65bf4bf84fc6fc23ea84fd915ffa7ae0d49abd063b64462f17ca85e1aedef167"
+size = 42182631
+mtime_ms = 1796050252253
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/d1b09696-93be-4066-b228-44479f627593/239d1f70-034e-4fa9-a929-0aa80082a2fb"
+storage_version_token = "1796051381863119"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "yNGV00o4Rd9WI-e4EAazE"
+uri = "file://generated-artifacts/release-e2e/sandbox-journey/final-release-results.txt"
+type = "text"
+title = "End-to-end release results"
+description = "Checkout-to-download results, measured goal timing, audio evidence, unchanged production routing and remaining verification limits."
+logical_id = "a61e746e-58eb-4fc1-916a-951c45acff88"
+content_hash = "sha256:e8c99892252561a950abf15238131f853788f1909118e0ce2faa35663cbfc027"
+size = 4582
+mtime_ms = 1796051263205
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/a61e746e-58eb-4fc1-916a-951c45acff88/89f7fb8b-d3f6-430c-a83f-4832a48229ca"
+storage_version_token = "1796051383228731"
+content_type = "text/plain"

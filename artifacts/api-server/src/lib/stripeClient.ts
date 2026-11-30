@@ -2,11 +2,15 @@ import Stripe from "stripe";
 import { StripeSync } from "stripe-replit-sync";
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { logger } from "./logger";
+import { stripeConnectionSelection } from "./stripeConnectionSelection";
 
 // The connected account keeps its credentials inside the proxy.
 const connectors = new ReplitConnectors();
 const stripe = new Stripe("replit-connector-managed", {
-  httpClient: Stripe.createFetchHttpClient(connectors.createProxyFetch("stripe")),
+  httpClient: Stripe.createFetchHttpClient(connectors.createProxyFetch(
+    "stripe",
+    stripeConnectionSelection(process.env.NODE_ENV, process.env.STRIPE_DEVELOPMENT_CONNECTION_ID),
+  )),
 });
 let sync: StripeSync | undefined;
 

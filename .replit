@@ -22,3 +22,8 @@ timeoutMs = 20000
 [nix]
 channel = "stable-25_05"
 packages = ["ffmpeg"]
+
+[userenv]
+
+[userenv.development]
+STRIPE_DEVELOPMENT_CONNECTION_ID = "conn_stripe_01M8M66FB81C3C498S5YE8J674"

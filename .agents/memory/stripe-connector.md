@@ -15,11 +15,11 @@ Payment delivery must not depend exclusively on webhook arrival.
 
 **How to apply:** Keep bounded server-authenticated checkout reconciliation as a backup. Apply the same ownership, clip, amount, currency, mode and paid-status checks to either confirmation path; never trust the return URL.
 
-Do not assume development and production use different Stripe accounts after a connector is reconnected.
+Do not assume development and production use isolated Stripe accounts merely because connections are labelled by environment.
 
-**Why:** After the live Stripe account was connected, restarting the development server made managed-webhook discovery delete the published app's webhook as an orphan. Environment separation in Clerk and PostgreSQL did not isolate the connected Stripe account.
+**Why:** After the live Stripe account was connected, restarting the development server made managed-webhook discovery delete the published app's webhook as an orphan. Later, both sandbox and live connections were attached, but an unqualified proxy still created live checkouts in Preview. Environment separation in Clerk and PostgreSQL did not select or isolate Stripe automatically.
 
-**How to apply:** Development must not replace the live account's managed webhook. Leave published-endpoint management to production, preserve authenticated reconciliation, and never submit test card payments until the actual checkout's mode is confirmed.
+**How to apply:** Explicitly select the development sandbox connection when both modes are attached; production must ignore that development-only selection. Verify the actual price/session mode rather than trusting labels. Development must not replace the live account's managed webhook. Leave published-endpoint management to production, preserve authenticated reconciliation, and never submit test card payments until the actual checkout's mode is confirmed.
 
 Check the installed Stripe SDK contract before treating a parameter from a newer API version as a typo.
 
