@@ -5,4 +5,4 @@
 - [One-time clip pricing](one-time-clip-pricing.md) — £2.49 covers one commentary output; extra variations need a separate price.
 - [Stripe connector authentication](stripe-connector.md) — a ready connection may expose authenticated API access without a raw secret; preserve webhook signature verification.
 - [Production working directory](production-cwd.md) — published server runs from workspace root, dev from its own folder; never resolve bundled files from cwd.
-- [Paid pipeline resilience](paid-pipeline-resilience.md) — provider deadlines+retries, fenced worker writes, football check before payment.
+- [Paid pipeline resilience](paid-pipeline-resilience.md) — delivery-first policy, payment before AI analysis, provider deadlines and fenced worker writes.

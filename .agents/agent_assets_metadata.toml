@@ -220,3 +220,87 @@ mtime_ms = 1795984058338
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/eecd101d-a0ac-4417-a946-65d0cbf6fb81/03f47e2e-7c3c-4c8f-a4c0-47a788694f0e"
 storage_version_token = "1795984168543353"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "ccyb3dcTckIuowuUO3h_0"
+uri = "file://generated-artifacts/pilot/03-player-toby/commentary-simple.mp4"
+type = "video"
+title = "Toby — Player Spotlight"
+description = "Automated audio check passed. Line-by-line fallback; one optional line omitted. Human listening score not yet assigned."
+logical_id = "8a1ae7de-f3dd-40d0-b284-1a2e90aed1fc"
+content_hash = "sha256:25e48ed3c74118e225064e429beae48e7d41cc9b13a40f26781c2a9dab9d7338"
+size = 10886053
+mtime_ms = 1796041275233
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/8a1ae7de-f3dd-40d0-b284-1a2e90aed1fc/66190f9f-f4eb-4589-b890-114d37db6fe0"
+storage_version_token = "1796041662610774"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "HkNKg9IeIdzY5K7bxewvB"
+uri = "file://generated-artifacts/pilot/04-team-nathaniel/commentary-simple.mp4"
+type = "video"
+title = "Nathaniel — Whole Team"
+description = "Automated audio check passed. Line-by-line fallback; two optional lines omitted. Human listening score not yet assigned."
+logical_id = "f74bbaaa-b5b1-4b58-9da1-fcf32f498aca"
+content_hash = "sha256:7cb115f4b005e842f243458a4a26378ae172290ff5ec5cec9bed879eab96bbc5"
+size = 13306527
+mtime_ms = 1796041366397
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/f74bbaaa-b5b1-4b58-9da1-fcf32f498aca/9a772d86-f64c-405e-8e40-de8af5052291"
+storage_version_token = "1796041664058476"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "-dP8HZaOriXkP5F3wEBlP"
+uri = "file://generated-artifacts/pilot/01-team-rafa/commentary-simple.mp4"
+type = "video"
+title = "Rafa — Whole Team — failed audio"
+description = "Original unmodified pilot output. Eight of nine voice pieces are silent, including the goal call; crowd audio remains."
+logical_id = "c85448f2-1431-41d2-984b-0bddebceac0d"
+content_hash = "sha256:31574295b08992437619c80c95eee913e7138002865eac4f1f1f8b2d62bb4b46"
+size = 13300722
+mtime_ms = 1796041124713
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/c85448f2-1431-41d2-984b-0bddebceac0d/4fb1fdcf-d075-48a6-ae98-517f4071e472"
+storage_version_token = "1796041665626665"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "adN7bH4VS78884u7SbstZ"
+uri = "file://generated-artifacts/pilot/02-player-rafa/commentary-simple.mp4"
+type = "video"
+title = "Rafa — Player Spotlight — failed audio"
+description = "Original unmodified pilot output. Three of four voice pieces are silent, including the goal call."
+logical_id = "c56d752f-dd8e-4b72-b9fa-93f0a87c7e7f"
+content_hash = "sha256:42c5844bc3eec0da0c96c173737cddbf5a496d5f682a35310a34f150bf80c0ea"
+size = 4565381
+mtime_ms = 1796041191401
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/c56d752f-dd8e-4b72-b9fa-93f0a87c7e7f/525111b1-23f8-4fa7-b6cd-19111b0bbdf8"
+storage_version_token = "1796041667042801"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "vgcW_F0ozzhwxNAbr78MD"
+uri = "file://generated-artifacts/pilot/pilot-measured-scorecard.csv"
+type = "table"
+title = "Pilot scorecard — measured results"
+description = "All five cases, elapsed times, output creation, automated check outcomes, measured silent pieces and omitted lines."
+logical_id = "8b8b8619-0541-4c8b-99bd-a956f707a95a"
+content_hash = "sha256:19899f09c4d92f58bc7b0c8e56702733aa694d85a426be11225cb40483225fa0"
+size = 1582
+mtime_ms = 1796041474054
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/8b8b8619-0541-4c8b-99bd-a956f707a95a/92b1daed-ec28-41db-90e3-2d179fea3750"
+storage_version_token = "1796041668316295"
+content_type = "text/csv"
+
+[[outputs]]
+id = "EYRejFYZP6g9EEof53RMn"
+uri = "file://generated-artifacts/pilot/pilot-findings-for-claude.txt"
+type = "text"
+title = "Pilot findings and fix report for Claude"
+description = "Pinned version, reproducible audio-cutting defect, reporting inaccuracies, production coverage limits and exact next fixes. No side patches applied."
+logical_id = "23f489a9-7cd5-45d7-bfd8-38e35f76d9c0"
+content_hash = "sha256:d39667e7d8234c7fa1214ee2e250aa32585d0af3a44413fad4537f709dd5bdff"
+size = 5709
+mtime_ms = 1796041566105
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/23f489a9-7cd5-45d7-bfd8-38e35f76d9c0/0f14778d-0b20-466f-a5a6-4419a4151eed"
+storage_version_token = "1796041669616523"
+content_type = "text/plain"
