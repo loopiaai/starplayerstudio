@@ -976,3 +976,17 @@ mtime_ms = 1796241933426
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/aafdb8af-6a8b-4482-9986-28baa2ca2054/ee45505b-9383-476b-8d85-cd03dafb0f1c"
 storage_version_token = "1796242236344739"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "2H2LMopAmVXop1HlPH5GG"
+uri = "file://generated-artifacts/quality-30f088a-focused/out/goal-player-toby-en/goal-player-toby-en-new-script-final.mp4"
+type = "video"
+title = "Toby goal clip — 30f088a"
+description = "20.0-second latest-branch render. One roar starts at the 15.0-second goal; measured goal-call voice-over-crowd separation is 2.8 dB versus 5.9 dB in the earlier run."
+logical_id = "700f5c97-782c-4bf9-a30f-56050d8d754c"
+content_hash = "sha256:4330265fc5e6d77f1f579791b04ebde552582eb83b793ccf6fcdbb9d39a9fc44"
+size = 10888517
+mtime_ms = 1796243983106
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/700f5c97-782c-4bf9-a30f-56050d8d754c/a15a548f-afc2-445b-8971-e130e58c53f3"
+storage_version_token = "1796244244268952"
+content_type = "video/mp4"
