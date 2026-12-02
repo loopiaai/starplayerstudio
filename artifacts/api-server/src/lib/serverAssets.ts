@@ -87,6 +87,12 @@ export function stadiumBed(): { path: string; steady: boolean } {
     : { path: serverAudioAssetPath("stadiumCrowdLoop"), steady: false };
 }
 
+/** The Star Player Studio logo stamped on free first clips. */
+export function brandLogoPath(): string | null {
+  const candidate = path.join(resolveAssetDir(), "brand/clip-logo.png");
+  return isReadableFile(candidate) ? candidate : null;
+}
+
 /** Sustained goal roars (8–10 s each); one is chosen per clip. */
 export const GOAL_ROAR_FILES = ["audio/goal-roar-1.mp3", "audio/goal-roar-2.mp3", "audio/goal-roar-3.mp3", "audio/goal-roar-4.mp3"] as const;
 export function goalRoarPaths(): string[] {

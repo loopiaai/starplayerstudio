@@ -163,6 +163,37 @@ export async function changeAudioTempo(
 
 /** Stadium bed lift over the launch mix: a modest step up, voice stays on top. */
 export const CROWD_BED_LIFT_DB = 2.5;
+/**
+ * The logo on the free first clip: top left, set in from the edges so social
+ * apps' own labels don't cover it, sized to the shorter side of the frame (so
+ * portrait and landscape both look right), slightly see-through. Sizes are
+ * computed here from the frame as displayed (phone rotation included), so no
+ * version-dependent scaling filter is involved.
+ */
+async function brandLogoFilter(videoPath: string, logoPath: string): Promise<string> {
+  const frame = await displayedSize(videoPath);
+  const logo = await displayedSize(logoPath);
+  const unit = Math.min(frame.width, frame.height);
+  const width = Math.max(2, Math.round(unit * 0.26 / 2) * 2);
+  const height = Math.max(2, Math.round(width * logo.height / logo.width / 2) * 2);
+  const x = Math.round(unit * 0.045);
+  const y = Math.round(frame.height * 0.08);
+  return `[2:v]scale=${width}:${height},format=rgba,colorchannelmixer=aa=0.9[logo];[0:v][logo]overlay=${x}:${y}:format=auto,format=yuv420p[v]`;
+}
+
+/** Width and height as shown (a phone video's rotation swaps them). */
+async function displayedSize(filePath: string): Promise<{ width: number; height: number }> {
+  const { stdout } = await execFileAsync("ffprobe", [
+    "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:stream_side_data=rotation",
+    "-of", "json", filePath,
+  ], { timeout: 20_000, maxBuffer: 1024 * 1024 });
+  const stream = (JSON.parse(stdout) as { streams?: Array<{ width?: number; height?: number; side_data_list?: Array<{ rotation?: number }> }> }).streams?.[0];
+  const width = Number(stream?.width), height = Number(stream?.height);
+  if (!(width > 0 && height > 0)) throw new Error("VIDEO_SIZE_UNKNOWN");
+  const rotation = Math.abs(Number(stream?.side_data_list?.find(d => d.rotation !== undefined)?.rotation ?? 0)) % 180;
+  return rotation === 90 ? { width: height, height: width } : { width, height };
+}
+
 /** Delivered programme loudness and limiter ceiling (social platforms). */
 export const PROGRAMME_LUFS = -14;
 export const LIMITER_CEILING_DB = -1.5;
@@ -234,6 +265,7 @@ export async function mixNarrationIntoVideo({
   ambienceStartSeconds = 0,
   reactionTracks,
   crowdBedLiftDb = CROWD_BED_LIFT_DB,
+  brandLogoPath,
   stem,
 }: {
   videoPath: string;
@@ -252,6 +284,8 @@ export async function mixNarrationIntoVideo({
   }>;
   /** Stadium bed level relative to launch (dB). */
   crowdBedLiftDb?: number;
+  /** The free first clip carries the Star Player Studio logo, top left; paid clips never do. */
+  brandLogoPath?: string;
   /** Quality measurement only: render just the voice or just the crowd, unnormalised, audio only. */
   stem?: "voice" | "crowd";
 }): Promise<MixReport | null> {
@@ -344,10 +378,12 @@ export async function mixNarrationIntoVideo({
     const premixLufs = await integratedLoudness(premix);
     const finalGainDb = premixLufs === null ? 0 : Math.max(-20, Math.min(20, PROGRAMME_LUFS - premixLufs));
     const ceiling = (10 ** (LIMITER_CEILING_DB / 20)).toFixed(4);
+    const audioChain = `[1:a]volume=${finalGainDb.toFixed(2)}dB,alimiter=limit=${ceiling}:attack=5:release=60:level=false,aresample=48000[a]`;
     await execFileAsync("ffmpeg", [
       "-hide_banner", "-loglevel", "error", "-y", "-i", videoPath, "-i", premix,
-      "-filter_complex", `[1:a]volume=${finalGainDb.toFixed(2)}dB,alimiter=limit=${ceiling}:attack=5:release=60:level=false,aresample=48000[a]`,
-      "-map", "0:v:0", "-map", "[a]",
+      ...(brandLogoPath ? ["-i", brandLogoPath] : []),
+      "-filter_complex", brandLogoPath ? `${audioChain};${await brandLogoFilter(videoPath, brandLogoPath)}` : audioChain,
+      "-map", brandLogoPath ? "[v]" : "0:v:0", "-map", "[a]",
       "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
       "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart",
       "-t", String(durationSeconds), outputPath,

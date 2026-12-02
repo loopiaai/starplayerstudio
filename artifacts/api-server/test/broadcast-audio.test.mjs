@@ -260,3 +260,39 @@ test("final level: one linear gain to -14 LUFS with a safety limiter; the roar k
   };
   assert(lufs(8) - lufs(4) >= 4, `roar ${lufs(8)} LUFS vs bed ${lufs(4)} LUFS`);
 });
+
+test("free first clip: the logo sits top left, set in from the edges; a paid clip has none", async () => {
+  const logo = path.join(root, "assets/brand/clip-logo.png");
+  const voice = path.join(temp, "logo-voice.wav");
+  const bed = path.join(temp, "logo-bed.wav");
+  ffmpeg(["-f", "lavfi", "-i", "sine=f=600:d=1", voice]);
+  ffmpeg(["-f", "lavfi", "-i", "anoisesrc=d=10:c=pink:a=0.05", bed]);
+  // A dark pitch, portrait and landscape.
+  for (const [w, h] of [[540, 960], [960, 540]]) {
+    const source = path.join(temp, `logo-source-${w}.mp4`);
+    ffmpeg(["-f", "lavfi", "-i", `color=c=0x0b3d1a:s=${w}x${h}:r=25:d=3`, "-c:v", "libx264", "-pix_fmt", "yuv420p", source]);
+    const frameAt = (file) => {
+      // Mean colour of the area where the logo's lime circle sits, and of the opposite corner.
+      const crop = (x, y) => ffmpeg(["-ss", "1", "-i", file, "-frames:v", "1",
+        "-vf", `crop=${Math.round(0.04 * Math.min(w, h))}:${Math.round(0.04 * Math.min(w, h))}:${x}:${y}`,
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]);
+      const mean = (buf) => { let g = 0; for (let i = 1; i < buf.length; i += 3) g += buf[i]; return g / (buf.length / 3); };
+      const unit = Math.min(w, h);
+      return {
+        logoArea: mean(crop(Math.round(0.045 * unit + 0.035 * unit), Math.round(0.08 * h + 0.017 * unit))),
+        otherCorner: mean(crop(w - Math.round(0.1 * unit), Math.round(0.08 * h + 0.017 * unit))),
+      };
+    };
+    const free = path.join(temp, `logo-free-${w}.mp4`);
+    const paid = path.join(temp, `logo-paid-${w}.mp4`);
+    const common = { videoPath: source, audioTracks: [{ path: voice, startSeconds: 0.5 }], durationSeconds: 3,
+      ambiencePath: bed, ambienceSteady: true, reactionTracks: [] };
+    await mixNarrationIntoVideo({ ...common, outputPath: free, brandLogoPath: logo });
+    await mixNarrationIntoVideo({ ...common, outputPath: paid });
+    const withLogo = frameAt(free);
+    const without = frameAt(paid);
+    assert(withLogo.logoArea > without.logoArea + 40, `logo missing (${w}x${h}): ${withLogo.logoArea} vs ${without.logoArea}`);
+    assert(Math.abs(withLogo.otherCorner - without.otherCorner) < 10, "nothing else on the frame changes");
+    assert.equal((await probeVideo(free)).width, w, "frame size unchanged");
+  }
+});

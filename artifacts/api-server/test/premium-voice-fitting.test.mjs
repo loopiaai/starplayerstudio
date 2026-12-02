@@ -13,7 +13,7 @@ after(async () => {
 });
 const noopExports = names => names.map(name => `export const ${name} = () => {};`).join("\n");
 const stubs = {
-  "@workspace/db": "export const commentaryJobsTable={}, commentaryUploadsTable={}, pool={}, db={};",
+  "@workspace/db": "export const commentaryJobsTable={}, commentaryUploadsTable={}, freeClipGrantsTable={}, pool={}, db={};",
   "drizzle-orm": noopExports(["and", "eq", "inArray", "lt"]),
   "./logger": "export const logger = { info() {}, warn() {}, error() {} };",
   "./commentaryPayments": noopExports(["queueVerifiedPaidCommentaryJobs", "refreshPendingCommentaryPayments", "refundCommentaryJob"]),

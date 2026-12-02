@@ -1,6 +1,7 @@
 import {
   commentaryJobsTable,
   commentaryUploadsTable,
+  freeClipGrantsTable,
   pool,
   db,
   type CommentarySegment,
@@ -60,7 +61,7 @@ import {
   uploadSourceToShotstack,
 } from "./shotstack";
 
-import { crowdSoundPath, goalRoarPaths, seededIndex, serverAudioAssetPath, stadiumBed } from "./serverAssets";
+import { brandLogoPath, crowdSoundPath, goalRoarPaths, seededIndex, serverAudioAssetPath, stadiumBed } from "./serverAssets";
 import { RELAXED_EVENT_CONFIDENCE } from "./footballAnalysis";
 import { withDeadline } from "./providerResilience";
 
@@ -550,6 +551,10 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         : [];
       const bed = stadiumBed();
       const roars = goalRoarPaths();
+      // The free first clip carries our logo; a paid clip never does. Decided
+      // here from the server's own record of the free offer, never the browser.
+      const freeClip = (await db.select({ id: freeClipGrantsTable.id }).from(freeClipGrantsTable)
+        .where(eq(freeClipGrantsTable.jobId, jobId)).limit(1)).length > 0;
       await mixNarrationIntoVideo({
         videoPath: sourcePath,
         audioTracks,
@@ -559,6 +564,7 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         ambienceSteady: bed.steady,
         // Each clip starts somewhere different in the bed loop (same clip, same start).
         ambienceStartSeconds: bed.steady ? seededIndex(`${jobId}:bed`, 40) : 0,
+        brandLogoPath: freeClip ? brandLogoPath() ?? undefined : undefined,
         reactionTracks: premiumCues.length
           ? premiumCues.map((cue, index) => ({
             ...cue,
