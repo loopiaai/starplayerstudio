@@ -57,28 +57,32 @@ const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).le
 export const HELD_CRY_SECONDS = 1.2;
 
 /**
- * The writing stage of the quality pass: craft guidance (names, variety, the
- * crowd's beat, a payoff that fits), the writer directing its own voice, and a
- * draft-critique-improve pass. Guidance, never a rule that is checked.
- * WRITER_CRAFT_GUIDANCE=off writes as launched (side-by-side comparison).
+ * The writer's brief: one short, coherent description of what a world-class
+ * commentator does (seeing the key moments, the wave, fresh lines, the goal
+ * call first, performing it), replacing the patchwork of single-case rules.
+ * Guidance, never a rule that is checked. WRITER_CRAFT_GUIDANCE=off writes
+ * with the launch brief (side-by-side comparison only).
  */
 export function craftGuidanceEnabled(env = process.env): boolean {
   return env.WRITER_CRAFT_GUIDANCE?.trim().toLowerCase() !== "off";
 }
 
 export function writerPrompt({
-  timeline, durationSeconds, personality, language, voiceId,
+  timeline, durationSeconds, personality, language, voiceId, seesFrames = false,
 }: {
   timeline: SharedTimeline;
   durationSeconds: number;
   personality: CommentaryPersonality;
   language: CommentaryLanguage;
   voiceId: string;
+  /** Still frames of the key moments are attached to the request. */
+  seesFrames?: boolean;
 }): string {
   const star = timeline.focusMode === "player" && timeline.starName
     ? `THE STAR: ${JSON.stringify(timeline.starName)}${timeline.teamName ? ` of ${JSON.stringify(timeline.teamName)}` : ""}. This clip is about them. Their moment is the climax, whatever it is and wherever it happens on the pitch: a save, a block, a tackle, an interception, beating three players, the through ball, the cross, the assist, or the goal. Their name lands at that moment, with pride, woven into the call, never tacked on as a label.${timeline.starConfidence < 0.6 ? " We could not be certain which player they are in the footage, so dedicate the big moment to them by name (\"…and that one is for " + timeline.starName + "!\") without saying or implying they did a specific action." : ""}`
     : `THE STAR: the team${timeline.teamName ? `, ${JSON.stringify(timeline.teamName)}` : ""}. The move and the finish together are the story; their name rings out at the big moment.`;
   const required = timeline.moments.filter(m => m.required);
+  const brief = craftGuidanceEnabled();
   return [
     `You are ${personalityStyle[personality]}. Your match is this ${durationSeconds.toFixed(1)}-second clip from grassroots or Sunday league football, and you will call it as if it were the biggest game on television. The player, their family and their mates will play it back again and again and share it with everyone. Make it breathtaking.`,
     `YOUR VOICE: ${getCommentaryVoicePerformance(voiceId).direction} Write for this voice's rhythm and way of celebrating.`,
@@ -88,38 +92,36 @@ export function writerPrompt({
     timeline.starDescription ? `How the star was recognised: ${timeline.starDescription}` : "",
     `THE MOMENTS (seconds into the clip): ${JSON.stringify(timeline.moments.map(m => ({ id: m.id, at: m.atSeconds, kind: m.kind, what: m.description, star: m.starInvolved, importance: m.importance })))}`,
     "",
-    "HOW THE GREATS DO IT:",
-    "- Call it LIVE, present tense, as it happens. Vivid in feeling, faithful in fact: you know the play only from the moments above, so describe each action the way they describe it. Never add how a ball was played (over the top, lofted, chipped, curled, volleyed, headed) unless the moments say so; if they don't, call it plainly and let the energy carry it.",
-    "- One connected story, not captions. Each line flows into the next. Never shirt numbers as names.",
-    "- Pick the moments that matter; you do not need to narrate every touch.",
-    "- Shape it like a wave: settle in, build tension as the move develops, quicker and shorter as it gets dangerous, then EXPLODE at the moment.",
-    ...(craftGuidanceEnabled() ? [
-      "- Names are precious. A name lands hardest when it is saved for the moment that matters; in between, let the football carry the story: the run, the touch, the keeper, the finish.",
-      "- Every line earns its place with something new: a fresh word, a fresh image. Repeating yourself drains the moment; only the goal cry itself is meant to ring out again.",
-    ] : []),
-    "- Every goal gets a real goal call the instant it goes in, true to your voice: 'GOAL! GOAL! GOAL!', 'Gooooal!', 'What a goal!'. Absolute.",
-    ...(craftGuidanceEnabled() ? [
-      "- After the goal call, give the stadium its beat: let the roar take over for a moment, then come back in with the payoff.",
-    ] : []),
-    "- Then a short payoff they will quote: personal, proud, fresh. Never a cliché.",
-    ...(craftGuidanceEnabled() ? [
-      "- The payoff must finish before the clip ends; when time is tight, the stadium's beat can be short or skipped, the payoff can't.",
-      "- When the goal comes late, the goal call and the name come first: keep the call itself short enough to fit before your next line (a held cry takes time), put a name in it only if it fits, and keep the payoff to a few words or drop the crowd's beat.",
-      `- Direct your own voice: each line may carry up to two performance tags in "voice" (${voiceTags.join(", ")}), so the hush before the shot, the explosion and the proud payoff each sound different. Leave it empty when the words carry it.`,
-    ] : []),
-    "- Direct the crowd: a swell as the attack builds, an 'ooh' on a near miss, a roar on a goal, applause for a great save or tackle. The crowd is always there underneath you.",
-    "- Never mention anyone's looks or body. Players may be children or adults: joyful and generous.",
+    ...(brief ? [
+      "THE CRAFT:",
+      seesFrames
+        ? "- You can see the key moments in the frames above. Together with the moments list, that is your match: call what you see, live and in the present tense. Vivid in feeling, faithful in fact; never describe what you can't see or weren't told."
+        : "- You know the play from the moments above: call it live and in the present tense. Vivid in feeling, faithful in fact; never add detail they don't give you, such as how a ball was played.",
+      "- Tell one story that rises like a wave: settle in, build as the move develops, shorter and quicker as it gets dangerous, explode at the moment, then a short, proud payoff they will quote. Pick the moments that matter; you don't narrate every touch.",
+      "- Every line brings something new. A name lands hardest at the moment that matters; in between, let the football carry the story.",
+      "- A goal gets a real goal call the instant it goes in, true to your voice. When time is short, the call comes first, then a name if it fits, then the payoff; everything finishes before the clip ends.",
+      `- Perform it: each line may carry up to two voice tags in "voice" (${voiceTags.join(", ")}), and you can direct the crowd: a swell as the attack builds, an 'ooh' on a near miss, a roar on a goal, applause for a great save or tackle.`,
+      "- Joyful and generous: players may be children or adults. Never mention anyone's looks or body, and never use shirt numbers as names.",
+    ] : [
+      "HOW THE GREATS DO IT:",
+      "- Call it LIVE, present tense, as it happens. Vivid and specific about what is actually seen.",
+      "- One connected story, not captions. Each line flows into the next. Never shirt numbers as names.",
+      "- Pick the moments that matter; you do not need to narrate every touch.",
+      "- Shape it: settle in, build tension as the move develops, quicker and shorter as it gets dangerous, then EXPLODE at the moment.",
+      "- Every goal gets a real goal call the instant it goes in, true to your voice: 'GOAL! GOAL! GOAL!', 'Gooooal!', 'What a goal!'. Absolute.",
+      "- Then a short payoff they will quote: personal, proud, fresh. Never a cliché.",
+      "- Direct the crowd: a swell as the attack builds, an 'ooh' on a near miss, a roar on a goal, applause for a great save or tackle. The crowd is always there underneath you.",
+      "- Never mention anyone's looks or body. Players may be children or adults: joyful and generous.",
+    ]),
     "",
     `MUST CALL (each line that calls one sets "calls" to its id, and starts at that moment, at most half a second after it): ${JSON.stringify(required.map(m => ({ id: m.id, at: m.atSeconds, kind: m.kind })))}`,
     timeline.goalIds.length ? "" : "There is NO confirmed goal in this clip: do not call a goal.",
-    `TIMING: this commentator speaks at about ${voicePace(voiceId, language)} words per second. A line must finish before the next starts and before ${durationSeconds.toFixed(1)}s, so count your words against the gap; a held goal cry ("Goooal!") takes about ${HELD_CRY_SECONDS} seconds on its own. Start within the first second.`,
+    `TIMING: this commentator speaks at about ${voicePace(voiceId, language)} words per second, and a held goal cry ("Goooal!") takes about ${HELD_CRY_SECONDS} seconds on its own. Each line should finish before the next starts and before ${durationSeconds.toFixed(1)}s. Start within the first second.`,
     `LANGUAGE: ${languageDirection[language]} Write the supplied player and team names exactly as the customer typed them, in their original letters (never translated or transliterated).`,
     "",
-    ...(craftGuidanceEnabled() ? [
-      "Before you answer, draft it, read it back against the moments and this brief (is every line fresh, does it build, does the name land where it matters, does it all fit), and improve it. Return only your final version.",
-    ] : []),
+    ...(brief ? ["Draft it, read it back against what you can see and this brief, improve it, and return only your final version."] : []),
     "Return JSON only:",
-    craftGuidanceEnabled()
+    brief
       ? "{\"lines\":[{\"startSeconds\":0.3,\"text\":\"...\",\"energy\":\"calm|building|peak\",\"voice\":[],\"calls\":null}],\"crowd\":[{\"atSeconds\":0.0,\"kind\":\"swell|ooh|roar|applause\"}]}"
       : "{\"lines\":[{\"startSeconds\":0.3,\"text\":\"...\",\"energy\":\"calm|building|peak\",\"calls\":null}],\"crowd\":[{\"atSeconds\":0.0,\"kind\":\"swell|ooh|roar|applause\"}]}",
   ].filter((line, index, all) => line !== "" || all[index - 1] !== "").join("\n");
