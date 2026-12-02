@@ -1065,14 +1065,14 @@ content_type = "text/html"
 id = "CSeFLShhZxXc0rLUKnfyc"
 uri = "file://generated-artifacts/quality-d7f7cf5-peter-playful-bold/out/peter-bold/peter-bold-new-script-final.mp4"
 type = "video"
-title = "Peter — Bold diagnostic render"
-description = "Diagnostic only: the report’s fact-check says the shot went wide, but this render still calls a goal. Do not use as a final clip."
+title = "Peter Bold — playback check"
+description = "Diagnostic only: this render includes a disputed goal call."
 logical_id = "51b9d613-609a-49da-b256-ec68095541bf"
 content_hash = "sha256:739ebca7f2c8c44d32be16ab5f980adaafb28447b3a24957c473c87422c35780"
 size = 4568842
 mtime_ms = 1796252366607
-storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/51b9d613-609a-49da-b256-ec68095541bf/97329e3b-0641-42d1-b671-6f18573a7306"
-storage_version_token = "1796252582440955"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/51b9d613-609a-49da-b256-ec68095541bf/c5d44239-5ec4-4679-a603-74e892e8b42e"
+storage_version_token = "1796253090551713"
 content_type = "video/mp4"
 
 [[outputs]]
@@ -1088,3 +1088,31 @@ mtime_ms = 1796252557824
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/ba173273-c5b0-48ed-af4d-7c1e726d0c19/960f2e13-6923-4b5d-9506-7710ff418d3e"
 storage_version_token = "1796252583714934"
 content_type = "text/html"
+
+[[outputs]]
+id = "6ZPvDzl2CTSloCg7vp5rx"
+uri = "file://generated-artifacts/peter-playback-repair/Peter-Bold-watch.html"
+type = "html"
+title = "Watch Peter Bold — standalone player"
+description = "Complete video embedded in one file, with playback controls and an MP4 download. If the preview fails, download the HTML and open it in your browser. Diagnostic only."
+logical_id = "1a448180-fe02-494e-9f8e-7c73c63d8930"
+content_hash = "sha256:65eccba612fccd819034a5656c433a02e8bc58fb0cd330d7e0044cbc3003424e"
+size = 8119157
+mtime_ms = 1796253121643
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/1a448180-fe02-494e-9f8e-7c73c63d8930/fa99451a-2fd7-4f0e-ad28-7075620cd0f0"
+storage_version_token = "1796253134274555"
+content_type = "text/html"
+
+[[outputs]]
+id = "jMMYwIzLzuYp3JAGjK8Wm"
+uri = "file://generated-artifacts/peter-playback-repair/Peter-Bold-review.mp4"
+type = "video"
+title = "Download Peter Bold — compatible MP4"
+description = "Smaller H.264 Baseline MP4 with the original audio unchanged. Download and open locally if the inline player fails. Diagnostic only: disputed goal call."
+logical_id = "8821bc0e-f219-41d8-9c5d-85e03262c5fb"
+content_hash = "sha256:b7e4c397c938b491279c837e5005bb178e8bef27f98d76fc739b0c1611429a5e"
+size = 3044293
+mtime_ms = 1796253121407
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/8821bc0e-f219-41d8-9c5d-85e03262c5fb/a90dd140-8a02-4c52-abe1-040d460321e5"
+storage_version_token = "1796253136327836"
+content_type = "video/mp4"
