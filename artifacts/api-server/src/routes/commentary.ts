@@ -29,6 +29,8 @@ import { Router, type Request, type Response } from "express";
 import { limitUploadStarts, requireAuth, resolveOwner } from "../middlewares/requireAuth";
 import { clearGuestCookie, createRateLimiter, guestUserId, readGuestToken } from "../lib/guestSession";
 import { claimGuestClips } from "../lib/guestClaim";
+import { freeClipAvailable, normaliseEmailKey, reserveFreeClip } from "../lib/freeClip";
+import { verifiedPrimaryEmail } from "../lib/clerkEmail";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -435,10 +437,10 @@ router.post("/commentary-jobs", resolveOwner("required"), async (request, respon
     )
     .limit(1);
   if (existing) {
-    if (existing.job.status === "awaiting_payment") {
+    if (existing.job.status === "awaiting_payment" || existing.job.status === "awaiting_signup") {
       try {
         response.json(CreateCommentaryJobResponse.parse(
-          await createCheckoutResult(existing.job, existing.upload, request),
+          await startOrCheckout(existing.job, existing.upload, request),
         ));
       } catch (error) {
         request.log.error(
@@ -487,8 +489,10 @@ router.post("/commentary-jobs", resolveOwner("required"), async (request, respon
         language: body.language,
         voiceId: voice.voiceId,
         voiceName: voice.name,
-        status: "awaiting_payment",
-        stage: "payment",
+        // Guests sign up before anything starts (their first clip is free);
+        // accounts go straight to their free clip or the £2.49 checkout.
+        status: request.ownerKind === "guest" ? "awaiting_signup" : "awaiting_payment",
+        stage: request.ownerKind === "guest" ? "signup" : "payment",
         progress: 0,
         events: [],
         segments: [],
@@ -500,7 +504,7 @@ router.post("/commentary-jobs", resolveOwner("required"), async (request, respon
     if (!job) throw new Error("COMMENTARY_JOB_INSERT_FAILED");
     response.status(201).json(
       CreateCommentaryJobResponse.parse(
-        await createCheckoutResult(job, upload, request),
+        await startOrCheckout(job, upload, request),
       ),
     );
   } catch (error) {
@@ -523,10 +527,10 @@ router.post("/commentary-jobs", resolveOwner("required"), async (request, respon
         )
         .limit(1);
       if (job) {
-        if (job.job.status === "awaiting_payment") {
+        if (job.job.status === "awaiting_payment" || job.job.status === "awaiting_signup") {
           try {
             response.json(CreateCommentaryJobResponse.parse(
-              await createCheckoutResult(job.job, job.upload, request),
+              await startOrCheckout(job.job, job.upload, request),
             ));
           } catch (checkoutError) {
             request.log.error(
@@ -920,6 +924,101 @@ async function serializeJob(
     updatedAt: job.updatedAt,
   };
 }
+
+/**
+ * What happens when a clip is created or its page asks to start it:
+ * - a guest's new clip waits for sign-up (nothing runs, nothing is charged);
+ *   a guest clip already awaiting payment (from before) keeps its checkout;
+ * - a signed-in account uses its free first clip if eligible (verified email,
+ *   new account, unused, within the daily cap): the clip starts immediately;
+ * - otherwise the normal £2.49 checkout, processing only after payment.
+ * Idempotent: a clip already started is returned as it is.
+ */
+async function startOrCheckout(
+  job: typeof commentaryJobsTable.$inferSelect,
+  upload: typeof commentaryUploadsTable.$inferSelect,
+  request: Request,
+) {
+  if (job.status !== "awaiting_signup" && job.status !== "awaiting_payment") {
+    return { job: await serializeJob(job, upload), checkoutUrl: null };
+  }
+  if (request.ownerKind !== "account") {
+    if (job.status === "awaiting_payment") return createCheckoutResult(job, upload, request);
+    return { job: await serializeJob(job, upload), checkoutUrl: null };
+  }
+  const email = await verifiedPrimaryEmail(request).catch((error: unknown) => {
+    request.log.warn({ errorName: getErrorName(error) }, "Could not read verified email; using paid checkout");
+    return null;
+  });
+  const emailKey = email ? normaliseEmailKey(email) : null;
+  if (emailKey) {
+    const decision = await reserveFreeClip({ account: request.dbUser!, emailKey, jobId: job.id });
+    request.log.info({ jobId: job.id, decision }, "Free first clip decision");
+    if (decision.kind === "reserved" || decision.kind === "already_free") {
+      const [started] = await db.select().from(commentaryJobsTable).where(eq(commentaryJobsTable.id, job.id)).limit(1);
+      return { job: await serializeJob(started ?? job, upload), checkoutUrl: null };
+    }
+  }
+  let payable = job;
+  if (job.status === "awaiting_signup") {
+    const [updated] = await db.update(commentaryJobsTable)
+      .set({ status: "awaiting_payment", stage: "payment", updatedAt: new Date() })
+      .where(and(eq(commentaryJobsTable.id, job.id), eq(commentaryJobsTable.status, "awaiting_signup")))
+      .returning();
+    if (updated) payable = updated;
+    else {
+      const [current] = await db.select().from(commentaryJobsTable).where(eq(commentaryJobsTable.id, job.id)).limit(1);
+      if (!current) throw new Error("COMMENTARY_JOB_NO_LONGER_EXISTS");
+      payable = current;
+      if (current.status !== "awaiting_payment") return { job: await serializeJob(current, upload), checkoutUrl: null };
+    }
+  }
+  return createCheckoutResult(payable, upload, request);
+}
+
+/** Start a clip once signed in: the free first clip, or the £2.49 checkout. */
+router.post("/commentary-jobs/:jobId/start", resolveOwner("required"), async (request, response) => {
+  const jobId = String(request.params.jobId ?? "");
+  if (!isUuid(jobId)) {
+    response.status(404).json({ message: "Job not found." });
+    return;
+  }
+  if (request.ownerKind !== "account") {
+    response.status(401).json({ message: "Create your free account to start this clip." });
+    return;
+  }
+  const [row] = await db.select({ job: commentaryJobsTable, upload: commentaryUploadsTable })
+    .from(commentaryJobsTable)
+    .innerJoin(commentaryUploadsTable, eq(commentaryJobsTable.uploadId, commentaryUploadsTable.id))
+    .where(and(eq(commentaryJobsTable.id, jobId), eq(commentaryJobsTable.ownerId, authenticatedOwner(request))))
+    .limit(1);
+  if (!row) {
+    response.status(404).json({ message: "Job not found." });
+    return;
+  }
+  try {
+    response.json(CreateCommentaryJobResponse.parse(await startOrCheckout(row.job, row.upload, request)));
+  } catch (error) {
+    request.log.error({ errorName: getErrorName(error) }, "Could not start commentary job");
+    response.status(checkoutErrorStatus(error)).json({ message: checkoutErrorMessage(error) });
+  }
+});
+
+/** Is this visitor's first clip free? (Button label only; the server decides at start.) */
+router.get("/free-clip", resolveOwner("optional"), async (request, response) => {
+  if (request.ownerKind !== "account" || !request.dbUser) {
+    response.json({ signedIn: false, freeClipAvailable: null });
+    return;
+  }
+  try {
+    const email = await verifiedPrimaryEmail(request).catch(() => null);
+    const available = await freeClipAvailable(request.dbUser, email ? normaliseEmailKey(email) : null);
+    response.json({ signedIn: true, freeClipAvailable: available });
+  } catch (error) {
+    request.log.warn({ errorName: getErrorName(error) }, "Could not check free clip availability");
+    response.json({ signedIn: true, freeClipAvailable: false });
+  }
+});
 
 async function createCheckoutResult(
   job: typeof commentaryJobsTable.$inferSelect,

@@ -17,7 +17,8 @@ await mkdir(cacheDir, { recursive: true });
 const temp = await mkdtemp(path.join(cacheDir, "guest-routes-"));
 
 const stubs = {
-  "@clerk/express": "export const getAuth = (request) => globalThis.__clerk?.(request) ?? { userId: null };",
+  "@clerk/express": `export const getAuth = (request) => globalThis.__clerk?.(request) ?? { userId: null };
+    export const clerkClient = { users: { getUser: async (id) => globalThis.__clerkUser?.(id) ?? { emailAddresses: [], primaryEmailAddressId: null } } };`,
   commentaryStorage: `import { writeFile } from "node:fs/promises";
     export const createPrivateUploadUrl = async () => ({ uploadURL: "https://storage.example/put", objectPath: "/objects/uploads/" + Math.random() });
     export const deletePrivateObject = async () => {};

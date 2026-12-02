@@ -272,3 +272,12 @@ test("scheduled cleanup refuses a clip that was paid or claimed since its first 
   // A customer deleting their own unpaid clip is still allowed, as before.
   assert.equal(await deleteOwnedJobMedia(recent.jobId, g, path.join(temp, "root")), "deleted");
 });
+
+test("a guest clip abandoned at the sign-up step is cleaned up after 24h like any unpaid clip", async () => {
+  const g = (await run("create")).request.dbUser.id;
+  const stale = await insertClip(g, { hoursOld: 25, status: "awaiting_signup" });
+  const fresh = await insertClip(g, { hoursOld: 2, status: "awaiting_signup" });
+  await cleanupAbandonedGuestMedia(path.join(temp, "root"));
+  assert.equal(await exists("commentary_uploads", stale.uploadId), false);
+  assert.equal(await exists("commentary_jobs", fresh.jobId), true);
+});

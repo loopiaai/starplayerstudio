@@ -11,6 +11,7 @@ export type CommentaryJobStatus = typeof CommentaryJobStatus[keyof typeof Commen
 
 export const CommentaryJobStatus = {
   uploaded: 'uploaded',
+  awaiting_signup: 'awaiting_signup',
   awaiting_payment: 'awaiting_payment',
   queued: 'queued',
   processing: 'processing',

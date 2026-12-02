@@ -11,6 +11,7 @@ export type CommentaryJobStage = typeof CommentaryJobStage[keyof typeof Commenta
 
 export const CommentaryJobStage = {
   upload: 'upload',
+  signup: 'signup',
   payment: 'payment',
   queued: 'queued',
   analysis: 'analysis',

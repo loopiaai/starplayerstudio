@@ -19,3 +19,4 @@
 
 export * from "./auth";
 export * from "./commentary";
+export * from "./freeClips";

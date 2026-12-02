@@ -46,7 +46,8 @@ export async function deleteOwnedJobMedia(
     if (abandonedGuestBefore && !(
       isGuestUserId(upload.ownerId) &&
       upload.createdAt < abandonedGuestBefore &&
-      jobs.every(item => item.status === "awaiting_payment" && item.paidAt === null && isGuestUserId(item.ownerId))
+      jobs.every(item => (item.status === "awaiting_payment" || item.status === "awaiting_signup") &&
+        item.paidAt === null && isGuestUserId(item.ownerId))
     )) {
       // Paid, queued, claimed or too recent since the first look: keep it.
       return "kept";
@@ -198,7 +199,7 @@ export async function cleanupAbandonedGuestMedia(root: string, now = Date.now())
     try {
       const jobs = await db.select().from(commentaryJobsTable)
         .where(eq(commentaryJobsTable.uploadId, upload.id));
-      if (jobs.some(job => job.paidAt !== null || job.status !== "awaiting_payment")) continue;
+      if (jobs.some(job => job.paidAt !== null || (job.status !== "awaiting_payment" && job.status !== "awaiting_signup"))) continue;
       if (jobs.length) {
         for (const job of jobs) await deleteOwnedJobMedia(job.id, upload.ownerId, root, cutoff);
         continue;

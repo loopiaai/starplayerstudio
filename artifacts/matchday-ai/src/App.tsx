@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -7,7 +7,7 @@ import { LanguageSelect, languageLabel, type CommentaryLanguage } from '@/compon
 import { CreationStages } from '@/components/creation-stages';
 import NotFound from '@/pages/not-found';
 import { Route, Switch, Redirect, useLocation, useParams, Link, Router as WouterRouter } from 'wouter';
-import { useAuth, useUser, useClerk } from '@clerk/react';
+import { SignUp, useAuth, useUser, useClerk } from '@clerk/react';
 import { StudioClerkProvider, SignInPage, SignUpPage, basePath } from '@/components/clerk-auth';
 import {
   useRequestCommentaryUpload, useCompleteCommentaryUpload, useListCommentaryJobs, getListCommentaryJobsQueryKey,
@@ -65,53 +65,6 @@ function Header() {
   </header>;
 }
 
-/**
- * Optional sign-up offer for guests, shown 5 seconds after their paid clip
- * starts being made (the wait is about 90 seconds), and once more when it is
- * ready. Never blocks the clip: "Continue as guest" closes it, and the clip
- * keeps playing and downloading either way. Signing up attaches the clip to
- * the new account on the server without pausing the render.
- */
-function SaveToAccountPrompt({ jobId, status }: { jobId: string; status: string }) {
-  const { isSignedIn, isLoaded } = useAuth();
-  const { openSignUp } = useClerk();
-  const making = status === 'queued' || status === 'processing';
-  const ready = status === 'completed';
-  const phase = ready ? 'ready' : making ? 'making' : null;
-  const storageKey = phase ? `sps-save-prompt:${jobId}:${phase}` : '';
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    setVisible(false);
-    if (!isLoaded || isSignedIn || !phase) return;
-    let dismissed = false;
-    try { dismissed = sessionStorage.getItem(storageKey) === 'dismissed'; } catch { /* storage unavailable */ }
-    if (dismissed) return;
-    const timer = window.setTimeout(() => setVisible(true), phase === 'making' ? 5000 : 800);
-    return () => window.clearTimeout(timer);
-  }, [isLoaded, isSignedIn, phase, storageKey]);
-  if (!visible || isSignedIn) return null;
-  const dismiss = () => {
-    try { sessionStorage.setItem(storageKey, 'dismissed'); } catch { /* storage unavailable */ }
-    setVisible(false);
-  };
-  return <div role="dialog" aria-modal="false" aria-labelledby="save-prompt-title" data-testid="save-to-account-prompt"
-    className="fixed inset-x-3 bottom-3 z-30 mx-auto max-w-md sm:bottom-6">
-    <div className="panel fade-up border border-[#d4f24a]/30 p-5 shadow-2xl">
-      <p className="eyebrow">{ready ? 'Your clip is ready' : 'Your commentary is being made'}</p>
-      <h2 id="save-prompt-title" className="display mt-1 text-2xl font-bold">Keep this clip in your account</h2>
-      <p className="mt-2 text-xs leading-5 text-[#b4c2b8]">{ready
-        ? 'Create a free account to find this clip again later and keep all your clips in one place.'
-        : 'Create a free account while you wait — your clip keeps being made, and you can find it again later.'}</p>
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button data-testid="button-save-signup" onClick={() => { setVisible(false); openSignUp({ forceRedirectUrl: window.location.href }); }}
-          className="btn-primary flex min-h-11 flex-1 items-center justify-center rounded-xl px-4 text-sm font-extrabold">Sign up</button>
-        <button data-testid="button-save-guest" onClick={dismiss}
-          className="btn-secondary flex min-h-11 flex-1 items-center justify-center rounded-xl px-4 text-sm font-bold">Continue as guest</button>
-      </div>
-    </div>
-  </div>;
-}
-
 function formatDuration(value?: number | null) {
   if (value == null || !Number.isFinite(value)) return '—';
   const mins = Math.floor(value / 60);
@@ -148,6 +101,58 @@ function readClipDuration(file: File): Promise<number | null> {
   });
 }
 
+type FreeClipStatus = { signedIn: boolean; freeClipAvailable: boolean | null };
+/** Label-only hint; the server decides free vs paid when the clip starts. */
+function useFreeClipStatus() {
+  const { isSignedIn, isLoaded } = useAuth();
+  return useQuery({
+    queryKey: ['free-clip', isSignedIn ? 'account' : 'guest'],
+    queryFn: () => customFetch<FreeClipStatus>('/api/free-clip'),
+    enabled: isLoaded,
+    staleTime: 30_000,
+  });
+}
+
+/**
+ * Required before a guest's clip starts: the existing Clerk sign-up, shown in
+ * the page itself (no close button, no "continue as guest"). Nothing is
+ * analysed, voiced or rendered until the account is created and verified.
+ * Once signed in, the page asks the server to start the clip: the free first
+ * clip, or the £2.49 checkout for anyone not eligible.
+ */
+function SignupGate({ jobId }: { jobId: string }) {
+  const { isSignedIn, isLoaded } = useAuth();
+  const qc = useQueryClient();
+  const [error, setError] = useState('');
+  const started = useRef(false);
+  const here = typeof window !== 'undefined' ? window.location.href : '';
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || started.current) return;
+    started.current = true;
+    customFetch<{ checkoutUrl: string | null }>(`/api/commentary-jobs/${encodeURIComponent(jobId)}/start`, { method: 'POST' })
+      .then((result) => {
+        if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
+        else void qc.invalidateQueries({ queryKey: getGetCommentaryJobQueryKey(jobId) });
+      })
+      .catch((err: unknown) => { started.current = false; setError(friendlyError(err)); });
+  }, [isLoaded, isSignedIn, jobId, qc]);
+  if (!isLoaded) return null;
+  if (isSignedIn) return <section className="panel p-5" role="status" data-testid="starting-clip">
+    <p className="eyebrow">Account ready</p>
+    <h2 className="display mt-1 text-2xl font-bold">Starting your clip…</h2>
+    {error && <div className="mt-3"><InlineError message={error} /><button className="btn-secondary mt-3 h-10 rounded-lg px-4 text-xs font-bold" onClick={() => { setError(''); started.current = false; void qc.invalidateQueries({ queryKey: getGetCommentaryJobQueryKey(jobId) }); window.location.reload(); }}>Try again</button></div>}
+  </section>;
+  return <section className="panel p-5" data-testid="signup-required">
+    <p className="eyebrow">One step before your free clip</p>
+    <h2 className="display mt-1 text-2xl font-bold">Create your free account to start</h2>
+    <p className="mt-2 text-sm leading-6 text-[#b4c2b8]">Your clip is uploaded and saved. We'll start making your commentary as soon as your account is set up, and your first clip is free.</p>
+    <div className="mt-4 flex justify-center">
+      <SignUp routing="hash" forceRedirectUrl={here} signInForceRedirectUrl={here}
+        signInUrl={`${basePath}/sign-in?redirect_url=${encodeURIComponent(here)}`} />
+    </div>
+  </section>;
+}
+
 function friendlyError(err: unknown) {
   if (!err) return '';
   const e = err as { message?: string; response?: { data?: { message?: string } } };
@@ -156,6 +161,7 @@ function friendlyError(err: unknown) {
 function LoadingRows() { return <div className="space-y-3 p-5">{[0, 1, 2].map(i => <div key={i} className="h-[62px] animate-pulse rounded-lg bg-[#22252c]" />)}</div>; }
 
 function Home() {
+  const freeClip = useFreeClipStatus();
   const [, setLocation] = useLocation();
   const qc = useQueryClient();
   const upload = useRequestCommentaryUpload();
@@ -324,9 +330,9 @@ function Home() {
           </details>
           {error && <InlineError message={error} />}
           <button data-testid="button-start-processing" onClick={startJob} disabled={pending || checkingClip || !file || !namesReady || !selectedVoice || !rights || voicesQuery.isError} className="btn-primary flex h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-base">
-            {pending ? <><LoaderCircle size={18} className="animate-spin" />{upload.isPending || uploadingBytes ? 'Uploading your clip…' : completeUpload.isPending ? 'Preparing your clip…' : 'Opening secure checkout…'}</> : <><Mic size={18} /> Continue to payment · £2.49</>}
+            {pending ? <><LoaderCircle size={18} className="animate-spin" />{upload.isPending || uploadingBytes ? 'Uploading your clip…' : completeUpload.isPending ? 'Preparing your clip…' : 'Starting your clip…'}</> : <><Mic size={18} /> {freeClip.data?.signedIn === false ? 'Create commentary · first clip free' : freeClip.data?.freeClipAvailable ? 'Create my free clip' : 'Continue to payment · £2.49'}</>}
           </button>
-          <p className="text-center text-xs text-[#9fb0a4]">£2.49 for one clip.</p>
+          <p className="text-center text-xs text-[#9fb0a4]">{freeClip.data?.signedIn === false ? 'Your first clip is free with a new account, then £2.49 a clip.' : freeClip.data?.freeClipAvailable ? 'Your first clip is free.' : '£2.49 for one clip.'}</p>
           {missing && !pending && <p className="text-center text-xs text-[#83968a]" data-testid="text-missing-step">{missing}</p>}
         </div>
       </section>
@@ -382,7 +388,7 @@ function personalityLabel(id: string) { return personalities.find(p => p.id === 
 function InlineError({ message }: { message: string }) { return <div role="alert" className="rounded-lg border border-[#733c38] bg-[#3a201f] px-3 py-2.5 text-xs leading-5 text-[#ffb3a8]">{message}</div>; }
 function StatusTag({ status }: { status: string }) {
   const cls = status === 'completed' ? 'text-[#e2f58a] bg-[#d4f24a]/10' : status === 'failed' ? 'text-[#ff9c91] bg-[#f47568]/10' : 'text-[#b5bbc4] bg-[#22362b]';
-  return <span className={`rounded px-2 py-1 text-[9px] font-bold uppercase tracking-[.09em] ${cls}`}>{status === 'awaiting_payment' ? 'Payment required' : status}</span>;
+  return <span className={`rounded px-2 py-1 text-[9px] font-bold uppercase tracking-[.09em] ${cls}`}>{status === 'awaiting_payment' ? 'Payment required' : status === 'awaiting_signup' ? 'Sign-up required' : status}</span>;
 }
 
 function supportsVideoFileShare() {
@@ -535,7 +541,6 @@ function JobDetail() {
   const created = new Date(job.createdAt);
   return <div className="shell min-h-[100dvh]">
     <Header />
-    <SaveToAccountPrompt jobId={job.id} status={job.status} />
     <main className="mx-auto max-w-[1280px] px-4 pb-16 pt-6 sm:px-8 sm:pt-9">
       <Link href="/" className="inline-flex min-h-10 items-center gap-2 text-xs font-bold text-[#a5b6aa] hover:text-[#d4f24a]" data-testid="link-back-jobs"><ArrowLeft size={15} /> Back to my clips</Link>
       <div className="mt-5 flex flex-col justify-between gap-5 border-b border-[#22362b] pb-6 sm:flex-row sm:items-end">
@@ -557,13 +562,14 @@ function JobDetail() {
       </div>
       {error && <div className="mt-4"><InlineError message={error} /></div>}
       <div className="mx-auto mt-6 max-w-4xl space-y-5">
+        {job.status === 'awaiting_signup' && <SignupGate jobId={job.id} />}
         {job.status === 'awaiting_payment' && <section className="panel p-5" data-testid="payment-required">
           <h2 className="display text-2xl font-bold">One clip. One payment. £2.49.</h2>
           <p role="status" className="mt-2 text-sm text-[#a5b6aa]">{new URLSearchParams(window.location.search).get('payment') === 'success' ? 'We’re waiting for secure confirmation from Stripe. Your commentary will start automatically once payment is confirmed.' : new URLSearchParams(window.location.search).get('payment') === 'cancelled' ? 'Checkout was cancelled. Your clip and settings are saved. Nothing will be generated until payment is confirmed.' : 'Your clip and settings are saved. Complete secure checkout to start your commentary.'}</p>
           <button data-testid="button-pay-for-clip" disabled={checkout.isPending} onClick={onCheckout} className="btn-primary mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-bold">{checkout.isPending ? 'Opening secure checkout…' : 'Continue to Stripe · £2.49'}</button>
         </section>}
         <section className="panel overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">{job.status === 'awaiting_payment' ? 'Waiting for payment' : job.status === 'completed' ? 'Your creation journey' : 'Making your video'}</p><h2 className="display text-2xl font-bold">{job.status === 'awaiting_payment' ? 'Checkout before creation' : job.status === 'failed' ? 'Needs another try' : job.status === 'completed' ? 'Your clip is ready' : job.progress === 0 ? 'Ready to begin' : 'Bringing it to life'}</h2></div><StatusTag status={job.status} /></div>
+          <div className="flex items-center justify-between border-b border-[#22362b] px-5 py-4"><div><p className="eyebrow">{job.status === 'awaiting_signup' ? 'Account setup required' : job.status === 'awaiting_payment' ? 'Waiting for payment' : job.status === 'completed' ? 'Your creation journey' : 'Making your video'}</p><h2 className="display text-2xl font-bold">{job.status === 'awaiting_signup' ? 'Starts after sign-up' : job.status === 'awaiting_payment' ? 'Checkout before creation' : job.status === 'failed' ? 'Needs another try' : job.status === 'completed' ? 'Your clip is ready' : job.progress === 0 ? 'Ready to begin' : 'Bringing it to life'}</h2></div><StatusTag status={job.status} /></div>
           <div className="p-5">
             <div className="flex items-end justify-between"><span className="display text-5xl font-bold">{job.progress}<span className="text-2xl text-[#83968a]">%</span></span><span className="mono text-[10px] uppercase text-[#9fb0a4]">{job.stage}</span></div>
             <div className="meter mt-3 h-2 overflow-hidden rounded-full"><span className="block h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(0, Math.min(job.progress, 100))}%` }} /></div>
@@ -576,7 +582,7 @@ function JobDetail() {
           <div className="flex max-h-[80svh] min-h-[220px] justify-center overflow-hidden bg-[#050806]">
             {job.resultVideoUrl ? <video data-testid="video-result" src={job.resultVideoUrl} controls playsInline className="max-h-[80svh] max-w-full object-contain" /> : <div className="relative grid min-h-[220px] w-full place-items-center bg-[radial-gradient(ellipse_at_50%_90%,rgba(201,226,41,.13),transparent_60%),linear-gradient(140deg,#171b1d,#0d0f13_65%)]">
               <div className="absolute inset-0 opacity-25" style={{ backgroundImage: 'linear-gradient(transparent 49%,rgba(255,255,255,.12) 50%,transparent 51%),linear-gradient(90deg,transparent 49%,rgba(255,255,255,.12) 50%,transparent 51%)', backgroundSize: '44px 44px' }} />
-              <div className="relative text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-[#d4f24a]/40 bg-[#d4f24a]/10 text-[#d4f24a]">{job.status === 'awaiting_payment' ? <Clapperboard size={19} /> : job.status === 'failed' ? <RefreshCw size={19} /> : <LoaderCircle size={19} className="animate-spin" />}</div><p className="display mt-3 text-2xl font-bold">{job.status === 'awaiting_payment' ? 'Waiting for payment' : job.status === 'failed' ? 'Something went wrong' : 'Being made'}</p><p className="mt-1 text-[10px] text-[#9096a0]">{job.progress}% · {job.stage}</p></div>
+              <div className="relative text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-[#d4f24a]/40 bg-[#d4f24a]/10 text-[#d4f24a]">{job.status === 'awaiting_payment' || job.status === 'awaiting_signup' ? <Clapperboard size={19} /> : job.status === 'failed' ? <RefreshCw size={19} /> : <LoaderCircle size={19} className="animate-spin" />}</div><p className="display mt-3 text-2xl font-bold">{job.status === 'awaiting_signup' ? 'Waiting for your account' : job.status === 'awaiting_payment' ? 'Waiting for payment' : job.status === 'failed' ? 'Something went wrong' : 'Being made'}</p><p className="mt-1 text-[10px] text-[#9096a0]">{job.progress}% · {job.stage}</p></div>
             </div>}
           </div>
           <div className="grid grid-cols-3 divide-x divide-[#22362b] border-t border-[#22362b]">

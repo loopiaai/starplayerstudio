@@ -337,10 +337,10 @@ components:
         voiceName: { type: string }
         status:
           type: string
-          enum: [uploaded, awaiting_payment, queued, processing, completed, failed]
+          enum: [uploaded, awaiting_signup, awaiting_payment, queued, processing, completed, failed]
         stage:
           type: string
-          enum: [upload, payment, queued, analysis, commentary, voice, render, delivery, done]
+          enum: [upload, signup, payment, queued, analysis, commentary, voice, render, delivery, done]
         progress: { type: integer, minimum: 0, maximum: 100 }
         durationSeconds: { type: ["number", "null"] }
         width: { type: ["integer", "null"] }
