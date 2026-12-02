@@ -117,10 +117,10 @@ process.env.FREE_CLIP_LAUNCH_AT = "2020-01-01T00:00:00Z";
 process.env.REPLIT_DOMAINS = "starplayer.test"; // checkout opens only for the site's own origin, as in a browser
 process.env.FREE_CLIP_DAILY_CAP = "300";
 
-async function signIn(accountId, email, { verified = true } = {}) {
+async function signIn(accountId, email, { verified = true, clerkCreatedAt = Date.now() } = {}) {
   owners.add(accountId);
   globalThis.__clerk = () => ({ userId: "clerk_" + accountId, sessionClaims: { userId: accountId } });
-  globalThis.__clerkUser = () => ({ primaryEmailAddressId: "e1",
+  globalThis.__clerkUser = () => ({ primaryEmailAddressId: "e1", createdAt: clerkCreatedAt,
     emailAddresses: [{ id: "e1", emailAddress: email, verification: { status: verified ? "verified" : "unverified" } }] });
 }
 function signOut() { globalThis.__clerk = () => ({ userId: null }); globalThis.__clerkUser = undefined; }
@@ -285,9 +285,92 @@ test("another account cannot see or start someone else's clip by guessing its id
 
 test("free-clip status for the button label", async () => {
   signOut();
-  assert.deepEqual((await call("GET", "/free-clip")).json, { signedIn: false, freeClipAvailable: null });
+  assert.deepEqual((await call("GET", "/free-clip")).json, { signedIn: false, freeClipAvailable: true });
   const fresh = `acct_${randomUUID()}`;
   await signIn(fresh, `label.${randomUUID()}@example.com`);
   assert.deepEqual((await call("GET", "/free-clip")).json, { signedIn: true, freeClipAvailable: true });
   signOut();
+});
+
+test("a clip that already has a Stripe checkout is never made free (no payable checkout on a free clip)", async () => {
+  const clip = await guestClip();
+  const jobId = clip.created.json.job.id;
+  const accountId = `acct_${randomUUID()}`;
+  await signIn(accountId, `held.${randomUUID()}@example.com`);
+  try {
+    // Simulate a checkout opened earlier for this clip.
+    await call("GET", "/free-clip", { cookie: clip.guest.cookie }); // claims the guest clip
+    await pool.query("UPDATE commentary_jobs SET status = 'awaiting_payment', stage = 'payment', stripe_checkout_session_id = $2 WHERE id = $1", [jobId, "cs_open_" + jobId]);
+    const r = await call("POST", `/commentary-jobs/${jobId}/start`, { cookie: clip.guest.cookie });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert(r.json.checkoutUrl, "keeps the existing paid checkout");
+    const row = await jobRow(jobId);
+    assert.equal(row.status, "awaiting_payment");
+    assert.equal(row.paid_at, null);
+    assert.equal((await grantsFor(accountId)).length, 0, "no free grant on a clip with a checkout");
+  } finally { signOut(); }
+});
+
+test("a temporary Clerk outage is retryable: no checkout, and the free clip is used once Clerk recovers", async () => {
+  globalThis.__checkouts = [];
+  const clip = await guestClip();
+  const jobId = clip.created.json.job.id;
+  const accountId = `acct_${randomUUID()}`;
+  const email = `outage.${randomUUID()}@example.com`;
+  await signIn(accountId, email);
+  globalThis.__clerkUser = () => { throw new Error("clerk down"); };
+  try {
+    const failed = await call("POST", `/commentary-jobs/${jobId}/start`, { cookie: clip.guest.cookie });
+    assert.equal(failed.status, 503, JSON.stringify(failed.json));
+    assert.match(failed.json.message, /try again/i);
+    assert.equal((await jobRow(jobId)).status, "awaiting_signup", "still waiting, not sent to payment");
+    assert.deepEqual(globalThis.__checkouts, [], "no checkout during the outage");
+    await signIn(accountId, email);
+    const ok = await call("POST", `/commentary-jobs/${jobId}/start`);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.json.checkoutUrl, null, "free once Clerk is back");
+    assert.equal((await jobRow(jobId)).status, "queued");
+  } finally { signOut(); }
+});
+
+test("the payment-page button reconsiders the free clip for an eligible account", async () => {
+  const clip = await guestClip();
+  const jobId = clip.created.json.job.id;
+  const accountId = `acct_${randomUUID()}`;
+  await signIn(accountId, `paybtn.${randomUUID()}@example.com`);
+  try {
+    await call("GET", "/free-clip", { cookie: clip.guest.cookie }); // claims the guest clip
+    // A clip left waiting for payment with no checkout opened yet.
+    await pool.query("UPDATE commentary_jobs SET status = 'awaiting_payment', stage = 'payment' WHERE id = $1", [jobId]);
+    const r = await call("POST", `/commentary-jobs/${jobId}/checkout`);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.checkoutUrl, null, "free, not checkout");
+    assert.equal((await jobRow(jobId)).status, "queued");
+    assert.equal((await grantsFor(accountId)).length, 1);
+  } finally { signOut(); }
+});
+
+test("an old Clerk account is not 'new' just because our local record is new", async () => {
+  const clip = await guestClip();
+  const accountId = `acct_${randomUUID()}`;
+  await signIn(accountId, `oldclerk.${randomUUID()}@example.com`, { clerkCreatedAt: Date.parse("2019-06-01T00:00:00Z") });
+  try {
+    const r = await call("POST", `/commentary-jobs/${clip.created.json.job.id}/start`, { cookie: clip.guest.cookie });
+    assert(r.json.checkoutUrl, "existing Clerk account pays");
+    assert.equal((await grantsFor(accountId)).length, 0);
+    assert.equal((await call("GET", "/free-clip")).json.freeClipAvailable, false, "wording does not promise free");
+  } finally { signOut(); }
+});
+
+test("signed-out wording promises a free clip only while the offer is on and under today's cap", async () => {
+  signOut();
+  assert.equal((await call("GET", "/free-clip")).json.freeClipAvailable, true);
+  const saved = process.env.FREE_CLIP_LAUNCH_AT;
+  delete process.env.FREE_CLIP_LAUNCH_AT;
+  try { assert.equal((await call("GET", "/free-clip")).json.freeClipAvailable, false, "offer off"); }
+  finally { process.env.FREE_CLIP_LAUNCH_AT = saved; }
+  const { rows: [{ n }] } = await pool.query("SELECT count(*)::int AS n FROM free_clip_grants WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'");
+  process.env.FREE_CLIP_DAILY_CAP = String(n);
+  try { assert.equal((await call("GET", "/free-clip")).json.freeClipAvailable, false, "cap reached"); }
+  finally { process.env.FREE_CLIP_DAILY_CAP = "300"; }
 });

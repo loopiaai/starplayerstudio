@@ -126,6 +126,8 @@ function SignupGate({ jobId }: { jobId: string }) {
   const [error, setError] = useState('');
   const started = useRef(false);
   const here = typeof window !== 'undefined' ? window.location.href : '';
+  const offer = useFreeClipStatus();
+  const free = offer.data?.freeClipAvailable === true;
   useEffect(() => {
     if (!isLoaded || !isSignedIn || started.current) return;
     started.current = true;
@@ -143,9 +145,9 @@ function SignupGate({ jobId }: { jobId: string }) {
     {error && <div className="mt-3"><InlineError message={error} /><button className="btn-secondary mt-3 h-10 rounded-lg px-4 text-xs font-bold" onClick={() => { setError(''); started.current = false; void qc.invalidateQueries({ queryKey: getGetCommentaryJobQueryKey(jobId) }); window.location.reload(); }}>Try again</button></div>}
   </section>;
   return <section className="panel p-5" data-testid="signup-required">
-    <p className="eyebrow">One step before your free clip</p>
-    <h2 className="display mt-1 text-2xl font-bold">Create your free account to start</h2>
-    <p className="mt-2 text-sm leading-6 text-[#b4c2b8]">Your clip is uploaded and saved. We'll start making your commentary as soon as your account is set up, and your first clip is free.</p>
+    <p className="eyebrow">{free ? 'One step before your free clip' : 'One step before your clip'}</p>
+    <h2 className="display mt-1 text-2xl font-bold">{free ? 'Create your free account to start' : 'Create your account to continue'}</h2>
+    <p className="mt-2 text-sm leading-6 text-[#b4c2b8]">{free ? 'Your clip is uploaded and saved. We’ll start making your commentary as soon as your account is set up, and your first clip is free.' : offer.data?.freeClipAvailable === false ? 'Your clip is uploaded and saved. Once your account is set up you’ll go to secure checkout (£2.49) to start your commentary.' : 'Your clip is uploaded and saved. Set up your account to continue.'}</p>
     <div className="mt-4 flex justify-center">
       <SignUp routing="hash" forceRedirectUrl={here} signInForceRedirectUrl={here}
         signInUrl={`${basePath}/sign-in?redirect_url=${encodeURIComponent(here)}`} />
@@ -330,9 +332,9 @@ function Home() {
           </details>
           {error && <InlineError message={error} />}
           <button data-testid="button-start-processing" onClick={startJob} disabled={pending || checkingClip || !file || !namesReady || !selectedVoice || !rights || voicesQuery.isError} className="btn-primary flex h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-base">
-            {pending ? <><LoaderCircle size={18} className="animate-spin" />{upload.isPending || uploadingBytes ? 'Uploading your clip…' : completeUpload.isPending ? 'Preparing your clip…' : 'Starting your clip…'}</> : <><Mic size={18} /> {freeClip.data?.signedIn === false ? 'Create commentary · first clip free' : freeClip.data?.freeClipAvailable ? 'Create my free clip' : 'Continue to payment · £2.49'}</>}
+            {pending ? <><LoaderCircle size={18} className="animate-spin" />{upload.isPending || uploadingBytes ? 'Uploading your clip…' : completeUpload.isPending ? 'Preparing your clip…' : 'Starting your clip…'}</> : <><Mic size={18} /> {freeClip.data?.freeClipAvailable === true ? (freeClip.data.signedIn ? 'Create my free clip' : 'Create commentary · first clip free') : freeClip.data?.signedIn && freeClip.data.freeClipAvailable === false ? 'Continue to payment · £2.49' : 'Create commentary'}</>}
           </button>
-          <p className="text-center text-xs text-[#9fb0a4]">{freeClip.data?.signedIn === false ? 'Your first clip is free with a new account, then £2.49 a clip.' : freeClip.data?.freeClipAvailable ? 'Your first clip is free.' : '£2.49 for one clip.'}</p>
+          <p className="text-center text-xs text-[#9fb0a4]">{freeClip.data?.freeClipAvailable === true ? (freeClip.data.signedIn ? 'Your first clip is free.' : 'Your first clip is free with a new account, then £2.49 a clip.') : freeClip.data?.freeClipAvailable === false ? (freeClip.data.signedIn ? '£2.49 for one clip.' : 'Create an account, then £2.49 for one clip.') : '£2.49 a clip.'}</p>
           {missing && !pending && <p className="text-center text-xs text-[#83968a]" data-testid="text-missing-step">{missing}</p>}
         </div>
       </section>

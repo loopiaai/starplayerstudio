@@ -29,8 +29,8 @@ import { Router, type Request, type Response } from "express";
 import { limitUploadStarts, requireAuth, resolveOwner } from "../middlewares/requireAuth";
 import { clearGuestCookie, createRateLimiter, guestUserId, readGuestToken } from "../lib/guestSession";
 import { claimGuestClips } from "../lib/guestClaim";
-import { freeClipAvailable, normaliseEmailKey, reserveFreeClip } from "../lib/freeClip";
-import { verifiedPrimaryEmail } from "../lib/clerkEmail";
+import { freeClipAvailable, freeClipLaunchAt, freeClipOfferOpen, normaliseEmailKey, reserveFreeClip } from "../lib/freeClip";
+import { clerkAccountFacts } from "../lib/clerkEmail";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -580,7 +580,9 @@ router.post(
     try {
       response.json(
         CreateCommentaryCheckoutResponse.parse(
-          await createCheckoutResult(owned.job, owned.upload, request),
+          // Accounts get the same decision as "start": a free first clip if
+          // still eligible (e.g. after a temporary Clerk outage), else checkout.
+          await startOrCheckout(owned.job, owned.upload, request),
         ),
       );
     } catch (error) {
@@ -946,17 +948,23 @@ async function startOrCheckout(
     if (job.status === "awaiting_payment") return createCheckoutResult(job, upload, request);
     return { job: await serializeJob(job, upload), checkoutUrl: null };
   }
-  const email = await verifiedPrimaryEmail(request).catch((error: unknown) => {
-    request.log.warn({ errorName: getErrorName(error) }, "Could not read verified email; using paid checkout");
-    return null;
-  });
-  const emailKey = email ? normaliseEmailKey(email) : null;
-  if (emailKey) {
-    const decision = await reserveFreeClip({ account: request.dbUser!, emailKey, jobId: job.id });
-    request.log.info({ jobId: job.id, decision }, "Free first clip decision");
-    if (decision.kind === "reserved" || decision.kind === "already_free") {
-      const [started] = await db.select().from(commentaryJobsTable).where(eq(commentaryJobsTable.id, job.id)).limit(1);
-      return { job: await serializeJob(started ?? job, upload), checkoutUrl: null };
+  // Only ask Clerk when the offer is on. If Clerk can't be reached, fail with
+  // a retryable error: never turn a temporary outage into "please pay".
+  if (freeClipLaunchAt() && !job.stripeCheckoutSessionId) {
+    const facts = await clerkAccountFacts(request).catch((error: unknown) => {
+      request.log.warn({ errorName: getErrorName(error) }, "Could not read the account from Clerk");
+      throw new Error("ACCOUNT_CHECK_UNAVAILABLE");
+    });
+    const emailKey = facts.verifiedEmail ? normaliseEmailKey(facts.verifiedEmail) : null;
+    if (emailKey) {
+      const decision = await reserveFreeClip({
+        account: request.dbUser!, accountCreatedAt: facts.createdAt, emailKey, jobId: job.id,
+      });
+      request.log.info({ jobId: job.id, decision }, "Free first clip decision");
+      if (decision.kind === "reserved" || decision.kind === "already_free") {
+        const [started] = await db.select().from(commentaryJobsTable).where(eq(commentaryJobsTable.id, job.id)).limit(1);
+        return { job: await serializeJob(started ?? job, upload), checkoutUrl: null };
+      }
     }
   }
   let payable = job;
@@ -1006,17 +1014,23 @@ router.post("/commentary-jobs/:jobId/start", resolveOwner("required"), async (re
 
 /** Is this visitor's first clip free? (Button label only; the server decides at start.) */
 router.get("/free-clip", resolveOwner("optional"), async (request, response) => {
-  if (request.ownerKind !== "account" || !request.dbUser) {
-    response.json({ signedIn: false, freeClipAvailable: null });
-    return;
-  }
   try {
-    const email = await verifiedPrimaryEmail(request).catch(() => null);
-    const available = await freeClipAvailable(request.dbUser, email ? normaliseEmailKey(email) : null);
-    response.json({ signedIn: true, freeClipAvailable: available });
+    if (request.ownerKind !== "account" || !request.dbUser) {
+      // Signed out: promise a free first clip only while the offer is actually open.
+      response.json({ signedIn: false, freeClipAvailable: await freeClipOfferOpen() });
+      return;
+    }
+    if (!freeClipLaunchAt()) {
+      response.json({ signedIn: true, freeClipAvailable: false });
+      return;
+    }
+    const facts = await clerkAccountFacts(request);
+    const emailKey = facts.verifiedEmail ? normaliseEmailKey(facts.verifiedEmail) : null;
+    response.json({ signedIn: true, freeClipAvailable: await freeClipAvailable(request.dbUser, facts.createdAt, emailKey) });
   } catch (error) {
+    // Unknown: show neutral wording; the server still decides at start.
     request.log.warn({ errorName: getErrorName(error) }, "Could not check free clip availability");
-    response.json({ signedIn: true, freeClipAvailable: false });
+    response.json({ signedIn: request.ownerKind === "account", freeClipAvailable: null });
   }
 });
 
@@ -1092,6 +1106,7 @@ function trustedCheckoutOrigin(request: Request): string {
 
 function checkoutErrorStatus(error: unknown): number {
   if (error instanceof Error && (
+    error.message === "ACCOUNT_CHECK_UNAVAILABLE" ||
     error.message === "SOURCE_CLIP_UNAVAILABLE" ||
     error.message === "UPLOAD_NOT_FOUND"
   )) return 503;
@@ -1099,6 +1114,9 @@ function checkoutErrorStatus(error: unknown): number {
 }
 
 function checkoutErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message === "ACCOUNT_CHECK_UNAVAILABLE") {
+    return "We couldn’t confirm your account just now. Your clip is saved; please try again in a moment.";
+  }
   if (error instanceof Error && error.message === "CHECKOUT_UPLOAD_TOO_OLD") {
     return "This saved upload is nearing expiry. Please upload your clip again before paying.";
   }

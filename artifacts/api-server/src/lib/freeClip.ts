@@ -7,11 +7,14 @@ import { isGuestUserId } from "./guestSession";
  *
  * - One free completed clip per NEW account and per verified email address
  *   (normalised so Gmail dots / "+tags" of the same inbox count once).
- * - Only accounts created on or after FREE_CLIP_LAUNCH_AT are eligible, so
- *   existing accounts are never silently given a free clip. If that setting
+ * - Only accounts created (in Clerk, not just our local copy) on or after
+ *   FREE_CLIP_LAUNCH_AT are eligible, so existing accounts are never silently
+ *   given a free clip. If that setting
  *   is missing the offer is OFF and everyone pays (safe default, kill switch).
  * - At most FREE_CLIP_DAILY_CAP (default 300) free clips start per UTC day;
  *   beyond that new users see the normal £2.49 checkout.
+ * - A clip that already has a Stripe checkout attached is never made free, so
+ *   no open checkout can ever take payment for a free clip.
  * - Reserving the free clip marks the job cleared to process (paid_at set,
  *   no Stripe payment), so retries, cleanup protection and the worker treat it
  *   exactly like a paid clip. A retry re-runs the same job, never a new grant.
@@ -60,9 +63,11 @@ export type FreeClipDecision =
  * "already_free".
  */
 export async function reserveFreeClip({
-  account, emailKey, jobId, now = new Date(), env = process.env,
+  account, accountCreatedAt, emailKey, jobId, now = new Date(), env = process.env,
 }: {
   account: User;
+  /** Trusted creation time of the account (from Clerk). */
+  accountCreatedAt: Date;
   emailKey: string;
   jobId: string;
   now?: Date;
@@ -79,14 +84,13 @@ export async function reserveFreeClip({
 
     const launch = freeClipLaunchAt(env);
     if (!launch) return { kind: "not_eligible", reason: "offer_off" };
-    if (account.createdAt < launch) return { kind: "not_eligible", reason: "existing_account" };
+    if (createdBefore(account, accountCreatedAt, launch)) return { kind: "not_eligible", reason: "existing_account" };
 
-    const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(freeClipGrantsTable)
-      .where(gte(freeClipGrantsTable.createdAt, dayStart));
-    if (count >= freeClipDailyCap(env)) return { kind: "not_eligible", reason: "daily_cap" };
+    if (await grantsToday(tx, now) >= freeClipDailyCap(env)) return { kind: "not_eligible", reason: "daily_cap" };
 
-    // Clear the job to process: only this account's own, not-yet-started job.
+    // Clear the job to process: only this account's own, not-yet-started job
+    // that has no Stripe checkout attached (an open checkout must never be
+    // able to take payment for a free clip).
     const started = await tx.update(commentaryJobsTable)
       .set({ status: "queued", stage: "queued", paidAt: now, updatedAt: now })
       .where(and(
@@ -94,6 +98,7 @@ export async function reserveFreeClip({
         eq(commentaryJobsTable.ownerId, account.id),
         inArray(commentaryJobsTable.status, ["awaiting_signup", "awaiting_payment"]),
         isNull(commentaryJobsTable.paidAt),
+        isNull(commentaryJobsTable.stripeCheckoutSessionId),
       ))
       .returning({ id: commentaryJobsTable.id });
     if (!started.length) return { kind: "not_eligible", reason: "not_startable" };
@@ -103,13 +108,33 @@ export async function reserveFreeClip({
   });
 }
 
-/** Whether this account could still get a free clip (for the button label). Read-only. */
-export async function freeClipAvailable(account: User, emailKey: string | null, env = process.env): Promise<boolean> {
+/** Older of Clerk's and our own record: either one predating launch means "existing account". */
+function createdBefore(account: User, accountCreatedAt: Date, launch: Date): boolean {
+  return accountCreatedAt < launch || account.createdAt < launch;
+}
+
+type Reader = Pick<typeof db, "select">;
+async function grantsToday(reader: Reader, now: Date): Promise<number> {
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const [{ count }] = await reader.select({ count: sql<number>`count(*)::int` }).from(freeClipGrantsTable)
+    .where(gte(freeClipGrantsTable.createdAt, dayStart));
+  return count;
+}
+
+/** Is the offer running right now (switched on and today's cap not reached)? Read-only. */
+export async function freeClipOfferOpen(now = new Date(), env = process.env): Promise<boolean> {
+  if (!freeClipLaunchAt(env)) return false;
+  return (await grantsToday(db, now)) < freeClipDailyCap(env);
+}
+
+/** Whether this account could still get a free clip (for the wording only). Read-only. */
+export async function freeClipAvailable(
+  account: User, accountCreatedAt: Date, emailKey: string | null, env = process.env,
+): Promise<boolean> {
   const launch = freeClipLaunchAt(env);
-  if (!launch || isGuestUserId(account.id) || account.createdAt < launch) return false;
-  const conditions = [eq(freeClipGrantsTable.accountId, account.id)];
-  if (emailKey) conditions.push(eq(freeClipGrantsTable.emailKey, emailKey));
+  if (!launch || !emailKey || isGuestUserId(account.id) || createdBefore(account, accountCreatedAt, launch)) return false;
   const [grant] = await db.select({ id: freeClipGrantsTable.id }).from(freeClipGrantsTable)
-    .where(or(...conditions)).limit(1);
-  return !grant;
+    .where(or(eq(freeClipGrantsTable.accountId, account.id), eq(freeClipGrantsTable.emailKey, emailKey))).limit(1);
+  if (grant) return false;
+  return freeClipOfferOpen(new Date(), env);
 }
