@@ -377,6 +377,8 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
       const events = await seeClip({
         ...subject, videoPath: sourcePath, workDir,
         durationSeconds: loaded.upload.durationSeconds, onReport: premiumReport,
+        personality: loaded.job.personality as "professional" | "epic" | "hilarious" | "savage",
+        language: commentaryLanguage(loaded.job.language), voiceId: loaded.job.voiceId,
       });
       await updateJob(jobId, { events, stage: "commentary", progress: 34 });
       loaded = await requireJob(jobId);
@@ -443,6 +445,7 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         language: commentaryLanguage(loaded.job.language),
         voiceId: loaded.job.voiceId,
         onReport: premiumReport,
+        videoPath: sourcePath, workDir,
       }) : await generateCommentarySegments({
         language: commentaryLanguage(loaded.job.language),
         voiceId: loaded.job.voiceId,
@@ -503,7 +506,7 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         rewrite: (previous, notes) => rewriteForTiming({
           ...subject, previous, notes, events: loaded.job.events,
           durationSeconds: loaded.upload.durationSeconds, personality, language,
-          voiceId: loaded.job.voiceId, onReport: premiumReport,
+          voiceId: loaded.job.voiceId, onReport: premiumReport, videoPath: sourcePath, workDir,
         }),
         onNewScript: async (segments) => { await updateJob(jobId, { segments }); },
         probeDuration: probeAudioDuration,

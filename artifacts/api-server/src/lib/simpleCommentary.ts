@@ -13,6 +13,7 @@
  *   CHECK   After Shotstack, Gemini watches and listens to the exact file.
  */
 import { execFile } from "node:child_process";
+import { z } from "zod/v4";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -27,7 +28,7 @@ import {
   applyGoalCheck, buildTimeline, confirmedGoalTimes, goalCheckPrompt, goalCheckSchema, seePrompt, storySchema,
   timelineFromEvents, timelineToEvents, type SharedTimeline,
 } from "./premiumTimeline";
-import { crowdKinds, scriptToSegments, writeCheckedScript, type CrowdKind } from "./premiumWriter";
+import { craftGuidanceEnabled, crowdKinds, scriptToSegments, writeCheckedScript, type CrowdKind, type Script } from "./premiumWriter";
 import {
   buildOneTakeScript, GOAL_WORD_LEAD, GOAL_WORD_WINDOW, locatePhrases, mustCall, SILENT_DB,
   type Alignment, type OneTakeTrack,
@@ -39,6 +40,7 @@ import { listenPrompt, listenSchema, listenVerdict, mustCallsFrom, reviewCopy } 
 import { logger } from "./logger";
 import { placedAudioTimingEvidence } from "./voiceTimingEvidence";
 import { recordProviderUsage } from "./providerUsage";
+import { callBrief, judgeBrief, watchBrief, type TeamSheetInput } from "./commentaryBriefs";
 
 const execFileAsync = promisify(execFile);
 
@@ -125,13 +127,19 @@ type Report = (report: Record<string, unknown>) => void;
 /** Gemini watches the clip. Returns the timeline as job events. Not football → NOT_FOOTBALL (no commentary, no refund). */
 export async function seeClip(input: Subject & {
   videoPath: string; workDir: string; durationSeconds: number; onReport?: Report;
+  /** With the customer's style, language and voice, Gemini watches as the commentator it will be. */
+  personality?: CommentaryPersonality; language?: CommentaryLanguage; voiceId?: string;
 }): Promise<SportEvent[]> {
   const video = await watchableCopy(input.videoPath, input.workDir);
-  const response = storySchema.parse(await askGemini(seePrompt({
-    durationSeconds: input.durationSeconds, focusMode: input.focusMode,
-    playerName: input.playerName, teamName: input.teamName, playerRole: input.playerRole ?? null,
-    playerCue: input.playerCue ?? null, focusNote: input.focusNote ?? null,
-  }), video, WATCH_FPS.see));
+  const asCommentator = craftGuidanceEnabled() && input.personality && input.language && input.voiceId;
+  const prompt = asCommentator
+    ? watchBrief(sheetFor({ ...input, personality: input.personality!, language: input.language!, voiceId: input.voiceId! }))
+    : seePrompt({
+      durationSeconds: input.durationSeconds, focusMode: input.focusMode,
+      playerName: input.playerName, teamName: input.teamName, playerRole: input.playerRole ?? null,
+      playerCue: input.playerCue ?? null, focusNote: input.focusNote ?? null,
+    });
+  const response = storySchema.parse(await askGemini(prompt, video, WATCH_FPS.see));
   if (!response.isFootball || !response.moments.length) throw new Error("NOT_FOOTBALL");
   let { timeline, unsureGoalTimes } = buildTimeline({
     response, durationSeconds: input.durationSeconds, focusMode: input.focusMode,
@@ -166,18 +174,96 @@ export function goalTimesFromEvents(events: SportEvent[]): number[] {
 
 // ------------------------------------------------------------------ WRITE
 
+function sheetFor(input: Subject & { personality: CommentaryPersonality; language: CommentaryLanguage;
+  voiceId: string; durationSeconds: number }): TeamSheetInput {
+  return {
+    focusMode: input.focusMode, playerName: input.playerName, teamName: input.teamName,
+    playerRole: input.playerRole ?? null, playerCue: input.playerCue ?? null, focusNote: input.focusNote ?? null,
+    personality: input.personality, language: input.language, voiceId: input.voiceId, durationSeconds: input.durationSeconds,
+  };
+}
+
+type Author = "gemini" | "claude";
+const AUTHOR_TAG = /;\s*by=(gemini|claude)/;
+const authorOf = (segments: CommentarySegment[]): Author | null =>
+  (segments.find(s => AUTHOR_TAG.test(s.delivery))?.delivery.match(AUTHOR_TAG)?.[1] as Author | undefined) ?? null;
+
+/**
+ * Two of the greatest commentators call the clip: Gemini with the video in
+ * front of it, Claude from Gemini's full telling. Each call passes the same
+ * checks (one rewrite allowed). One passes: it wins. Both pass: Gemini, who
+ * saw the play, judges them blind, twice with the order swapped, truth first.
+ * WRITER_CRAFT_GUIDANCE=off, or no video: Claude alone with the launch brief.
+ */
 export async function writeCommentary(input: Subject & {
   events: SportEvent[]; durationSeconds: number; personality: CommentaryPersonality;
   language: CommentaryLanguage; voiceId: string; onReport?: Report;
+  videoPath?: string; workDir?: string;
 }): Promise<CommentarySegment[]> {
   const timeline = loadTimeline(input.events, input);
-  const script = await writeCheckedScript({
-    timeline, durationSeconds: input.durationSeconds, personality: input.personality,
-    language: input.language, voiceId: input.voiceId, write: askClaude, onReport: input.onReport,
-  });
-  const segments = scriptToSegments(script, timeline, input.durationSeconds, input.language);
+  const base = { timeline, durationSeconds: input.durationSeconds, personality: input.personality,
+    language: input.language, voiceId: input.voiceId, onReport: input.onReport };
+  if (!craftGuidanceEnabled() || !input.videoPath || !input.workDir) {
+    const script = await writeCheckedScript({ ...base, write: askClaude });
+    return toSegments(script, timeline, input, null);
+  }
+  const sheet = sheetFor(input);
+  const video = await watchableCopy(input.videoPath, input.workDir);
+  const [gemini, claude] = await Promise.allSettled([
+    writeCheckedScript({ ...base, label: "gemini", write: prompt => askGemini(prompt, video, WATCH_FPS.see, "write"),
+      brief: callBrief({ ...sheet, timeline, author: "watcher" }) }),
+    writeCheckedScript({ ...base, label: "claude", write: askClaude,
+      brief: callBrief({ ...sheet, timeline, author: "partner", telling: timeline.telling }) }),
+  ]);
+  if (gemini.status === "rejected" && claude.status === "rejected") throw gemini.reason;
+  let winner: Author;
+  if (gemini.status === "rejected") winner = "claude";
+  else if (claude.status === "rejected") winner = "gemini";
+  else winner = await judgeCalls(video, sheet, gemini.value, claude.value, input.onReport);
+  input.onReport?.({ stage: "commentators", winner,
+    passed: { gemini: gemini.status === "fulfilled", claude: claude.status === "fulfilled" } });
+  const script = winner === "gemini" ? (gemini as PromiseFulfilledResult<Script>).value : (claude as PromiseFulfilledResult<Script>).value;
+  return toSegments(script, timeline, input, winner);
+}
+
+function toSegments(script: Script, timeline: SharedTimeline, input: { durationSeconds: number; language: CommentaryLanguage },
+  author: Author | null): CommentarySegment[] {
+  const segments = scriptToSegments(script, timeline, input.durationSeconds, input.language)
+    .map(segment => author ? { ...segment, delivery: `${segment.delivery}; by=${author}` } : segment);
   if (!segments.length) throw new Error("NO_COMMENTARY_SEGMENTS");
   return segments;
+}
+
+const judgeSchema = z.object({
+  winner: z.enum(["A", "B"]),
+  faultsA: z.array(z.string()).default([]),
+  faultsB: z.array(z.string()).default([]),
+  why: z.string().default(""),
+});
+const asCall = (script: Script) => [...script.lines].sort((a, b) => a.startSeconds - b.startSeconds)
+  .map(line => `${line.startSeconds.toFixed(1)}s  ${line.text}`).join("\n");
+
+/** Gemini judges blind, twice with A and B swapped; a split goes to the call with fewer faults. */
+async function judgeCalls(video: Buffer, sheet: TeamSheetInput, gemini: Script, claude: Script, onReport?: Report): Promise<Author> {
+  const verdicts: Array<{ order: string; winner: Author; faults: Record<Author, number>; why: string }> = [];
+  for (const [a, b, order] of [["gemini", "claude", "gemini=A"], ["claude", "gemini", "claude=A"]] as const) {
+    try {
+      const calls: Record<Author, Script> = { gemini, claude };
+      const verdict = judgeSchema.parse(await askGemini(judgeBrief({ ...sheet, a: asCall(calls[a]), b: asCall(calls[b]) }),
+        video, WATCH_FPS.finalCheck, "judge"));
+      verdicts.push({ order, winner: verdict.winner === "A" ? a : b, why: verdict.why,
+        faults: { [a]: verdict.faultsA.length, [b]: verdict.faultsB.length } as Record<Author, number> });
+    } catch (error) {
+      logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Judge unavailable");
+    }
+  }
+  const votes = { gemini: verdicts.filter(v => v.winner === "gemini").length, claude: verdicts.filter(v => v.winner === "claude").length };
+  const faults = { gemini: verdicts.reduce((n, v) => n + v.faults.gemini, 0), claude: verdicts.reduce((n, v) => n + v.faults.claude, 0) };
+  // Agreement wins; a split (or no verdict) goes to fewer faults, then to the one who saw the play.
+  const winner: Author = votes.gemini !== votes.claude ? (votes.gemini > votes.claude ? "gemini" : "claude")
+    : faults.claude < faults.gemini ? "claude" : "gemini";
+  onReport?.({ stage: "judge", verdicts, votes, faults, winner });
+  return winner;
 }
 
 // ------------------------------------------------------------------ VOICE
@@ -188,7 +274,7 @@ const isRequired = (segment: CommentarySegment) => mustCall(segment) !== null;
 
 /** Strip internal tags before the voice sees the delivery note. */
 export function voiceDelivery(delivery: string): string {
-  return delivery.replace(CROWD_TAG, "").replace(MUST_TAG, "").trim();
+  return delivery.replace(CROWD_TAG, "").replace(MUST_TAG, "").replace(/;\s*by=(gemini|claude)/g, "").trim();
 }
 
 export type VoicedTrack = OneTakeTrack;
@@ -462,14 +548,25 @@ export async function performCommentary(input: Subject & {
 export async function rewriteForTiming(input: Subject & {
   previous: CommentarySegment[]; notes: string[]; events: SportEvent[]; durationSeconds: number;
   personality: CommentaryPersonality; language: CommentaryLanguage; voiceId: string; onReport?: Report;
+  videoPath?: string; workDir?: string;
 }): Promise<CommentarySegment[]> {
   const timeline = loadTimeline(input.events, input);
+  // The commentator who wrote the call rewrites it with the measured timings
+  // (Gemini with the video in front of it, so nothing gets invented).
+  const author = craftGuidanceEnabled() ? authorOf(input.previous) : null;
+  const video = author === "gemini" && input.videoPath && input.workDir ? await watchableCopy(input.videoPath, input.workDir) : null;
+  const sheet = sheetFor(input);
   const script = await writeCheckedScript({
     timeline, durationSeconds: input.durationSeconds, personality: input.personality, language: input.language,
-    voiceId: input.voiceId, write: askClaude, onReport: input.onReport,
+    voiceId: input.voiceId, onReport: input.onReport,
+    ...(video
+      ? { label: "gemini", write: (prompt: string) => askGemini(prompt, video, WATCH_FPS.see, "rewrite"), brief: callBrief({ ...sheet, timeline, author: "watcher" }) }
+      : author
+        ? { label: "claude", write: askClaude, brief: callBrief({ ...sheet, timeline, author: "partner", telling: timeline.telling }) }
+        : { write: askClaude }),
     revision: { previous: input.previous.map(s => ({ startSeconds: s.startSeconds, text: s.spokenText })), notes: input.notes },
   });
-  return scriptToSegments(script, timeline, input.durationSeconds, input.language);
+  return toSegments(script, timeline, input, video ? "gemini" : author);
 }
 
 // ------------------------------------------------------------------ CROWD

@@ -9,11 +9,11 @@ await mkdir(path.resolve(import.meta.dirname, "../.data"), { recursive: true });
 const temp = await mkdtemp(path.resolve(import.meta.dirname, "../.data/premium-commentary-"));
 after(() => rm(temp, { recursive: true, force: true }));
 const stubs = {
-  "@workspace/integrations-gemini-ai": "export const ai = {};",
-  "@workspace/integrations-anthropic-ai": "export const anthropic = {};",
+  "@workspace/integrations-gemini-ai": "export const ai = { models: { generateContent: (...a) => globalThis.__gemini(...a) } };",
+  "@workspace/integrations-anthropic-ai": "export const anthropic = { messages: { create: (...a) => globalThis.__claude(...a) } };",
 };
 await build({
-  entryPoints: ["simpleCommentary", "premiumTimeline", "premiumWriter", "premiumListen", "broadcastAudio"]
+  entryPoints: ["simpleCommentary", "premiumTimeline", "premiumWriter", "premiumListen", "broadcastAudio", "commentaryBriefs"]
     .map(n => path.resolve(import.meta.dirname, `../src/lib/${n}.ts`)),
   outdir: temp, bundle: true, platform: "node", format: "esm", packages: "external",
   plugins: [{ name: "stubs", setup(b) {
@@ -458,4 +458,72 @@ test("the writer directs its own voice: tags reach the performance; a goal call 
   const segments = scriptToSegments(script, timeline, 12, "en");
   assert.match(segments[0].delivery, /; voice=whispers$/);
   assert.doesNotMatch(segments[1].delivery, /voice=/);
+});
+
+// ---------- The briefs: two elite commentators and a blind judge
+
+const sheetInput = (extra = {}) => ({ focusMode: "player", playerName: "Rafa", teamName: "Rangers", playerRole: null,
+  playerCue: null, focusNote: null, personality: "epic", language: "en", voiceId: "SxQeHbQflWybAz4UUcEn", durationSeconds: 24, ...extra });
+
+test("team sheet: only what the uploader gave; the four studio styles are distinct", async () => {
+  const { teamSheet, watchBrief } = await load("commentaryBriefs");
+  const bare = teamSheet(sheetInput());
+  assert.doesNotMatch(bare, /How to spot them|undefined|null/);
+  assert.match(bare, /find the moment yourself/);
+  assert.match(bare, /24\.0 seconds/);
+  const full = teamSheet(sheetInput({ playerRole: "goalkeeper", playerCue: "yellow gloves", focusNote: "the double save" }));
+  assert.match(full, /"Rafa", goalkeeper of "Rangers"/);
+  assert.match(full, /yellow gloves/);
+  assert.match(full, /the double save/);
+  assert.match(teamSheet(sheetInput({ focusMode: "team", playerName: null })), /the whole team, "Rangers"/);
+  const styles = ["professional", "epic", "hilarious", "savage"].map(p => teamSheet(sheetInput({ personality: p })));
+  for (const [style, name] of [[0, "CLASSIC"], [1, "BIG MOMENT"], [2, "PLAYFUL"], [3, "BOLD"]]) assert.match(styles[style], new RegExp(name));
+  assert.match(watchBrief(sheetInput()), /you are their eyes/i);
+  assert.doesNotMatch(watchBrief(sheetInput()), /grassroots|Sunday league/i, "any football, any level");
+});
+
+test("two commentators: both pass, Gemini judges blind twice with the order swapped; one fails, the other wins", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const video = path.join(temp, "judge-clip.mp4");
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=s=160x90:r=10:d=12", "-c:v", "libx264", "-pix_fmt", "yuv420p", video]);
+  const { timeline } = timelineFor([moment(3, "through_ball", { starInvolved: true, importance: 3 }), moment(9, "goal")],
+    { playerName: "Rafa", teamName: "Rangers", duration: 12 });
+  const events = timelineToEvents({ ...timeline, telling: "Rafa threads a ground pass through the back line at 3s; the striker finishes low at 9s." });
+  const script = (who) => ({ lines: [
+    { startSeconds: 0.3, text: `${who}: Rangers building`, energy: "building" },
+    { startSeconds: 3, text: "Rafa, through it goes along the ground for Rangers", energy: "building" },
+    { startSeconds: 9, text: "GOAL! What a goal!", energy: "peak" }], crowd: [] });
+  const prompts = { gemini: [], claude: [] };
+  globalThis.__claude = async (request) => { prompts.claude.push(request.messages[0].content);
+    return { content: [{ type: "text", text: JSON.stringify(script("Claude")) }], usage: { input_tokens: 1, output_tokens: 1 } }; };
+  const judgeVotes = [];
+  globalThis.__gemini = async (request) => {
+    const prompt = request.contents[0].parts[1].text;
+    prompts.gemini.push(prompt);
+    if (/TWO CALLS, A AND B/.test(prompt)) {
+      // The judge prefers Claude's call wherever it sits.
+      const claudeIsA = /CALL A:\n0\.3s  Claude/.test(prompt);
+      judgeVotes.push(claudeIsA ? "A" : "B");
+      return { text: JSON.stringify({ winner: claudeIsA ? "A" : "B", faultsA: [], faultsB: [], why: "fresher" }) };
+    }
+    return { text: JSON.stringify(script("Gemini")) };
+  };
+  const reports = [];
+  const base = { focusMode: "player", playerName: "Rafa", teamName: "Rangers", events, durationSeconds: 12, personality: "hilarious",
+    language: "en", voiceId: "SxQeHbQflWybAz4UUcEn", videoPath: video, workDir: temp, onReport: r => reports.push(r) };
+  const segments = await premium.writeCommentary(base);
+  assert.match(segments[0].spokenText, /^Claude/, "the judged winner is used");
+  assert(segments.every(s => /; by=claude/.test(s.delivery)), "the winner is remembered for timing rewrites");
+  assert.equal(judgeVotes.length, 2, "judged twice");
+  assert.match(prompts.claude[0], /Rafa threads a ground pass/, "Claude writes from Gemini's telling");
+  assert.match(prompts.claude[0], /PLAYFUL/);
+  assert.equal(reports.find(r => r.stage === "judge").winner, "claude");
+  assert.equal(premium.voiceDelivery(segments[0].delivery).includes("by="), false, "never reaches the voice");
+
+  // Claude's call fails its checks twice (no goal call): Gemini's passing call wins without a judge.
+  globalThis.__claude = async () => ({ content: [{ type: "text", text: JSON.stringify({ lines: [{ startSeconds: 0.3, text: "Rangers", energy: "calm" }], crowd: [] }) }], usage: { input_tokens: 1, output_tokens: 1 } });
+  judgeVotes.length = 0;
+  const fallback = await premium.writeCommentary(base);
+  assert.match(fallback[0].spokenText, /^Gemini/);
+  assert.equal(judgeVotes.length, 0);
 });

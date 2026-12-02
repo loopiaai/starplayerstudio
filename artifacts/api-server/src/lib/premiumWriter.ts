@@ -246,7 +246,7 @@ export type WriterAttempt = (prompt: string) => Promise<unknown>;
  * Throws PREMIUM_SCRIPT_CHECK_FAILED if it still cannot pass.
  */
 export async function writeCheckedScript({
-  timeline, durationSeconds, personality, language, voiceId, write, revision, onReport,
+  timeline, durationSeconds, personality, language, voiceId, write, revision, onReport, brief, label,
 }: {
   timeline: SharedTimeline;
   durationSeconds: number;
@@ -256,8 +256,12 @@ export async function writeCheckedScript({
   write: WriterAttempt;
   revision?: { previous: unknown; notes: string[] };
   onReport?: (report: Record<string, unknown>) => void;
+  /** The commentator's brief (commentaryBriefs.callBrief); the launch brief when absent. */
+  brief?: string;
+  /** Which commentator wrote it, for the reports. */
+  label?: string;
 }): Promise<Script> {
-  const prompt = writerPrompt({ timeline, durationSeconds, personality, language, voiceId });
+  const prompt = brief ?? writerPrompt({ timeline, durationSeconds, personality, language, voiceId });
   const attempt = async (text: string): Promise<{ script: Script; issues: ScriptIssue[] } | null> => {
     try {
       const script = scriptSchema.parse(await write(text));
@@ -274,11 +278,11 @@ export async function writeCheckedScript({
   ].join("\n");
 
   let draft = await attempt(revision ? rewritePrompt(revision.previous, revision.notes) : prompt);
-  onReport?.({ stage: revision ? "voice-timing-rewrite" : "script", issues: draft?.issues ?? ["unreadable"],
+  onReport?.({ stage: revision ? "voice-timing-rewrite" : "script", ...(label ? { writer: label } : {}), issues: draft?.issues ?? ["unreadable"],
     ...(draft?.issues.length ? { rejectedScript: draft.script } : {}) });
   if (draft && !draft.issues.length) return draft.script;
   const again = await attempt(rewritePrompt(draft?.script ?? "(unreadable)", draft?.issues ?? ["Return valid JSON in the required shape."]));
-  onReport?.({ stage: "script-rewrite", issues: again?.issues ?? ["unreadable"],
+  onReport?.({ stage: "script-rewrite", ...(label ? { writer: label } : {}), issues: again?.issues ?? ["unreadable"],
     ...(again?.issues.length ? { rejectedScript: again.script } : {}) });
   if (again && !again.issues.length) return again.script;
   throw new Error("PREMIUM_SCRIPT_CHECK_FAILED");

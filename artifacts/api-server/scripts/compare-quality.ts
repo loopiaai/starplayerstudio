@@ -145,7 +145,8 @@ for (const clip of clips) {
 
   // ANALYSIS: as launched vs 5 fps.
   const see = (env: Record<string, string | undefined>) => withEnv(env, () =>
-    seeClip({ ...subject, videoPath: clip.video, workDir, durationSeconds: meta.durationSeconds, onReport }));
+    seeClip({ ...subject, videoPath: clip.video, workDir, durationSeconds: meta.durationSeconds, onReport,
+      personality: clip.personality, language, voiceId: clip.voiceId }));
   const launchEvents = await step("analysis (launch)", () => see(LAUNCH));
   const events = await step("analysis (5 fps)", () => see(NEW));
   const moments = (e: SportEvent[] | null) => e ? { goalTimes: goalTimesFromEvents(e), keyMomentTimes: keyMomentTimesFromEvents(e, subject) } : { unavailable: true };
@@ -154,14 +155,20 @@ for (const clip of clips) {
   await writeFile(path.join(dir, "events.json"), JSON.stringify({ launch: launchEvents, fiveFps: events }, null, 2));
 
   // WRITING: both from the same (5 fps) analysis.
-  const write = (env: Record<string, string | undefined>) => withEnv(env, () => writeCommentary({ ...subject, events,
-    durationSeconds: meta.durationSeconds, personality: clip.personality, language, voiceId: clip.voiceId, onReport }));
-  const launchScript = await step("write (launch prompt)", () => write(LAUNCH));
-  const newScript = await step("write (writing stage)", () => write(NEW));
+  // The new path: both commentators write from the 5 fps commentator analysis; Gemini judges.
+  // The launch path: Claude alone with the launch brief, from the launch analysis.
+  const write = (env: Record<string, string | undefined>, from: SportEvent[]) => withEnv(env, () => writeCommentary({ ...subject, events: from,
+    durationSeconds: meta.durationSeconds, personality: clip.personality, language, voiceId: clip.voiceId, onReport,
+    videoPath: clip.video, workDir }));
+  const launchScript = await step("write (launch prompt)", () => write(LAUNCH, launchEvents ?? events));
+  const newScript = await step("write (writing stage)", () => write(NEW, events));
   entry.scripts = {
     launchPrompt: launchScript ? scriptStats(launchScript, names) : { unavailable: true },
     writingStage: newScript ? scriptStats(newScript, names) : { unavailable: true },
   };
+  // The two commentators and the judge, in their own words.
+  const verdict = (reports as Array<Record<string, unknown>>).filter(r => r.stage === "judge" || r.stage === "commentators");
+  entry.commentators = { telling: (events.find(e => e.kind === "telling")?.description) ?? null, verdict };
   await save();
 
   const voice = (segments: CommentarySegment[], env: Record<string, string | undefined>, label: string) => withEnv(env, async () => {
@@ -172,7 +179,8 @@ for (const clip of clips) {
       voiceId: clip.voiceId, personality: clip.personality, language,
       synthesize: request => generateSpeechWithTimestamps(request), voicePath: "line-by-line",
       rewrite: (previous, notes) => rewriteForTiming({ ...subject, previous, notes, events,
-        durationSeconds: meta.durationSeconds, personality: clip.personality, language, voiceId: clip.voiceId, onReport }),
+        durationSeconds: meta.durationSeconds, personality: clip.personality, language, voiceId: clip.voiceId, onReport,
+        videoPath: clip.video, workDir }),
       probeDuration: probeAudioDuration, changeTempo: changeAudioTempo, measureLoudness: measureMaxVolumeDb, onReport,
     });
   });

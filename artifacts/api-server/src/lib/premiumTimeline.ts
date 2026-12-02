@@ -18,6 +18,8 @@ export type MomentKind = typeof momentKinds[number];
 export const storySchema = z.object({
   isFootball: z.boolean().default(true),
   story: z.string().max(3000).default(""),
+  /** The commentator's full beat-by-beat telling of the clip, for its broadcast partner. */
+  telling: z.string().max(12000).default(""),
   star: z.object({
     found: z.boolean(),
     howRecognised: z.string().max(400).default(""),
@@ -48,6 +50,8 @@ export type TimelineMoment = {
 
 export type SharedTimeline = {
   story: string;
+  /** Gemini's full telling of the play (empty for timelines from before the briefs). */
+  telling?: string;
   focusMode: CommentaryFocusMode;
   starName: string | null;
   teamName: string | null;
@@ -141,7 +145,7 @@ export function buildTimeline({
     j < i && o.kind === "goal" && Math.abs(o.atSeconds - m.atSeconds) < 2)));
   return {
     timeline: finalizeTimeline({
-      story: response.story, focusMode, starName: playerName, teamName,
+      story: response.story, ...(response.telling ? { telling: response.telling } : {}), focusMode, starName: playerName, teamName,
       starConfidence: response.star.found ? response.star.confidence : 0,
       starDescription: response.star.howRecognised, moments: deduped,
     }),
@@ -180,6 +184,7 @@ export function applyGoalCheck(
 export function timelineToEvents(timeline: SharedTimeline): SportEvent[] {
   return [
     { kind: "story", timestampSeconds: 0, description: timeline.story, confidence: 1 },
+    ...(timeline.telling ? [{ kind: "telling", timestampSeconds: 0, description: timeline.telling, confidence: 1 }] : []),
     { kind: "star", timestampSeconds: 0, description: timeline.starDescription, confidence: timeline.starConfidence },
     ...timeline.moments.map(m => ({
       kind: m.kind, timestampSeconds: m.atSeconds, description: m.description, confidence: m.confidence,
@@ -200,8 +205,10 @@ export function timelineFromEvents(events: SportEvent[], input: {
     description: e.description, confidence: e.confidence, starInvolved: e.actorRole === "featured",
     importance: Math.round((e.attributionConfidence ?? 1 / 3) * 3),
   }));
+  const telling = events.find(e => e.kind === "telling")?.description;
   return finalizeTimeline({
-    story: story.description, focusMode: input.focusMode, starName: input.playerName, teamName: input.teamName,
+    story: story.description, ...(telling ? { telling } : {}), focusMode: input.focusMode,
+    starName: input.playerName, teamName: input.teamName,
     starConfidence: star.confidence, starDescription: star.description, moments,
   });
 }

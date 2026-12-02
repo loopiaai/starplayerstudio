@@ -8,6 +8,8 @@ export type CommentaryVoicePerformance = {
   direction: string;
   goalCallStyle: GoalCallStyle;
   speed: number;
+  /** How long this voice holds its goal cry (seconds), once measured; the briefs default to 1.2. */
+  goalCrySeconds?: number;
 };
 /** App-owned names and neutral auditions; never use a customer's clip as a demo. */
 export const voiceCatalogue: Record<string, CatalogueVoice> = Object.fromEntries([

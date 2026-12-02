@@ -1,0 +1,6 @@
+[
+  { "name": "rafa-classic", "video": "PATH/TO/RAFA-CLIP.mp4", "focusMode": "player", "playerName": "Rafa", "teamName": "Rangers", "personality": "professional", "language": "en", "voiceId": "SOYHLrjzK2X1ezoPC6cr" },
+  { "name": "rafa-big-moment", "video": "PATH/TO/RAFA-CLIP.mp4", "focusMode": "player", "playerName": "Rafa", "teamName": "Rangers", "personality": "epic", "language": "en", "voiceId": "SOYHLrjzK2X1ezoPC6cr" },
+  { "name": "rafa-playful", "video": "PATH/TO/RAFA-CLIP.mp4", "focusMode": "player", "playerName": "Rafa", "teamName": "Rangers", "personality": "hilarious", "language": "en", "voiceId": "SOYHLrjzK2X1ezoPC6cr" },
+  { "name": "rafa-bold", "video": "PATH/TO/RAFA-CLIP.mp4", "focusMode": "player", "playerName": "Rafa", "teamName": "Rangers", "personality": "savage", "language": "en", "voiceId": "SOYHLrjzK2X1ezoPC6cr" }
+]
