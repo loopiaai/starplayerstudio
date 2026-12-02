@@ -104,6 +104,7 @@ export function writerPrompt({
     "- Then a short payoff they will quote: personal, proud, fresh. Never a cliché.",
     ...(craftGuidanceEnabled() ? [
       "- The payoff must finish before the clip ends; when time is tight, the stadium's beat can be short or skipped, the payoff can't.",
+      "- When the goal comes late, the goal call and the name come first: keep the call itself short enough to fit before your next line (a held cry takes time), put a name in it only if it fits, and keep the payoff to a few words or drop the crowd's beat.",
       `- Direct your own voice: each line may carry up to two performance tags in "voice" (${voiceTags.join(", ")}), so the hush before the shot, the explosion and the proud payoff each sound different. Leave it empty when the words carry it.`,
     ] : []),
     "- Direct the crowd: a swell as the attack builds, an 'ooh' on a near miss, a roar on a goal, applause for a great save or tackle. The crowd is always there underneath you.",
