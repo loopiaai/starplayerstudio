@@ -18,6 +18,14 @@ import { getCommentaryVoicePerformance, voicePace } from "./voiceCatalogue";
 import type { SharedTimeline } from "./premiumTimeline";
 
 export const crowdKinds = ["swell", "ooh", "roar", "applause"] as const;
+/** Eleven v3 performance tags the writer may use to direct the voice, line by line. */
+export const voiceTags = ["whispers", "curious", "excited", "shouts", "laughs", "sighs", "mischievously"] as const;
+export type VoiceTag = typeof voiceTags[number];
+/** The writer's voice direction, cleaned: known tags only, at most two. */
+export function knownVoiceTags(tags: readonly string[] | undefined): VoiceTag[] {
+  return (tags ?? []).map(t => t.trim().toLowerCase().replace(/^\[|\]$/g, ""))
+    .filter((t): t is VoiceTag => (voiceTags as readonly string[]).includes(t)).slice(0, 2);
+}
 export type CrowdKind = typeof crowdKinds[number];
 
 export const scriptSchema = z.object({
@@ -26,6 +34,9 @@ export const scriptSchema = z.object({
     text: z.string().min(1).max(300),
     energy: z.enum(["calm", "building", "peak"]),
     calls: z.string().max(20).nullable().optional(),
+    // Lenient: unknown tags are dropped rather than failing the script.
+    voice: z.array(z.string()).max(4).optional()
+      .transform(tags => { const known = knownVoiceTags(tags); return known.length ? known : undefined; }),
   })).min(1).max(20),
   crowd: z.array(z.object({
     atSeconds: z.number().finite().min(0),
@@ -46,8 +57,9 @@ const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).le
 export const HELD_CRY_SECONDS = 1.2;
 
 /**
- * Craft guidance from the quality pass: how great commentators use names,
- * variety and the crowd. Guidance for the writer, never a rule that is checked.
+ * The writing stage of the quality pass: craft guidance (names, variety, the
+ * crowd's beat, a payoff that fits), the writer directing its own voice, and a
+ * draft-critique-improve pass. Guidance, never a rule that is checked.
  * WRITER_CRAFT_GUIDANCE=off writes as launched (side-by-side comparison).
  */
 export function craftGuidanceEnabled(env = process.env): boolean {
@@ -90,6 +102,10 @@ export function writerPrompt({
       "- After the goal call, give the stadium its beat: let the roar take over for a moment, then come back in with the payoff.",
     ] : []),
     "- Then a short payoff they will quote: personal, proud, fresh. Never a cliché.",
+    ...(craftGuidanceEnabled() ? [
+      "- The payoff must finish before the clip ends; when time is tight, the stadium's beat can be short or skipped, the payoff can't.",
+      `- Direct your own voice: each line may carry up to two performance tags in "voice" (${voiceTags.join(", ")}), so the hush before the shot, the explosion and the proud payoff each sound different. Leave it empty when the words carry it.`,
+    ] : []),
     "- Direct the crowd: a swell as the attack builds, an 'ooh' on a near miss, a roar on a goal, applause for a great save or tackle. The crowd is always there underneath you.",
     "- Never mention anyone's looks or body. Players may be children or adults: joyful and generous.",
     "",
@@ -98,8 +114,13 @@ export function writerPrompt({
     `TIMING: this commentator speaks at about ${voicePace(voiceId, language)} words per second. A line must finish before the next starts and before ${durationSeconds.toFixed(1)}s, so count your words against the gap; a held goal cry ("Goooal!") takes about ${HELD_CRY_SECONDS} seconds on its own. Start within the first second.`,
     `LANGUAGE: ${languageDirection[language]} Write the supplied player and team names exactly as the customer typed them, in their original letters (never translated or transliterated).`,
     "",
+    ...(craftGuidanceEnabled() ? [
+      "Before you answer, draft it, read it back against the moments and this brief (is every line fresh, does it build, does the name land where it matters, does it all fit), and improve it. Return only your final version.",
+    ] : []),
     "Return JSON only:",
-    "{\"lines\":[{\"startSeconds\":0.3,\"text\":\"...\",\"energy\":\"calm|building|peak\",\"calls\":null}],\"crowd\":[{\"atSeconds\":0.0,\"kind\":\"swell|ooh|roar|applause\"}]}",
+    craftGuidanceEnabled()
+      ? "{\"lines\":[{\"startSeconds\":0.3,\"text\":\"...\",\"energy\":\"calm|building|peak\",\"voice\":[],\"calls\":null}],\"crowd\":[{\"atSeconds\":0.0,\"kind\":\"swell|ooh|roar|applause\"}]}"
+      : "{\"lines\":[{\"startSeconds\":0.3,\"text\":\"...\",\"energy\":\"calm|building|peak\",\"calls\":null}],\"crowd\":[{\"atSeconds\":0.0,\"kind\":\"swell|ooh|roar|applause\"}]}",
   ].filter((line, index, all) => line !== "" || all[index - 1] !== "").join("\n");
 }
 
@@ -184,7 +205,7 @@ export function scriptToSegments(script: Script, timeline: SharedTimeline, durat
     startSeconds: line.startSeconds,
     targetDurationSeconds: Math.max(0.5, (lines[index + 1]?.startSeconds ?? durationSeconds) - line.startSeconds),
     spokenText: line.text.trim(),
-    delivery: delivery[line.energy] as string,
+    delivery: `${delivery[line.energy]}${knownVoiceTags(line.voice).length && craftGuidanceEnabled() ? `; voice=${knownVoiceTags(line.voice).join("+")}` : ""}`,
   }));
   const owner = (at: number) => {
     let found = 0;

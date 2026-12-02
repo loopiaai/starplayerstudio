@@ -13,7 +13,7 @@ const stubs = {
   "@workspace/integrations-anthropic-ai": "export const anthropic = {};",
 };
 await build({
-  entryPoints: ["simpleCommentary", "premiumTimeline", "premiumWriter", "premiumListen"]
+  entryPoints: ["simpleCommentary", "premiumTimeline", "premiumWriter", "premiumListen", "broadcastAudio"]
     .map(n => path.resolve(import.meta.dirname, `../src/lib/${n}.ts`)),
   outdir: temp, bundle: true, platform: "node", format: "esm", packages: "external",
   plugins: [{ name: "stubs", setup(b) {
@@ -209,6 +209,8 @@ test("customers: line by line; a clean result is used as it is (one generation, 
 });
 
 test("silence guard: a silent recording never counts as speech; a silent goal → one rewrite with this voice's pace → voiced again", async () => {
+  process.env.GOAL_LINE_TAKES = "1"; // one take, so the silent goal can't be rescued by a second one
+  after(() => { delete process.env.GOAL_LINE_TAKES; });
   const goal = seg(5, "GOAL!", "m1:goal@5.00");
   let generation = 0;
   const notes = [];
@@ -257,41 +259,24 @@ test("the goal roar comes from the confirmed goal and can never be lost; clashin
 
 // ---------- Quality pass: the crowd follows the football
 
-test("goal: brief roar under the call stays ducked; the strongest roar fills the beat after the call, never over the next line", () => {
+test("goal: one sustained roar from the instant it goes in, played once, never restarted", () => {
   const tracks = [
-    { startSeconds: 0.4, durationSeconds: 3, segment: { delivery: "building" } },
-    { startSeconds: 9.1, goalWordAt: 9.3, durationSeconds: 1.9, segment: { delivery: "CONFIRMED_GOAL_CALL" } },
-    { startSeconds: 12.6, durationSeconds: 2.5, segment: { delivery: "proud payoff" } },
+    { startSeconds: 0.4, durationSeconds: 3, segment: { delivery: "building; crowd=swell@2.5" } },
+    { startSeconds: 9.1, goalWordAt: 9.3, durationSeconds: 1.9, segment: { delivery: "CONFIRMED_GOAL_CALL; crowd=roar@0" } },
+    { startSeconds: 12.6, durationSeconds: 2.5, segment: { delivery: "proud payoff; crowd=applause@1" } },
   ];
   const cues = crowdCuesFromTracks(tracks, 18, [9.2]);
-  const roar = cues.find(c => c.kind === "roar" && !c.unducked);
-  const release = cues.find(c => c.unducked);
-  assert.equal(roar.startSeconds, 9.2, "on the confirmed goal");
-  assert(Math.abs(release.startSeconds - 11.0) < 1e-9, "starts as the goal call ends");
-  assert(release.startSeconds + release.durationSeconds <= 12.6 - 0.1 + 1e-9, "fully gone before the next word");
-  assert.equal(release.gain, 1);
-  assert(roar.gain < 1);
-  // Payoff straight after the call: no gap, so no unducked crowd over the voice.
-  const tight = crowdCuesFromTracks([tracks[1], { ...tracks[2], startSeconds: 11.1 }], 18, [9.2]);
-  assert.equal(tight.filter(c => c.unducked).length, 0, "voice clarity first");
-  // A build-up line that runs straight into the goal call: the crowd-only roar
-  // waits until that line has finished, and never covers any word.
-  const runOn = [
-    { startSeconds: 6.5, durationSeconds: 4.8, segment: { delivery: "building into the goal" } },
-    { startSeconds: 13, durationSeconds: 2, segment: { delivery: "payoff" } },
-  ];
-  const runOnCues = crowdCuesFromTracks(runOn, 18, [9.2]);
-  const runOnRelease = runOnCues.find(c => c.unducked);
-  assert(runOnRelease.startSeconds >= 11.3 - 1e-9, "after the line carrying the call");
-  assert(runOnRelease.startSeconds + runOnRelease.durationSeconds <= 12.9 + 1e-9);
-  for (const [planned, lines] of [[cues, tracks], [runOnCues, runOn]]) for (const cue of planned.filter(c => c.unducked)) {
-    for (const t of lines) {
-      const overlap = Math.min(cue.startSeconds + cue.durationSeconds, t.startSeconds + t.durationSeconds) - Math.max(cue.startSeconds, t.startSeconds);
-      assert(overlap <= 1e-9, `crowd-only roar overlaps speech at ${t.startSeconds}s`);
-    }
-  }
-  // A goal call running to the end of the clip leaves nothing to fill.
-  assert.equal(crowdCuesFromTracks([{ ...tracks[1], durationSeconds: 8.7 }], 18, [9.2]).filter(c => c.unducked).length, 0);
+  const roars = cues.filter(c => c.kind === "roar");
+  assert.equal(roars.length, 1, "one roar per goal");
+  assert.equal(roars[0].startSeconds, 9.2, "on the confirmed goal");
+  assert(roars[0].durationSeconds >= 8 && roars[0].durationSeconds <= 9, "sustained through the call, the pause and the payoff");
+  assert.equal(roars[0].gain, 1);
+  assert.equal(cues.filter(c => c.kind === "applause" && c.startSeconds > 9).length, 0, "nothing stacked on the roar");
+  // Near the end of the clip the roar simply stops with it.
+  const late = crowdCuesFromTracks(tracks, 12, [9.2]).find(c => c.kind === "roar");
+  assert(Math.abs(late.durationSeconds - 2.8) < 1e-9);
+  // Two goals far apart: one roar each.
+  assert.equal(crowdCuesFromTracks(tracks, 30, [5, 20]).filter(c => c.kind === "roar").length, 2);
 });
 
 test("confirmed non-goal key moments get a short cheer from the analysis timestamps; goals keep their roar", () => {
@@ -422,4 +407,46 @@ test("REGRESSION (pilot 3): the rejected Arabic script with غووووول! now 
   ] };
   const issues = checkScript(script, t, 20.94, "ar", "68ZJvgd1Npt0M123CuRa");
   assert(!issues.some(i => /goal call/.test(i)), issues.join("\n"));
+});
+
+test("goal line: two takes, the better one kept by documented checks (a silent take never wins)", async () => {
+  const { chooseGoalTake } = premium;
+  const take = (extra) => ({ path: "x", duration: 1.5, maxVolumeDb: -8, speechOffset: 0.05, goalWordOffset: 0.2, ...extra });
+  // 1. audible with the goal word beats a silent take or one without the word
+  assert.equal(chooseGoalTake([take({ maxVolumeDb: -91 }), take()], 5, 9).index, 1);
+  assert.equal(chooseGoalTake([take({ goalWordOffset: undefined }), take()], 5, 9).index, 1);
+  // 2. fitting its slot at normal speed beats one that would need speeding up
+  assert.equal(chooseGoalTake([take({ duration: 4.5 }), take()], 5, 7).index, 1);
+  // 3. the goal word sooner, 4. then more energy
+  assert.equal(chooseGoalTake([take({ goalWordOffset: 0.6 }), take({ goalWordOffset: 0.2 })], 5, 9).index, 1);
+  assert.equal(chooseGoalTake([take({ maxVolumeDb: -10 }), take({ maxVolumeDb: -6 })], 5, 9).index, 1);
+  assert.equal(chooseGoalTake([take(), take()], 5, 9).reasons.length, 2, "both takes explained in the report");
+
+  // In the voice stage: a silent first take is rescued by the second, with the choice reported.
+  const goal = seg(5, "GOAL!", "m1:goal@5.00");
+  let calls = 0;
+  const reports = [];
+  const result = await performCommentary(voiceInput([goal], {
+    synthesize: async ({ text }) => { calls++; return { audio: Buffer.from(text), alignment: alignmentFor(text) }; },
+    measureLoudness: async () => (calls === 1 ? -91 : -12),
+    rewrite: async () => { throw new Error("no rewrite expected"); },
+    onReport: r => reports.push(r) }));
+  assert.equal(calls, 2, "the goal line was voiced twice");
+  assert.equal(result.tracks.length, 1);
+  const choice = reports.find(r => r.stage === "goal-line-takes");
+  assert.equal(choice.chosenTake, 2);
+});
+
+test("the writer directs its own voice: tags reach the performance; a goal call never goes quiet", async () => {
+  const { performanceTags } = await load("broadcastAudio");
+  assert.deepEqual(performanceTags({ personality: "epic", delivery: "steady; voice=whispers" }), ["[whispers]"]);
+  assert.deepEqual(performanceTags({ personality: "epic", delivery: "explosive; voice=whispers; must=m1:goal@5.00 CONFIRMED_GOAL_CALL" }),
+    ["[excited]", "[whispers]"], "a goal call keeps its energy");
+  assert.deepEqual(performanceTags({ personality: "professional", delivery: "urgent rising" }), ["[excited]"], "no direction: as launched");
+  const { timeline } = timelineFor([moment(5, "goal", { starInvolved: true })]);
+  const script = { lines: [{ ...line(0.3, "Mandy for Rangers, quiet now"), voice: ["Whispers", "[made-up]"] },
+    { ...line(5, "GOAL! Mandy!", "peak"), calls: timeline.goalIds[0] }], crowd: [] };
+  const segments = scriptToSegments(script, timeline, 12, "en");
+  assert.match(segments[0].delivery, /; voice=whispers$/);
+  assert.doesNotMatch(segments[1].delivery, /voice=/);
 });

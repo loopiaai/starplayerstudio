@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 
 const temp = await mkdtemp(path.join(tmpdir(), "matchday-audio-"));
 after(() => rm(temp, { recursive: true, force: true }));
@@ -169,7 +169,7 @@ test("a sustained goal roar ducks beneath commentary and returns after the call"
     "-c:v", "libx264", "-pix_fmt", "yuv420p", source]);
   ffmpeg(["-f", "lavfi", "-i", "sine=f=600:d=2", voice]);
   ffmpeg(["-f", "lavfi", "-i", "sine=f=100:d=7", crowd]);
-  ffmpeg(["-f", "lavfi", "-i", "sine=f=1000:d=4", reaction]);
+  ffmpeg(["-f", "lavfi", "-i", "sine=f=1000:d=7", reaction]); // a sustained roar: played once, never looped
   await mixNarrationIntoVideo({
     videoPath: source, audioTracks: [{ path: voice, startSeconds: 2.5 }],
     outputPath: output, durationSeconds: 7, ambiencePath: crowd,
@@ -198,7 +198,7 @@ test("a sustained goal roar ducks beneath commentary and returns after the call"
   assert(after > during * 1.1, `roar did not recover after speech: ${after} vs ${during}`);
 });
 
-test("crowd reactions land on their moment, not at the start of the clip (ducked and unducked)", async () => {
+test("crowd reactions land on their moment, not at the start of the clip", async () => {
   const source = path.join(temp, "timing-source.mp4");
   const voice = path.join(temp, "timing-voice.wav");
   const silence = path.join(temp, "timing-silence.wav");
@@ -218,16 +218,45 @@ test("crowd reactions land on their moment, not at the start of the clip (ducked
     }
     return 2 * Math.hypot(sin, cos) / samples;
   };
-  for (const unducked of [false, true]) {
-    const output = path.join(temp, `timing-${unducked}.mp4`);
+  for (const steady of [false, true]) {
+    const output = path.join(temp, `timing-${steady}.mp4`);
     await mixNarrationIntoVideo({
       videoPath: source, audioTracks: [{ path: voice, startSeconds: 1 }], outputPath: output, durationSeconds: 16,
-      ambiencePath: silence,
-      reactionTracks: [{ path: tone, startSeconds: 9.2, durationSeconds: 3, gain: 1, unducked }],
+      ambiencePath: silence, ambienceSteady: steady,
+      reactionTracks: [{ path: tone, startSeconds: 9.2, durationSeconds: 3, gain: 1 }],
     });
     const early = toneAt(output, 0.3);
     const onMoment = toneAt(output, 9.8);
-    assert(onMoment > 0.01, `cue missing at its moment (unducked=${unducked}): ${onMoment}`);
-    assert(early < onMoment / 20, `cue heard at the start of the clip (unducked=${unducked}): ${early} vs ${onMoment}`);
+    assert(onMoment > 0.01, `cue missing at its moment: ${onMoment}`);
+    assert(early < onMoment / 20, `cue heard at the start of the clip: ${early} vs ${onMoment}`);
   }
+});
+
+test("final level: one linear gain to -14 LUFS with a safety limiter; the roar keeps its size", async () => {
+  const source = path.join(temp, "level-source.mp4");
+  const voice = path.join(temp, "level-voice.wav");
+  const bed = path.join(temp, "level-bed.wav");
+  const roar = path.join(temp, "level-roar.wav");
+  const output = path.join(temp, "level-output.mp4");
+  ffmpeg(["-f", "lavfi", "-i", "color=s=96x96:r=25:d=14", "-c:v", "libx264", "-pix_fmt", "yuv420p", source]);
+  ffmpeg(["-f", "lavfi", "-i", "sine=f=600:d=2", voice]);
+  ffmpeg(["-f", "lavfi", "-i", "anoisesrc=d=60:c=pink:a=0.05", bed]);
+  ffmpeg(["-f", "lavfi", "-i", "anoisesrc=d=8:c=white:a=0.5", roar]);
+  const report = await mixNarrationIntoVideo({
+    videoPath: source, audioTracks: [{ path: voice, startSeconds: 1 }], outputPath: output, durationSeconds: 14,
+    ambiencePath: bed, ambienceSteady: true, ambienceStartSeconds: 7,
+    reactionTracks: [{ path: roar, startSeconds: 6, durationSeconds: 7, gain: 1, loudnessLufs: -15 }],
+  });
+  assert(report, "a report for the delivered file");
+  assert.equal(report.limiterCeilingDb, -1.5);
+  assert(Math.abs(report.programmeLufs - -14) <= 1, `programme loudness ${report.programmeLufs}`);
+  assert(report.truePeakDb <= -0.5, `true peak ${report.truePeakDb}`);
+  // Linear final gain: the roar section stays well above the quiet bed section (not ironed out).
+  // Perceived loudness (EBU R128) over one second.
+  const lufs = (start) => {
+    const result = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(start), "-t", "1", "-i", output,
+      "-vn", "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" });
+    return Number(result.stderr.slice(result.stderr.lastIndexOf("Summary:")).match(/I:\s*(-?[\d.]+) LUFS/)[1]);
+  };
+  assert(lufs(8) - lufs(4) >= 4, `roar ${lufs(8)} LUFS vs bed ${lufs(4)} LUFS`);
 });

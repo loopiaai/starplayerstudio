@@ -5,7 +5,7 @@ import type {
 import type { GoalCallStyle } from "./voiceCatalogue";
 
 /** Bump whenever speech model, settings, or direction changes. */
-export const BROADCAST_VOICE_VERSION = 9;
+export const BROADCAST_VOICE_VERSION = 10;
 
 export function broadcastSpeechRequest({
   text,
@@ -40,6 +40,9 @@ export function broadcastSpeechRequest({
   };
 }
 
+/** Tags the writer may choose (kept in step with premiumWriter's voiceTags). */
+const DIRECTABLE_TAGS = ["whispers", "curious", "excited", "shouts", "laughs", "sighs", "mischievously"] as const;
+
 /** Eleven v3 performance tags for one line; shared by per-line and one-take synthesis. */
 export function performanceTags({
   personality,
@@ -51,6 +54,14 @@ export function performanceTags({
   goalCallStyle?: GoalCallStyle;
 }): string[] {
   const verifiedGoalCall = /CONFIRMED_GOAL_CALL/i.test(delivery);
+  // The writer's own direction comes first; a confirmed goal call never goes quiet.
+  const directed = delivery.match(/;\s*voice=([a-z+]+)/i)?.[1].split("+")
+    .filter(tag => (DIRECTABLE_TAGS as readonly string[]).includes(tag)).slice(0, 2) ?? [];
+  if (directed.length) {
+    const tags = directed.map(tag => `[${tag}]`);
+    if (verifiedGoalCall && !directed.some(tag => tag === "excited" || tag === "shouts")) tags.unshift("[excited]");
+    return tags;
+  }
   const peak = verifiedGoalCall || /explosive|crescendo|soaring|shout|ecstatic|sudden burst/i.test(delivery);
   const building = /urgent|rising|anticipat|dramatic|building|excit|play.by.play|flowing/i.test(delivery);
   const tags: string[] = [];

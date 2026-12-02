@@ -48,7 +48,7 @@ const load = n => import(pathToFileURL(path.join(bundleDir, `${n}.js`)));
 const { mixNarrationIntoVideo: launchMix } = await load("launchMedia");
 const { crowdCuesFromTracks, launchCrowdCues } = await load("simple");
 const { mixNarrationIntoVideo } = await load("media");
-const { crowdSoundPath, serverAudioAssetPath } = await load("assets");
+const { crowdSoundPath, serverAudioAssetPath, stadiumBed, goalRoarPaths, seededIndex } = await load("assets");
 
 const ff = (args) => run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args], { maxBuffer: 16 * 1024 * 1024 });
 const duration = async (file) => Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file])).stdout);
@@ -90,15 +90,25 @@ async function demoPlan() {
 
 const plan = process.argv[3] ? JSON.parse(await readFile(process.argv[3], "utf8")) : await demoPlan();
 const tracks = plan.tracks.map(t => ({ ...t, segment: { delivery: t.delivery ?? "", spokenText: "", startSeconds: t.startSeconds, targetDurationSeconds: t.durationSeconds } }));
-const reaction = (cue) => ({ ...cue, path: cue.kind === "cheer" ? serverAudioAssetPath("crowdReaction") : crowdSoundPath(cue.kind) });
+const seed = plan.seed ?? plan.name ?? "demo";
+const bed = stadiumBed();
+const roars = goalRoarPaths();
+// Same choices as the pipeline: roar variant per cue and bed start from the seed (deterministic).
+const reaction = (cue, index) => ({ ...cue, path: cue.kind === "cheer" ? serverAudioAssetPath("crowdReaction")
+  : cue.kind === "roar" ? roars[seededIndex(`${seed}:roar:${index}`, roars.length)] : crowdSoundPath(cue.kind) });
+const launchReaction = (cue) => ({ ...cue, path: cue.kind === "cheer" ? serverAudioAssetPath("crowdReaction") : crowdSoundPath(cue.kind) });
+const oldBed = { ambiencePath: serverAudioAssetPath("stadiumCrowdLoop") };
+const steadyBed = { ambiencePath: bed.path, ambienceSteady: bed.steady, ambienceStartSeconds: bed.steady ? seededIndex(`${seed}:bed`, 40) : 0 };
 const launchCues = launchCrowdCues(tracks, plan.durationSeconds, plan.goalTimes);
+// Stages, so each difference can be traced to its cause.
 const mixes = {
-  // What customers get today (live mixer from main).
-  live: { cues: launchCues, mixer: launchMix },
-  // Same crowd design, timing fix only.
-  "timing-fixed": { cues: launchCues, lift: 0, mixer: mixNarrationIntoVideo },
-  // Quality pass: timing fix + bed lift + goal release + key-moment cheers.
-  after: { cues: crowdCuesFromTracks(tracks, plan.durationSeconds, plan.goalTimes, plan.keyMomentTimes), mixer: mixNarrationIntoVideo },
+  // 1. What customers get today (live mixer from main, original bed and cues).
+  live: { cues: launchCues, mixer: launchMix, bed: oldBed, reaction: launchReaction },
+  // 2. Steady bed + new levelling (static gains, one linear final gain + limiter), launch cues.
+  "steady-bed": { cues: launchCues, lift: 0, mixer: mixNarrationIntoVideo, bed: steadyBed, reaction: launchReaction },
+  // 3. Final crowd: + one sustained roar per goal, key-moment cheers, bed lift between lines.
+  final: { cues: crowdCuesFromTracks(tracks, plan.durationSeconds, plan.goalTimes, plan.keyMomentTimes),
+    mixer: mixNarrationIntoVideo, bed: steadyBed, reaction },
 };
 
 async function loudness(file, from, to) {
@@ -148,12 +158,12 @@ const report = { clip: plan.name ?? path.basename(plan.video), durationSeconds: 
   keyMomentTimes: plan.keyMomentTimes, mixes: {} };
 for (const [name, mix] of Object.entries(mixes)) {
   const common = { videoPath: plan.video, audioTracks: tracks, durationSeconds: plan.durationSeconds,
-    ambiencePath: serverAudioAssetPath("stadiumCrowdLoop"), reactionTracks: mix.cues.map(reaction),
+    ...mix.bed, reactionTracks: mix.cues.map(mix.reaction),
     ...(mix.lift !== undefined ? { crowdBedLiftDb: mix.lift } : {}) };
   const video = path.join(outDir, `${report.clip}-${name}.mp4`);
-  await mix.mixer({ ...common, outputPath: video });
-  const voiceStem = path.join(outDir, `.${report.clip}-${name}-voice.mp4`);
-  const crowdStem = path.join(outDir, `.${report.clip}-${name}-crowd.mp4`);
+  const mixReport = await mix.mixer({ ...common, outputPath: video });
+  const voiceStem = path.join(outDir, `.${report.clip}-${name}-voice.wav`);
+  const crowdStem = path.join(outDir, `.${report.clip}-${name}-crowd.wav`);
   // Stems use the new mixer's stem option with the same cues and levels; the
   // live mixer's timing bug is measured on the full mix only.
   const stemMixer = mix.mixer === launchMix ? null : mix.mixer;
@@ -161,8 +171,27 @@ for (const [name, mix] of Object.entries(mixes)) {
     await stemMixer({ ...common, outputPath: voiceStem, stem: "voice" });
     await stemMixer({ ...common, outputPath: crowdStem, stem: "crowd" });
   }
-  const result = { video: path.basename(video), cues: mix.cues.map(c => `${c.kind}${c.unducked ? " (in the gap, full strength)" : ""} @${c.startSeconds.toFixed(2)}s for ${c.durationSeconds.toFixed(2)}s`),
-    programme: await loudness(video), crowdTimeline: await crowdTimeline(video), windows: {} };
+  const result = { video: path.basename(video), cues: mix.cues.map(c => `${c.kind} @${c.startSeconds.toFixed(2)}s for ${c.durationSeconds.toFixed(2)}s`),
+    programme: await loudness(video), finalStage: mixReport ?? "live mixer (dynamic loudnorm)",
+    crowdTimeline: await crowdTimeline(video), windows: {} };
+  // The goal roar, measurably: how many roars per goal, starting where, and the
+  // crowd's level just before the goal, under the call and in the pause after it.
+  if (stemMixer && plan.goalTimes?.length) {
+    result.goalRoar = [];
+    for (const goal of plan.goalTimes) {
+      const roarsHere = mix.cues.filter(c => c.kind === "roar" && Math.abs(c.startSeconds - goal) < 4);
+      const call = tracks.find(t => t.goalWordAt !== undefined && Math.abs(t.goalWordAt - goal) <= 1.5)
+        ?? tracks.find(t => t.startSeconds <= goal + 1.2 && t.startSeconds + t.durationSeconds >= goal);
+      const callEnd = call ? call.startSeconds + call.durationSeconds : goal + 2;
+      const next = tracks.filter(t => t.startSeconds >= callEnd - 0.05 && t !== call).map(t => t.startSeconds).sort((a, b) => a - b)[0] ?? plan.durationSeconds;
+      result.goalRoar.push({
+        goal, roarCues: roarsHere.length, roarStartsAt: roarsHere.map(c => c.startSeconds),
+        crowdBeforeGoalLufs: await windowLoudness(crowdStem, [[Math.max(0, goal - 1.5), goal]]),
+        crowdUnderCallLufs: call ? await windowLoudness(crowdStem, [[Math.max(goal, call.startSeconds), callEnd]]) : null,
+        crowdInPauseAfterCallLufs: next - callEnd >= 0.4 ? await windowLoudness(crowdStem, [[callEnd, next]]) : null,
+      });
+    }
+  }
   for (const [label, spans] of Object.entries(windows)) {
     const mixL = await windowLoudness(video, spans);
     const voiceL = stemMixer ? await windowLoudness(voiceStem, spans) : null;

@@ -74,6 +74,33 @@ export const OPTIONAL_CROWD_SOUNDS = {
   applause: { file: "audio/crowd-applause.mp3", fallback: "crowdReaction" },
 } as const satisfies Record<string, { file: string; fallback: ServerAudioAsset }>;
 
+/**
+ * The stadium bed: a steady crowd murmur with no built-in swells or roars, so
+ * every clip sits in the same full stadium and only the cues react to play.
+ * Falls back to the original loop (which swings in level) until it exists.
+ */
+export const STADIUM_BED_FILE = "audio/stadium-bed.mp3";
+export function stadiumBed(): { path: string; steady: boolean } {
+  const candidate = path.join(resolveAssetDir(), STADIUM_BED_FILE);
+  return isReadableFile(candidate)
+    ? { path: candidate, steady: true }
+    : { path: serverAudioAssetPath("stadiumCrowdLoop"), steady: false };
+}
+
+/** Sustained goal roars (8–10 s each); one is chosen per clip. */
+export const GOAL_ROAR_FILES = ["audio/goal-roar-1.mp3", "audio/goal-roar-2.mp3", "audio/goal-roar-3.mp3", "audio/goal-roar-4.mp3"] as const;
+export function goalRoarPaths(): string[] {
+  const found = GOAL_ROAR_FILES.map((file) => path.join(resolveAssetDir(), file)).filter(isReadableFile);
+  return found.length ? found : [crowdSoundPath("roar")];
+}
+
+/** Same seed, same choice: a clip always gets the same variant (and tests stay repeatable). */
+export function seededIndex(seed: string, count: number): number {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) hash = Math.imul(hash ^ seed.charCodeAt(i), 16777619) >>> 0;
+  return count > 0 ? hash % count : 0;
+}
+
 export function crowdSoundPath(kind: keyof typeof OPTIONAL_CROWD_SOUNDS): string {
   const sound = OPTIONAL_CROWD_SOUNDS[kind];
   const candidate = path.join(resolveAssetDir(), sound.file);

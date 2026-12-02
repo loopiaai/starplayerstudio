@@ -1,4 +1,5 @@
 import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { recordProviderUsage } from "./providerUsage";
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { z } from "zod/v4";
 import { broadcastSpeechRequest, broadcastVoiceRank, isCommentaryVoice } from "./broadcastAudio";
@@ -382,6 +383,8 @@ export async function generateSpeechWithTimestamps({
     const parsed = alignmentSchema.parse(await response.json());
     const audio = Buffer.from(parsed.audio_base64, "base64");
     if (audio.length === 0) throw new Error("ELEVENLABS_EMPTY_AUDIO");
+    // ElevenLabs bills by characters sent (performance tags included).
+    recordProviderUsage({ provider: "elevenlabs", model: request.model_id, purpose: "voice", characters: text.length });
     return { audio, alignment: parsed.alignment };
   }, { attempts: 3, timeoutMs: 120_000, onRetry: logRetry("elevenlabs:tts-one-take") });
 }

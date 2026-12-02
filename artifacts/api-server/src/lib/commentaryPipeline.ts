@@ -60,7 +60,7 @@ import {
   uploadSourceToShotstack,
 } from "./shotstack";
 
-import { crowdSoundPath, serverAudioAssetPath } from "./serverAssets";
+import { crowdSoundPath, goalRoarPaths, seededIndex, serverAudioAssetPath, stadiumBed } from "./serverAssets";
 import { RELAXED_EVENT_CONFIDENCE } from "./footballAnalysis";
 import { withDeadline } from "./providerResilience";
 
@@ -548,16 +548,23 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
           keyMomentTimesFromEvents(loaded.job.events, subject),
         )
         : [];
+      const bed = stadiumBed();
+      const roars = goalRoarPaths();
       await mixNarrationIntoVideo({
         videoPath: sourcePath,
         audioTracks,
         outputPath: mixedVideoPath,
         durationSeconds: loaded.upload.durationSeconds,
-        ambiencePath: serverAudioAssetPath("stadiumCrowdLoop"),
+        ambiencePath: bed.path,
+        ambienceSteady: bed.steady,
+        // Each clip starts somewhere different in the bed loop (same clip, same start).
+        ambienceStartSeconds: bed.steady ? seededIndex(`${jobId}:bed`, 40) : 0,
         reactionTracks: premiumCues.length
-          ? premiumCues.map((cue) => ({
+          ? premiumCues.map((cue, index) => ({
             ...cue,
-            path: cue.kind === "cheer" ? serverAudioAssetPath("crowdReaction") : crowdSoundPath(cue.kind),
+            path: cue.kind === "cheer" ? serverAudioAssetPath("crowdReaction")
+              : cue.kind === "roar" ? roars[seededIndex(`${jobId}:roar:${index}`, roars.length)]
+              : crowdSoundPath(cue.kind),
           }))
           : planCrowdReactionCues(
             loaded.job.events,

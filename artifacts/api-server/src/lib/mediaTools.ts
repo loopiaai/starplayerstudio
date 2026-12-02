@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, readdir } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -163,13 +163,75 @@ export async function changeAudioTempo(
 
 /** Stadium bed lift over the launch mix: a modest step up, voice stays on top. */
 export const CROWD_BED_LIFT_DB = 2.5;
+/** Delivered programme loudness and limiter ceiling (social platforms). */
+export const PROGRAMME_LUFS = -14;
+export const LIMITER_CEILING_DB = -1.5;
+/** Each commentary line is set to this loudness (EBU R128 meter) before mixing. */
+const VOICE_TARGET_LUFS = -17;
+const BED_TARGET_LUFS = -22;
+const CUE_TARGET_LUFS = -18;
+/**
+ * Crowd reactions (the goal roar above all) make way firmly for the voice, so
+ * essential words stay clear, and come back smoothly in the pauses.
+ */
+export const REACTION_DUCK = { threshold: 0.03, ratio: 8, attackMs: 5, releaseMs: 500 } as const;
 
+/** Integrated loudness (EBU R128, gated) of a file, or null when too short or silent to measure. */
+export async function integratedLoudness(filePath: string, seconds?: number): Promise<number | null> {
+  const { stderr } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-i", filePath, ...(seconds ? ["-t", seconds.toFixed(3)] : []),
+    "-vn", "-af", "ebur128", "-f", "null", "-",
+  ], { timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
+  const value = Number(stderr.slice(stderr.lastIndexOf("Summary:")).match(/I:\s*(-?[\d.]+) LUFS/)?.[1]);
+  return Number.isFinite(value) && value > -70 ? value : null;
+}
+
+// Crowd files never change while the server runs: measure each once, over the
+// part that is actually played (a roar is loudest at its start).
+const assetLoudness = new Map<string, Promise<number | null>>();
+const measuredAsset = (filePath: string, seconds?: number) => {
+  const key = `${filePath}|${seconds?.toFixed(1) ?? "all"}`;
+  if (!assetLoudness.has(key)) assetLoudness.set(key, integratedLoudness(filePath, seconds));
+  return assetLoudness.get(key)!;
+};
+
+async function voiceGainDb(filePath: string): Promise<number> {
+  const lufs = await integratedLoudness(filePath);
+  if (lufs !== null) return Math.max(-12, Math.min(12, VOICE_TARGET_LUFS - lufs));
+  // Too short for the loudness meter (under ~0.4 s): fall back to its mean level.
+  const { stderr } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-i", filePath, "-vn", "-af", "volumedetect", "-f", "null", "-",
+  ], { timeout: 20_000, maxBuffer: 512 * 1024 });
+  const match = stderr.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/);
+  if (!match) throw new Error("VOICE_LEVEL_MEASUREMENT_FAILED");
+  return Math.max(-12, Math.min(12, -18 - Number(match[1])));
+}
+
+export type MixReport = {
+  /** Loudness of the mix before the final gain (LUFS) and the gain applied (dB). */
+  premixLufs: number | null;
+  finalGainDb: number;
+  limiterCeilingDb: number;
+  /** Measured on the delivered file. */
+  programmeLufs: number | null;
+  truePeakDb: number | null;
+};
+
+/**
+ * Commentary + stadium into the video. Every level is static: each voice line,
+ * the bed and each crowd cue get a fixed gain from their measured loudness, and
+ * the finished mix gets ONE linear gain to the programme loudness followed by a
+ * safety limiter, so the size of the goal roar is never ironed out. The
+ * source's own audio is never used.
+ */
 export async function mixNarrationIntoVideo({
   videoPath,
   audioTracks,
   outputPath,
   durationSeconds,
   ambiencePath,
+  ambienceSteady = false,
+  ambienceStartSeconds = 0,
   reactionTracks,
   crowdBedLiftDb = CROWD_BED_LIFT_DB,
   stem,
@@ -179,72 +241,59 @@ export async function mixNarrationIntoVideo({
   outputPath: string;
   durationSeconds: number;
   ambiencePath: string;
-  /** `unducked` cues are only ever placed where nobody is speaking. */
+  /** A steady bed (no built-in swells) takes a static gain; the old loop keeps its leveller. */
+  ambienceSteady?: boolean;
+  /** Where in the bed loop this clip starts, so clips don't all share the same stretch. */
+  ambienceStartSeconds?: number;
   reactionTracks: Array<{
-    path: string; startSeconds: number; gain?: number; durationSeconds?: number; unducked?: boolean;
-    /** Level this sound is evened out to before its gain (default -18 LUFS). */
+    path: string; startSeconds: number; gain?: number; durationSeconds?: number;
+    /** Loudness this sound is set to before its gain (default -18 LUFS). */
     loudnessLufs?: number;
   }>;
   /** Stadium bed level relative to launch (dB). */
   crowdBedLiftDb?: number;
-  /** Quality measurement only: render just the voice or just the crowd, unnormalised. */
+  /** Quality measurement only: render just the voice or just the crowd, unnormalised, audio only. */
   stem?: "voice" | "crowd";
-}): Promise<void> {
+}): Promise<MixReport | null> {
   if (audioTracks.length === 0) throw new Error("VOICE_NO_LINES_FIT");
-  // Measure short takes before mixing, then apply a static gain. Running a
-  // look-ahead loudnorm independently on short delayed branches can lose
-  // speech in a multi-input graph. Keep final programme loudnorm downstream.
-  const voiceGainsDb: number[] = [];
-  for (const track of audioTracks) {
-    const { stderr } = await execFileAsync("ffmpeg", [
-      "-hide_banner", "-nostats", "-i", track.path, "-vn",
-      "-af", "volumedetect", "-f", "null", "-",
-    ], { timeout: 20_000, maxBuffer: 512 * 1024 });
-    const match = stderr.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/);
-    if (!match) throw new Error("VOICE_LEVEL_MEASUREMENT_FAILED");
-    voiceGainsDb.push(Math.max(-12, Math.min(12, -18 - Number(match[1]))));
-  }
-  const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", videoPath];
+  const voiceGainsDb = await Promise.all(audioTracks.map((track) => voiceGainDb(track.path)));
+  const bedLufs = ambienceSteady ? await measuredAsset(ambiencePath) : null;
+  const cueLufs = await Promise.all(reactionTracks.map((track) =>
+    measuredAsset(track.path, Math.max(0.5, Math.min(track.durationSeconds ?? 3, durationSeconds - track.startSeconds)))));
 
-  // The source contributes video only. Its uncontrolled recording audio is
-  // intentionally omitted from the delivered soundtrack.
-  const ambienceInput = 1;
-  args.push("-stream_loop", "-1", "-i", ambiencePath);
-  const firstReactionInput = 2;
-  for (const reaction of reactionTracks) {
-    // A short source roar may need to sustain through a longer celebration.
-    // Each cue is explicitly trimmed/faded below, so looping cannot outlive it.
-    args.push("-stream_loop", "-1", "-i", reaction.path);
-  }
-  for (const track of audioTracks) {
-    args.push("-i", track.path);
-  }
+  const args = ["-hide_banner", "-loglevel", "error", "-y"];
+  // The bed loops for as long as the clip needs, starting at a chosen point.
+  args.push("-stream_loop", "-1", ...(ambienceStartSeconds > 0 ? ["-ss", ambienceStartSeconds.toFixed(3)] : []), "-i", ambiencePath);
+  const ambienceInput = 0;
+  const firstReactionInput = 1;
+  for (const reaction of reactionTracks) args.push("-i", reaction.path);
+  for (const track of audioTracks) args.push("-i", track.path);
 
   const filters: string[] = [];
-
-  const firstVoiceInputAfterReactions = firstReactionInput + reactionTracks.length;
+  const firstVoiceInput = firstReactionInput + reactionTracks.length;
   const voiceLabels: string[] = [];
   audioTracks.forEach((track, index) => {
-    const inputIndex = firstVoiceInputAfterReactions + index;
     const delayMs = Math.max(0, Math.round(track.startSeconds * 1000));
     const label = `voice${index}`;
     filters.push(
-      `[${inputIndex}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume=${voiceGainsDb[index].toFixed(2)}dB,adelay=${delayMs}|${delayMs}[${label}]`,
+      `[${firstVoiceInput + index}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume=${voiceGainsDb[index].toFixed(2)}dB,adelay=${delayMs}|${delayMs}[${label}]`,
     );
     voiceLabels.push(`[${label}]`);
   });
-
   filters.push(
     `${voiceLabels.join("")}amix=inputs=${voiceLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},highpass=f=90,equalizer=f=3000:t=q:w=1:g=2,acompressor=threshold=0.12:ratio=2.2:attack=8:release=140:makeup=1.35,${reactionTracks.length ? "asplit=3[voice][voicekey][reactionkey]" : "asplit=2[voice][voicekey]"}`,
   );
+  const bedLevel = ambienceSteady && bedLufs !== null
+    ? `volume=${(BED_TARGET_LUFS - bedLufs).toFixed(2)}dB`
+    // The original loop swings ~23 LU, so it keeps its leveller until replaced.
+    : "loudnorm=I=-22:TP=-3:LRA=5";
   filters.push(
-    `[${ambienceInput}:a]loudnorm=I=-22:TP=-3:LRA=5,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},asplit=2[crowdfloor][crowdkey]`,
+    `[${ambienceInput}:a]${bedLevel},aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=N/SR/TB,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},asplit=2[crowdfloor][crowdkey]`,
   );
   filters.push(
-    `[crowdkey][voicekey]sidechaincompress=threshold=0.12:ratio=${crowdBedLiftDb > 0 ? 4 : 2}:attack=25:release=450[duckedcrowd]`,
+    // With the lift, the lifted half ducks deeper so the crowd under the voice stays where it was.
+    `[crowdkey][voicekey]sidechaincompress=threshold=${crowdBedLiftDb > 0 ? 0.03 : 0.12}:ratio=${crowdBedLiftDb > 0 ? 8 : 2}:attack=25:release=450[duckedcrowd]`,
   );
-  // Half the bed bypasses ducking, so continuous commentary cannot make
-  // the stadium disappear. The other half makes space for the voice.
   // The lift goes on the half that makes way for the voice, and that half
   // makes a little more way: the stadium is bigger between lines, while the
   // crowd under the commentator stays about where it was at launch.
@@ -254,33 +303,25 @@ export async function mixNarrationIntoVideo({
 
   const mixInputs = ["[crowdbase]", "[crowdduck]", "[voice]"];
   const reactionLabels: string[] = [];
-  const releaseLabels: string[] = [];
   reactionTracks.forEach((track, index) => {
-    const inputIndex = firstReactionInput + index;
     const delayMs = Math.max(0, Math.round(track.startSeconds * 1000));
     const label = `reaction${index}`;
     const duration = Math.max(0.1, Math.min(track.durationSeconds ?? 3, durationSeconds - track.startSeconds));
     const fade = Math.min(0.5, duration / 3);
-    // After loudnorm, adelay can shift timestamps instead of inserting
-    // silence; downstream padding then counts samples and the cue lands at
-    // the START of the clip. Renumbering after the delay keeps it on its moment.
     const gain = Math.max(0, Math.min(track.gain ?? 0.58, 1));
+    const levelDb = cueLufs[index] === null ? 0 : (track.loudnessLufs ?? CUE_TARGET_LUFS) - cueLufs[index]!;
+    // Static gain (no per-cue leveller); renumbering after the delay keeps the
+    // cue on its moment whatever the ffmpeg build does with timestamps.
     filters.push(
-      `[${inputIndex}:a]atrim=duration=${duration},loudnorm=I=${Math.max(-30, Math.min(-10, track.loudnessLufs ?? -18))}:TP=-3:LRA=6,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,afade=t=in:d=${Math.min(0.06, duration / 4)},afade=t=out:st=${Math.max(0, duration - fade)}:d=${fade},volume=${gain},adelay=${delayMs}|${delayMs},asetpts=N/SR/TB[${label}]`,
+      `[${firstReactionInput + index}:a]atrim=duration=${duration},aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=N/SR/TB,volume=${levelDb.toFixed(2)}dB,afade=t=in:d=${Math.min(0.06, duration / 4)},afade=t=out:st=${Math.max(0, duration - fade)}:d=${fade},volume=${gain},adelay=${delayMs}|${delayMs},asetpts=N/SR/TB[${label}]`,
     );
-    (track.unducked ? releaseLabels : reactionLabels).push(`[${label}]`);
+    reactionLabels.push(`[${label}]`);
   });
   if (reactionLabels.length) {
     filters.push(`${reactionLabels.join("")}amix=inputs=${reactionLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds}[reactions]`);
-    filters.push("[reactions][reactionkey]sidechaincompress=threshold=0.06:ratio=4:attack=8:release=220[duckedreactions]");
+    // Crowd reactions make way for the voice and come back smoothly (no pumping between words).
+    filters.push(`[reactions][reactionkey]sidechaincompress=threshold=${REACTION_DUCK.threshold}:ratio=${REACTION_DUCK.ratio}:attack=${REACTION_DUCK.attackMs}:release=${REACTION_DUCK.releaseMs}[duckedreactions]`);
     mixInputs.push("[duckedreactions]");
-  } else if (reactionTracks.length) {
-    filters.push("[reactionkey]anullsink");
-  }
-  if (releaseLabels.length) {
-    // The roar after the goal call: placed only where nobody is speaking.
-    filters.push(`${releaseLabels.join("")}amix=inputs=${releaseLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds}[releases]`);
-    mixInputs.push("[releases]");
   }
   const muted = stem ? mixInputs.map(label => {
     const keep = stem === "voice" ? label === "[voice]" : label !== "[voice]";
@@ -289,42 +330,46 @@ export async function mixNarrationIntoVideo({
     filters.push(`${label}volume=0[${out}]`);
     return `[${out}]`;
   }) : mixInputs;
-  filters.push(
-    `${muted.join("")}amix=inputs=${muted.length}:duration=longest:dropout_transition=0:normalize=0,${stem ? "" : "loudnorm=I=-14:TP=-1:LRA=9,"}aresample=48000[mixed]`,
-  );
+  filters.push(`${muted.join("")}amix=inputs=${muted.length}:duration=longest:dropout_transition=0:normalize=0,aresample=48000[mixed]`);
 
-  args.push(
-    "-filter_complex",
-    filters.join(";"),
-    "-map",
-    "0:v:0",
-    "-map",
-    "[mixed]",
-    "-c:v",
-    "libx264",
-    "-preset",
-    "veryfast",
-    "-crf",
-    "20",
-    "-pix_fmt",
-    "yuv420p",
-    "-c:a",
-    "aac",
-    "-b:a",
-    "192k",
-    "-map_metadata",
-    "-1",
-    "-movflags",
-    "+faststart",
-    "-t",
-    String(durationSeconds),
-    outputPath,
-  );
+  // Pass 1: the mix itself (audio only).
+  const premix = stem ? outputPath : `${outputPath}.premix.wav`;
+  args.push("-filter_complex", filters.join(";"), "-map", "[mixed]", "-t", String(durationSeconds), "-c:a", "pcm_f32le", premix);
+  await execFileAsync("ffmpeg", args, { timeout: 180_000, maxBuffer: 4 * 1024 * 1024 });
+  if (stem) return null;
 
-  await execFileAsync("ffmpeg", args, {
-    timeout: 180_000,
-    maxBuffer: 4 * 1024 * 1024,
-  });
+  try {
+    // Pass 2: one measured, linear gain to programme loudness, then a safety
+    // limiter; video encoded once.
+    const premixLufs = await integratedLoudness(premix);
+    const finalGainDb = premixLufs === null ? 0 : Math.max(-20, Math.min(20, PROGRAMME_LUFS - premixLufs));
+    const ceiling = (10 ** (LIMITER_CEILING_DB / 20)).toFixed(4);
+    await execFileAsync("ffmpeg", [
+      "-hide_banner", "-loglevel", "error", "-y", "-i", videoPath, "-i", premix,
+      "-filter_complex", `[1:a]volume=${finalGainDb.toFixed(2)}dB,alimiter=limit=${ceiling}:attack=5:release=60:level=false,aresample=48000[a]`,
+      "-map", "0:v:0", "-map", "[a]",
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart",
+      "-t", String(durationSeconds), outputPath,
+    ], { timeout: 180_000, maxBuffer: 4 * 1024 * 1024 });
+    const delivered = await deliveredLoudness(outputPath);
+    return { premixLufs, finalGainDb, limiterCeilingDb: LIMITER_CEILING_DB, ...delivered };
+  } finally {
+    await rm(premix, { force: true }).catch(() => undefined);
+  }
+}
+
+async function deliveredLoudness(filePath: string): Promise<{ programmeLufs: number | null; truePeakDb: number | null }> {
+  const { stderr } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-i", filePath, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-",
+  ], { timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
+  const summary = stderr.slice(stderr.lastIndexOf("Summary:"));
+  const programmeLufs = Number(summary.match(/I:\s*(-?[\d.]+) LUFS/)?.[1]);
+  const truePeakDb = Number(summary.match(/Peak:\s*(-?[\d.]+) dBFS/)?.[1]);
+  return {
+    programmeLufs: Number.isFinite(programmeLufs) ? programmeLufs : null,
+    truePeakDb: Number.isFinite(truePeakDb) ? truePeakDb : null,
+  };
 }
 
 /** Peak level of an audio file in dB (volumedetect). Digital silence is about -91 dB. */

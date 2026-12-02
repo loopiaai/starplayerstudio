@@ -38,6 +38,7 @@ import { getCommentaryVoicePerformance, voicePace } from "./voiceCatalogue";
 import { listenPrompt, listenSchema, listenVerdict, mustCallsFrom, reviewCopy } from "./premiumListen";
 import { logger } from "./logger";
 import { placedAudioTimingEvidence } from "./voiceTimingEvidence";
+import { recordProviderUsage } from "./providerUsage";
 
 const execFileAsync = promisify(execFile);
 
@@ -69,16 +70,28 @@ async function watchableCopy(videoPath: string, workDir: string): Promise<Buffer
 const parseJson = (text: string): unknown =>
   JSON.parse(text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim().replace(/^[^{]*/, "").replace(/[^}]*$/, ""));
 
-async function askGemini(prompt: string, video: Buffer): Promise<unknown> {
+/**
+ * How closely Gemini watches (frames per second; its default is about 1).
+ * Goal timing works to fractions of a second, so it needs more than 1 fps.
+ */
+export const WATCH_FPS = { see: 5, goalCheck: 10, finalCheck: 5 } as const;
+
+async function askGemini(prompt: string, video: Buffer, fps: number, purpose = "watch"): Promise<unknown> {
   return resilientCall("gemini:premium", async (signal) => {
     const response = await ai.models.generateContent({
       model: SEE_MODEL,
       contents: [{ role: "user", parts: [
-        { inlineData: { mimeType: "video/mp4", data: video.toString("base64") } },
+        // GEMINI_WATCH_FPS=default watches as launched (comparison only).
+        { inlineData: { mimeType: "video/mp4", data: video.toString("base64") },
+          ...(process.env.GEMINI_WATCH_FPS === "default" ? {} : { videoMetadata: { fps } }) },
         { text: prompt },
       ] }],
       config: { responseMimeType: "application/json", maxOutputTokens: 8192, abortSignal: signal },
     });
+    const usage = response.usageMetadata;
+    recordProviderUsage({ provider: "gemini", model: SEE_MODEL, purpose,
+      inputTokens: usage?.promptTokenCount ?? 0, outputTokens: usage?.candidatesTokenCount ?? 0,
+      thinkingTokens: usage?.thoughtsTokenCount ?? 0 });
     return parseJson(response.text ?? "");
   }, { attempts: 3, timeoutMs: 120_000 });
 }
@@ -86,9 +99,13 @@ async function askGemini(prompt: string, video: Buffer): Promise<unknown> {
 async function askClaude(prompt: string): Promise<unknown> {
   return resilientCall("claude:premium", async (signal) => {
     const message = await anthropic.messages.create({
-      model: WRITER_MODEL(), max_tokens: 4096,
+      // Room for the writer's thinking (draft, critique, improve) plus the script.
+      model: WRITER_MODEL(), max_tokens: 16000,
       messages: [{ role: "user", content: prompt }],
     }, { signal, timeout: 120_000, maxRetries: 0 });
+    recordProviderUsage({ provider: "claude", model: WRITER_MODEL(), purpose: "write",
+      inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens,
+      cacheReadTokens: message.usage.cache_read_input_tokens ?? 0 });
     return parseJson(message.content.filter(b => b.type === "text").map(b => b.text).join("\n"));
   }, { attempts: 3, timeoutMs: 125_000 });
 }
@@ -114,7 +131,7 @@ export async function seeClip(input: Subject & {
     durationSeconds: input.durationSeconds, focusMode: input.focusMode,
     playerName: input.playerName, teamName: input.teamName, playerRole: input.playerRole ?? null,
     playerCue: input.playerCue ?? null, focusNote: input.focusNote ?? null,
-  }), video));
+  }), video, WATCH_FPS.see));
   if (!response.isFootball || !response.moments.length) throw new Error("NOT_FOOTBALL");
   let { timeline, unsureGoalTimes } = buildTimeline({
     response, durationSeconds: input.durationSeconds, focusMode: input.focusMode,
@@ -124,7 +141,7 @@ export async function seeClip(input: Subject & {
   for (const at of unsureGoalTimes) {
     let verdict = null;
     try {
-      verdict = goalCheckSchema.parse(await askGemini(goalCheckPrompt(at), video));
+      verdict = goalCheckSchema.parse(await askGemini(goalCheckPrompt(at), video, WATCH_FPS.goalCheck, "goal second look"));
     } catch (error) {
       logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Goal second look unavailable");
     }
@@ -257,9 +274,37 @@ export type Synthesize = (input: {
 }) => Promise<{ audio: Buffer; alignment: Alignment }>;
 
 /** Line by line with word timings: the third and last generation. */
+/** Takes of the goal-call line to choose from (GOAL_LINE_TAKES=1 voices it once, as launched). */
+export function goalLineTakes(env = process.env): number {
+  return env.GOAL_LINE_TAKES?.trim() === "1" ? 1 : 2;
+}
+
+type GoalTake = { path: string; duration: number; maxVolumeDb: number; speechOffset: number; goalWordOffset?: number };
+/**
+ * The better of two takes of the goal call, by documented checks in order:
+ *   1. audible, and the goal word is found in it (else the take is out);
+ *   2. fits its slot at normal speed (goal word on the goal, done before the next line);
+ *   3. the goal word comes sooner (the call lands tighter on the moment);
+ *   4. more energy (higher peak level).
+ */
+export function chooseGoalTake(takes: GoalTake[], goalAt: number, nextStart: number): { index: number; reasons: string[] } {
+  const scored = takes.map((take, index) => {
+    const valid = take.maxVolumeDb > SILENT_DB && take.goalWordOffset !== undefined;
+    const fits = valid && goalAt - take.goalWordOffset! + take.duration <= nextStart + 1e-6;
+    return { index, valid, fits, wordOffset: take.goalWordOffset ?? Infinity, peak: take.maxVolumeDb };
+  });
+  const ranked = [...scored].sort((x, y) =>
+    Number(y.valid) - Number(x.valid) || Number(y.fits) - Number(x.fits) ||
+    (Math.abs(x.wordOffset - y.wordOffset) > 0.05 ? x.wordOffset - y.wordOffset : 0) || y.peak - x.peak);
+  const best = ranked[0];
+  const reasons = scored.map(t => `take ${t.index + 1}: ${t.valid ? "goal word heard" : "rejected (silent or no goal word)"}` +
+    (t.valid ? `, ${t.fits ? "fits" : "would need speeding up"}, goal word at +${t.wordOffset.toFixed(2)}s, peak ${t.peak.toFixed(1)} dB` : ""));
+  return { index: best.index, reasons };
+}
+
 async function voiceLineByLine({
   segments, clipDuration, workDir, voiceId, personality, language, synthesize, probeDuration, changeTempo,
-  measureLoudness, generation, onSilent, onMeasured,
+  measureLoudness, generation, onSilent, onMeasured, onReport,
 }: {
   segments: CommentarySegment[]; clipDuration: number; workDir: string; voiceId: string;
   personality: CommentaryPersonality; language: CommentaryLanguage; synthesize: Synthesize;
@@ -270,25 +315,41 @@ async function voiceLineByLine({
   onSilent: (line: string, maxVolumeDb: number) => void;
   /** Every recorded line's real duration, reported even if placement then fails. */
   onMeasured: (lines: Array<{ segment: CommentarySegment; seconds: number }>) => void;
+  onReport?: Report;
 }): Promise<VoicedTrack[]> {
   const { goalCallStyle } = getCommentaryVoicePerformance(voiceId);
   const measured: Array<MeasuredLine & { maxVolumeDb: number }> = [];
   for (const [index, segment] of segments.entries()) {
     const { text, phrases } = buildOneTakeScript([segment], personality, goalCallStyle);
-    const { audio, alignment } = await synthesize({ voiceId, text, personality, language });
-    const filePath = path.join(workDir, `premium-g${generation}-line-${index}.mp3`);
-    await writeFile(filePath, audio);
+    const call = mustCall(segment);
+    const goalWord = call?.kind === "goal" ? goalCry(phrases[0], language) : undefined;
+    // The goal call is where takes differ most: voice it twice and keep the better one.
+    const takeCount = call?.kind === "goal" ? goalLineTakes() : 1;
+    const takes: GoalTake[] = [];
+    for (let take = 0; take < takeCount; take++) {
+      const { audio, alignment } = await synthesize({ voiceId, text, personality, language });
+      const filePath = path.join(workDir, `premium-g${generation}-line-${index}${take ? `-take${take + 1}` : ""}.mp3`);
+      await writeFile(filePath, audio);
+      const timing = locatePhrases(alignment, phrases, [goalWord])?.[0];
+      takes.push({ path: filePath, duration: await probeDuration(filePath), maxVolumeDb: await measureLoudness(filePath),
+        speechOffset: timing?.speechStart ?? 0,
+        ...(timing?.goalWordOffset !== undefined ? { goalWordOffset: timing.speechStart + timing.goalWordOffset } : {}) });
+    }
+    let chosen = takes[0];
+    if (takes.length > 1 && call) {
+      const nextStart = segments[index + 1]?.startSeconds ?? clipDuration;
+      const choice = chooseGoalTake(takes, call.at, Math.min(nextStart, clipDuration));
+      chosen = takes[choice.index];
+      onReport?.({ stage: "goal-line-takes", generation, takes: takes.length, chosenTake: choice.index + 1, reasons: choice.reasons });
+    }
     // Silence guard: a recording that is not audible is never placed as speech.
-    const maxVolumeDb = await measureLoudness(filePath);
-    if (!(maxVolumeDb > SILENT_DB)) {
-      onSilent(segment.spokenText, maxVolumeDb);
+    if (!(chosen.maxVolumeDb > SILENT_DB)) {
+      onSilent(segment.spokenText, chosen.maxVolumeDb);
       continue;
     }
-    const goalWord = mustCall(segment)?.kind === "goal" ? goalCry(phrases[0], language) : undefined;
-    const timing = locatePhrases(alignment, phrases, [goalWord])?.[0];
-    measured.push({ segment, path: filePath, duration: await probeDuration(filePath), maxVolumeDb,
-      speechOffset: timing?.speechStart ?? 0,
-      ...(timing?.goalWordOffset !== undefined ? { goalWordOffset: timing.speechStart + timing.goalWordOffset } : {}) });
+    measured.push({ segment, path: chosen.path, duration: chosen.duration, maxVolumeDb: chosen.maxVolumeDb,
+      speechOffset: chosen.speechOffset,
+      ...(chosen.goalWordOffset !== undefined ? { goalWordOffset: chosen.goalWordOffset } : {}) });
   }
   onMeasured(measured.map(m => ({ segment: m.segment, seconds: m.duration })));
   const tracks: VoicedTrack[] = [];
@@ -415,8 +476,6 @@ export async function rewriteForTiming(input: Subject & {
 
 export type CrowdCue = {
   kind: CrowdKind | "cheer"; startSeconds: number; gain: number; durationSeconds: number;
-  /** Not turned down under the voice: only ever placed where nobody is speaking. */
-  unducked?: boolean;
   /** Level the sound is evened out to before its gain (mixer default -18 LUFS). */
   loudnessLufs?: number;
 };
@@ -468,22 +527,16 @@ export function launchCrowdCues(tracks: CueTrack[], clipDuration: number, goalTi
     .slice(0, 8);
 }
 
-/** Shortest gap worth filling with the crowd on its own (seconds). */
-const RELEASE_MIN_GAP = 0.4;
-const RELEASE_MAX = 3;
-/** Crowd-only roar ends this long before the next word (seconds). */
-const RELEASE_CLEARANCE = 0.1;
-/** Roar under the goal call: the big one comes in the beat after it. */
-const UNDER_CALL_GAIN = 0.6;
-/** The roar on its own after the goal call: close to the commentator's level. */
-const RELEASE_LUFS = -15;
+/** A goal roar lasts this long at most (the sustained roar files are 8–10 s). */
+const GOAL_ROAR_SECONDS = 9;
+/** Goal roar level before ducking: in the pause after the call it stands just above the commentary. */
+const GOAL_ROAR_LUFS = -15;
 
 /**
  * The stadium follows the football:
- * - at every confirmed goal, a brief roar under the goal call (kept under the
- *   voice so the call stays clear);
- * - the biggest roar in the beat AFTER the goal call, at full strength, ending
- *   as the commentator comes back in (never over essential words);
+ * - at every confirmed goal, one sustained roar from the instant it goes in:
+ *   under the goal call it makes way for the voice, in the pause after it the
+ *   stadium erupts, and it makes way again for the payoff;
  * - a short cheer on confirmed non-goal key moments (from the analysis
  *   timestamps, never inferred from the script's words);
  * - the writer's swells, oohs and applause where they don't clash.
@@ -495,38 +548,15 @@ export function crowdCuesFromTracks(
   keyMomentTimes: number[] = [],
 ): CrowdCue[] {
   const goals = distinctGoals(goalTimes);
-  const sorted = [...tracks].sort((a, b) => a.startSeconds - b.startSeconds);
   const cues: CrowdCue[] = [];
   const busy: Array<[number, number]> = []; // where goal crowd already sits
-  // Where the commentator is actually speaking (real voiced lengths). Without
-  // them we never place crowd-only sound, so it can't cover a word.
-  const lengthsKnown = sorted.every(t => t.durationSeconds !== undefined);
-  const spans = sorted.map(t => ({ track: t, start: t.startSeconds, end: t.startSeconds + (t.durationSeconds ?? 0) }));
   for (const goal of goals) {
-    // The line carrying the goal call: by where the goal word is heard, else
-    // the line sounding at the goal (a build-up can run straight into it).
-    const call = sorted.find(t => t.goalWordAt !== undefined && Math.abs(t.goalWordAt - goal) <= 1.5) ??
-      spans.filter(s => s.start <= goal + 1.2 && (lengthsKnown ? s.end >= goal : s.start >= goal - 0.5))
-        .sort((a, b) => Math.abs(a.start - goal) - Math.abs(b.start - goal))[0]?.track;
-    const callEnd = call?.durationSeconds !== undefined ? call.startSeconds + call.durationSeconds : goal + 2;
-    const roarEnd = Math.min(clipDuration, Math.max(goal + 2, callEnd + 2.5));
-    // Under the call: present but kept down, so the essential words stay clear.
-    cues.push({ kind: "roar", startSeconds: goal, gain: UNDER_CALL_GAIN, durationSeconds: roarEnd - goal });
-    if (call && lengthsKnown) {
-      // The beat after the call: begins once no line is sounding and is fully
-      // faded out before the next word.
-      let from = callEnd;
-      for (let moved = true; moved;) {
-        moved = false;
-        for (const span of spans) if (span.start <= from && span.end > from + 1e-6) { from = span.end; moved = true; }
-      }
-      const nextWord = Math.min(clipDuration, ...spans.filter(sp => sp.start >= from).map(sp => sp.start));
-      const length = Math.min(RELEASE_MAX, nextWord - RELEASE_CLEARANCE - from);
-      if (length >= RELEASE_MIN_GAP && from < clipDuration - 0.3) {
-        cues.push({ kind: "roar", startSeconds: from, gain: 1, unducked: true, loudnessLufs: RELEASE_LUFS, durationSeconds: length });
-      }
-    }
-    busy.push([goal - 0.5, Math.max(roarEnd, goal + 4)]);
+    // One sustained roar per goal, from the instant it goes in. It makes way
+    // for the goal call (ducked by the voice) and swells back up in the pause
+    // after it, then makes way again for the payoff: one roar, never restarted.
+    const length = Math.min(GOAL_ROAR_SECONDS, clipDuration - goal);
+    cues.push({ kind: "roar", startSeconds: goal, gain: 1, loudnessLufs: GOAL_ROAR_LUFS, durationSeconds: length });
+    busy.push([goal - 0.5, goal + Math.max(4, length)]);
   }
   const clashes = (t: number) => busy.some(([a, b]) => t > a && t < b);
   // The shot that goes in gets the goal roar, not a cheer just before it.
@@ -584,7 +614,7 @@ export async function listenToFinishedClip(
 ): Promise<{ pass: boolean; problems: string[]; transcript: string; namesHeard: Array<{ name: string; heard: boolean }> } | null> {
   try {
     const calls = mustCallsFrom(segments);
-    const result = listenSchema.parse(await askGemini(listenPrompt(calls, names), await reviewCopy(videoPath, workDir)));
+    const result = listenSchema.parse(await askGemini(listenPrompt(calls, names), await reviewCopy(videoPath, workDir), WATCH_FPS.finalCheck, "final check"));
     return { ...listenVerdict(result, calls, names), transcript: result.transcript,
       namesHeard: names.map(name => ({ name, heard: Boolean(result.namesHeard.find(n =>
         n.name.trim().toLowerCase() === name.trim().toLowerCase())?.heard) })) };
