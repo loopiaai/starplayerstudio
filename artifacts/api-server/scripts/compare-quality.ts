@@ -68,27 +68,58 @@ function scriptStats(segments: CommentarySegment[], names: string[]) {
   };
 }
 
-const summary: Record<string, unknown> = {};
+// Saved after every step, so a failure keeps everything finished before it.
+const summaryFile = path.join(outRoot, "summary.json");
+const summary: Record<string, Record<string, unknown>> = {};
+await mkdir(outRoot, { recursive: true });
+const save = () => writeFile(summaryFile, JSON.stringify(summary, null, 2));
+const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
+
 for (const clip of clips) {
+  const entry: Record<string, unknown> = { status: "running", failures: [] as Array<{ step: string; error: string }> };
+  summary[clip.name] = entry;
+  const failures = entry.failures as Array<{ step: string; error: string }>;
   const dir = path.join(outRoot, clip.name);
   const workDir = path.join(dir, "work");
+  const reports: unknown[] = [];
+  const saveReports = () => writeFile(path.join(dir, "reports.json"), JSON.stringify(reports, null, 2));
+  /** One step: recorded on success, logged with its error on failure; the run carries on. */
+  const step = async <T>(name: string, work: () => Promise<T>): Promise<T | null> => {
+    try { return await work(); }
+    catch (error) {
+      failures.push({ step: name, error: errorText(error) });
+      console.error(`[${clip.name}] ${name} failed: ${errorText(error)}`);
+      return null;
+    } finally { await save(); await saveReports().catch(() => undefined); }
+  };
   await mkdir(workDir, { recursive: true });
-  const meta = await probeVideo(clip.video);
+  const meta = await step("probe", () => probeVideo(clip.video));
+  if (!meta) { entry.status = "failed"; await save(); continue; }
   const subject = { focusMode: clip.focusMode, playerName: clip.playerName ?? null, teamName: clip.teamName,
     playerRole: null, playerCue: null, focusNote: null };
   const language = commentaryLanguage(clip.language ?? "en");
   const names = suppliedNames(subject.playerName, subject.teamName);
-  const reports: unknown[] = [];
   const onReport = (r: Record<string, unknown>) => { reports.push(r); };
+  entry.settings = { ...subject, personality: clip.personality, language, voiceId: clip.voiceId };
 
-  const events = await seeClip({ ...subject, videoPath: clip.video, workDir, durationSeconds: meta.durationSeconds, onReport });
+  const events = await step("analysis", () => seeClip({ ...subject, videoPath: clip.video, workDir, durationSeconds: meta.durationSeconds, onReport }));
+  if (!events) { entry.status = "failed"; await save(); continue; }
+  await writeFile(path.join(dir, "events.json"), JSON.stringify(events, null, 2));
+  entry.goalTimes = goalTimesFromEvents(events);
+  entry.keyMomentTimes = keyMomentTimesFromEvents(events, subject);
+
   const write = (on: boolean) => withGuidance(on, () => writeCommentary({ ...subject, events,
     durationSeconds: meta.durationSeconds, personality: clip.personality, language, voiceId: clip.voiceId, onReport }));
-
-  const scripts: Record<string, CommentarySegment[][]> = { launch: [], craft: [] };
+  const scripts: Record<"launch" | "craft", CommentarySegment[][]> = { launch: [], craft: [] };
+  const stats: Record<"launchPrompt" | "craftGuidance", unknown[]> = { launchPrompt: [], craftGuidance: [] };
+  entry.scripts = stats;
   for (let i = 0; i < samples; i++) {
-    scripts.launch.push(await write(false));
-    scripts.craft.push(await write(true));
+    for (const [kind, on, key] of [["launch", false, "launchPrompt"], ["craft", true, "craftGuidance"]] as const) {
+      const written = await step(`write ${kind} #${i + 1}`, () => write(on));
+      stats[key].push(written ? scriptStats(written, names) : { unavailable: true, sample: i + 1 });
+      if (written) scripts[kind].push(written);
+      await save();
+    }
   }
 
   const voice = async (segments: CommentarySegment[], on: boolean, label: string) => {
@@ -117,24 +148,20 @@ for (const clip of clips) {
     return JSON.parse(stdout);
   };
 
-  // MIX: the same voice track (launch-prompt script), three mixes.
-  const launchVoiced = await voice(scripts.launch[0], false, "voice-launch-script");
-  const mixReport = await mix(await plan(launchVoiced.tracks, `${clip.name}-same-voice`));
-  // FULL: the craft-guidance script voiced and mixed (look at the "after" video).
-  const craftVoiced = await voice(scripts.craft[0], true, "voice-craft-script");
-  const fullReport = await mix(await plan(craftVoiced.tracks, `${clip.name}-new-script`));
+  // MIX: the same voice track (a launch-prompt script), three mixes.
+  if (scripts.launch[0]) {
+    const report = await step("same voice, three mixes", async () =>
+      mix(await plan((await voice(scripts.launch[0], false, "voice-launch-script")).tracks, `${clip.name}-same-voice`)));
+    entry.sameVoiceMixes = report ? report.mixes : { unavailable: true };
+  } else entry.sameVoiceMixes = { unavailable: true, reason: "no launch-prompt script was written" };
+  // FULL: a craft-guidance script voiced and mixed (look at its "after" video).
+  if (scripts.craft[0]) {
+    const report = await step("new script, new mix", async () =>
+      mix(await plan((await voice(scripts.craft[0], true, "voice-craft-script")).tracks, `${clip.name}-new-script`)));
+    entry.newScriptNewMix = report ? report.mixes.after : { unavailable: true };
+  } else entry.newScriptNewMix = { unavailable: true, reason: "no craft-guidance script was written" };
 
-  summary[clip.name] = {
-    settings: { ...subject, personality: clip.personality, language, voiceId: clip.voiceId },
-    goalTimes: goalTimesFromEvents(events), keyMomentTimes: keyMomentTimesFromEvents(events, subject),
-    scripts: {
-      launchPrompt: scripts.launch.map(s => scriptStats(s, names)),
-      craftGuidance: scripts.craft.map(s => scriptStats(s, names)),
-    },
-    sameVoiceMixes: mixReport.mixes,
-    newScriptNewMix: fullReport.mixes.after,
-  };
-  await writeFile(path.join(dir, "reports.json"), JSON.stringify(reports, null, 2));
+  entry.status = failures.length ? "partial" : "complete";
+  await save();
 }
-await writeFile(path.join(outRoot, "summary.json"), JSON.stringify(summary, null, 2));
-console.log(`Done: ${path.join(outRoot, "summary.json")}`);
+console.log(`Done: ${summaryFile}`);

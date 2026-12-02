@@ -69,11 +69,15 @@ async function demoPlan() {
     "-vf", [`drawtext=fontfile=${font}:text='%{pts\\:hms}':fontcolor=white@0.8:fontsize=36:x=24:y=24`,
       label(0.4, 4.8, "BUILD-UP"), label(5, 7, "SAVE"), label(9.2, 12.5, "GOAL"), label(12.6, 18, "PAYOFF")].join(","),
     "-c:v", "libx264", "-pix_fmt", "yuv420p", video]);
+  // "runon": the build-up runs straight into a long goal call (the hard case).
+  const runOn = process.env.DEMO === "runon";
   const lines = [
     { name: "build-up", src: "big-moment-caller.mp3", from: 0, len: 3.4, at: 0.4, delivery: "building; crowd=swell@2.5" },
     { name: "save", src: "big-moment-caller.mp3", from: 3.9, len: 1.6, at: 5.0, delivery: "peak; crowd=applause@0.3" },
-    { name: "goal-call", src: "big-moment-caller.mp3", from: 9.5, len: 1.26, at: 9.1, delivery: "CONFIRMED_GOAL_CALL; crowd=roar@0" },
-    { name: "payoff", src: "power-caller.mp3", from: 0, len: 3.2, at: 12.6, delivery: "proud payoff; crowd=applause@1.5" },
+    runOn
+      ? { name: "goal-call", src: "big-moment-caller.mp3", from: 5.6, len: 5.1, at: 7.0, delivery: "CONFIRMED_GOAL_CALL; crowd=roar@0" }
+      : { name: "goal-call", src: "big-moment-caller.mp3", from: 9.5, len: 1.26, at: 9.1, delivery: "CONFIRMED_GOAL_CALL; crowd=roar@0" },
+    { name: "payoff", src: "power-caller.mp3", from: 0, len: 3.2, at: 13.0, delivery: "proud payoff; crowd=applause@1.5" },
   ];
   const tracks = [];
   for (const l of lines) {
@@ -81,7 +85,7 @@ async function demoPlan() {
     tracks.push({ path: file, startSeconds: l.at, durationSeconds: await duration(file),
       ...(l.name === "goal-call" ? { goalWordAt: 9.2 } : {}), delivery: l.delivery });
   }
-  return { name: "demo", video, durationSeconds: 18, goalTimes: [9.2], keyMomentTimes: [5.0], tracks };
+  return { name: runOn ? "demo-runon" : "demo", video, durationSeconds: 18, goalTimes: [9.2], keyMomentTimes: [5.0], tracks };
 }
 
 const plan = process.argv[3] ? JSON.parse(await readFile(process.argv[3], "utf8")) : await demoPlan();

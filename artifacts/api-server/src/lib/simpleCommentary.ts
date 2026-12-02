@@ -471,6 +471,10 @@ export function launchCrowdCues(tracks: CueTrack[], clipDuration: number, goalTi
 /** Shortest gap worth filling with the crowd on its own (seconds). */
 const RELEASE_MIN_GAP = 0.4;
 const RELEASE_MAX = 3;
+/** Crowd-only roar ends this long before the next word (seconds). */
+const RELEASE_CLEARANCE = 0.1;
+/** Roar under the goal call: the big one comes in the beat after it. */
+const UNDER_CALL_GAIN = 0.6;
 /** The roar on its own after the goal call: close to the commentator's level. */
 const RELEASE_LUFS = -15;
 
@@ -494,19 +498,33 @@ export function crowdCuesFromTracks(
   const sorted = [...tracks].sort((a, b) => a.startSeconds - b.startSeconds);
   const cues: CrowdCue[] = [];
   const busy: Array<[number, number]> = []; // where goal crowd already sits
+  // Where the commentator is actually speaking (real voiced lengths). Without
+  // them we never place crowd-only sound, so it can't cover a word.
+  const lengthsKnown = sorted.every(t => t.durationSeconds !== undefined);
+  const spans = sorted.map(t => ({ track: t, start: t.startSeconds, end: t.startSeconds + (t.durationSeconds ?? 0) }));
   for (const goal of goals) {
+    // The line carrying the goal call: by where the goal word is heard, else
+    // the line sounding at the goal (a build-up can run straight into it).
     const call = sorted.find(t => t.goalWordAt !== undefined && Math.abs(t.goalWordAt - goal) <= 1.5) ??
-      sorted.filter(t => t.startSeconds >= goal - 0.5 && t.startSeconds <= goal + 1.2)
-        .sort((a, b) => Math.abs(a.startSeconds - goal) - Math.abs(b.startSeconds - goal))[0];
+      spans.filter(s => s.start <= goal + 1.2 && (lengthsKnown ? s.end >= goal : s.start >= goal - 0.5))
+        .sort((a, b) => Math.abs(a.start - goal) - Math.abs(b.start - goal))[0]?.track;
     const callEnd = call?.durationSeconds !== undefined ? call.startSeconds + call.durationSeconds : goal + 2;
-    const nextLine = sorted.find(t => t !== call && t.startSeconds >= callEnd - 0.05)?.startSeconds ?? clipDuration;
     const roarEnd = Math.min(clipDuration, Math.max(goal + 2, callEnd + 2.5));
-    cues.push({ kind: "roar", startSeconds: goal, gain: crowdShape.roar.gain, durationSeconds: roarEnd - goal });
-    const gap = Math.min(nextLine, clipDuration) - callEnd;
-    if (gap >= RELEASE_MIN_GAP && callEnd < clipDuration - 0.3) {
-      cues.push({ kind: "roar", startSeconds: callEnd, gain: 1, unducked: true, loudnessLufs: RELEASE_LUFS,
-        // Fades out as the commentator comes back in.
-        durationSeconds: Math.min(RELEASE_MAX, gap + 0.25, clipDuration - callEnd) });
+    // Under the call: present but kept down, so the essential words stay clear.
+    cues.push({ kind: "roar", startSeconds: goal, gain: UNDER_CALL_GAIN, durationSeconds: roarEnd - goal });
+    if (call && lengthsKnown) {
+      // The beat after the call: begins once no line is sounding and is fully
+      // faded out before the next word.
+      let from = callEnd;
+      for (let moved = true; moved;) {
+        moved = false;
+        for (const span of spans) if (span.start <= from && span.end > from + 1e-6) { from = span.end; moved = true; }
+      }
+      const nextWord = Math.min(clipDuration, ...spans.filter(sp => sp.start >= from).map(sp => sp.start));
+      const length = Math.min(RELEASE_MAX, nextWord - RELEASE_CLEARANCE - from);
+      if (length >= RELEASE_MIN_GAP && from < clipDuration - 0.3) {
+        cues.push({ kind: "roar", startSeconds: from, gain: 1, unducked: true, loudnessLufs: RELEASE_LUFS, durationSeconds: length });
+      }
     }
     busy.push([goal - 0.5, Math.max(roarEnd, goal + 4)]);
   }

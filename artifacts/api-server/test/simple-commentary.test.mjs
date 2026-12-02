@@ -249,7 +249,7 @@ test("the goal roar comes from the confirmed goal and can never be lost; clashin
     { startSeconds: 17.5, segment: { delivery: "explosive; crowd=applause@0.5; crowd=roar@0" } },
   ];
   const cues = crowdCuesFromTracks(tracks, 20.94, [17.5]);
-  assert.deepEqual(cues.map(c => c.kind), ["swell", "roar", "roar"], "roar under the call, then the release after it");
+  assert.deepEqual(cues.map(c => c.kind), ["swell", "roar"], "without real line lengths, no crowd-only roar is placed");
   assert.deepEqual(crowdCuesFromTracks(tracks, 20.94, []).map(c => c.kind), ["swell", "applause"],
     "no roar without a confirmed goal, even if the writer asked for one");
   assert.deepEqual(launchCrowdCues(tracks, 20.94, [17.5]).map(c => c.kind), ["swell", "roar"], "launch mix kept for comparison");
@@ -268,12 +268,28 @@ test("goal: brief roar under the call stays ducked; the strongest roar fills the
   const release = cues.find(c => c.unducked);
   assert.equal(roar.startSeconds, 9.2, "on the confirmed goal");
   assert(Math.abs(release.startSeconds - 11.0) < 1e-9, "starts as the goal call ends");
-  assert(release.startSeconds + release.durationSeconds <= 12.6 + 0.25 + 1e-9, "gone as the commentator comes back in");
+  assert(release.startSeconds + release.durationSeconds <= 12.6 - 0.1 + 1e-9, "fully gone before the next word");
   assert.equal(release.gain, 1);
   assert(roar.gain < 1);
   // Payoff straight after the call: no gap, so no unducked crowd over the voice.
   const tight = crowdCuesFromTracks([tracks[1], { ...tracks[2], startSeconds: 11.1 }], 18, [9.2]);
   assert.equal(tight.filter(c => c.unducked).length, 0, "voice clarity first");
+  // A build-up line that runs straight into the goal call: the crowd-only roar
+  // waits until that line has finished, and never covers any word.
+  const runOn = [
+    { startSeconds: 6.5, durationSeconds: 4.8, segment: { delivery: "building into the goal" } },
+    { startSeconds: 13, durationSeconds: 2, segment: { delivery: "payoff" } },
+  ];
+  const runOnCues = crowdCuesFromTracks(runOn, 18, [9.2]);
+  const runOnRelease = runOnCues.find(c => c.unducked);
+  assert(runOnRelease.startSeconds >= 11.3 - 1e-9, "after the line carrying the call");
+  assert(runOnRelease.startSeconds + runOnRelease.durationSeconds <= 12.9 + 1e-9);
+  for (const [planned, lines] of [[cues, tracks], [runOnCues, runOn]]) for (const cue of planned.filter(c => c.unducked)) {
+    for (const t of lines) {
+      const overlap = Math.min(cue.startSeconds + cue.durationSeconds, t.startSeconds + t.durationSeconds) - Math.max(cue.startSeconds, t.startSeconds);
+      assert(overlap <= 1e-9, `crowd-only roar overlaps speech at ${t.startSeconds}s`);
+    }
+  }
   // A goal call running to the end of the clip leaves nothing to fill.
   assert.equal(crowdCuesFromTracks([{ ...tracks[1], durationSeconds: 8.7 }], 18, [9.2]).filter(c => c.unducked).length, 0);
 });
