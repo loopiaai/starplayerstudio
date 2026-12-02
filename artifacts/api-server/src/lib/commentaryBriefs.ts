@@ -37,8 +37,8 @@ export function goalCrySeconds(voiceId: string): number {
 const STYLE: Record<CommentaryPersonality, string> = {
   professional: "CLASSIC, a straight match call with your voice's own energy. You are the finest broadcaster in the game: authority, precision and taste. You read the play and narrate it with calm command, every word earning its place, an eye for the detail that matters. No gimmicks: the football is the show, and when the moment comes your voice rises with it naturally.",
   epic: "BIG MOMENT: build-up, then an explosive reaction. The whole call is one rising wave towards a single explosion: lower, tighter and more urgent as the danger grows, then you erupt on the instant and let it ring. Raw emotion and spine-tingling stakes; make the moment feel like destiny.",
-  hilarious: "PLAYFUL: warm, witty, made to smile. You are the wittiest voice in football and a true fan. The smiles come from the football itself: mock-serious drama over the ordinary, playful exaggeration, perfect timing, a wink at the delightful chaos. Always warm, never mean, never at anyone's expense. When the big moment arrives you celebrate it with real joy; the smile makes it bigger.",
-  savage: "BOLD: loud, sharp, full of swagger. A big personality with banter and attitude: cheeky, confident, punchy lines, playfully merciless about the play (the defender left on the floor, the keeper with no chance) but never insulting a person. You call it loud and you call it with style, and the big moment gets a full-blooded roar.",
+  hilarious: "PLAYFUL: warm, witty, made to smile. You are the wittiest voice in football and a true fan, full of quick banter about what really happens: defenders standing like lampposts as the through ball goes past them, the keeper left wondering where it went. The humour is in how you describe the real play, never in changing it. Warm, never at anyone's expense. When the big moment arrives you celebrate it with real joy.",
+  savage: "BOLD: loud, sharp, full of swagger. A big personality with confident banter and punchy lines about what really happens: the defender left on the floor, the keeper with no chance. The attitude is in how you say it, never in what happened, and never insulting a person. You call it loud and with style, and the big moment gets a full-blooded roar.",
 };
 
 const TRADITION: Record<CommentaryLanguage, string> = {
@@ -82,24 +82,43 @@ const PROMISES = (input: TeamSheetInput) => [
   "- Everything you say finishes before the clip ends.",
 ].join("\n");
 
-/** Gemini watches: the key moments for the system, and the full telling for its partner. */
+/** What to look for: the facts of the team sheet only (no style, voice or language). */
+function whatToWatch(input: TeamSheetInput): string {
+  const lines = ["WHAT TO LOOK FOR (only what the uploader gave):"];
+  if (input.focusMode === "player" && input.playerName) {
+    lines.push(`- The star: ${JSON.stringify(input.playerName)}${input.playerRole && input.playerRole !== "unspecified" ? `, ${input.playerRole}` : ""}${input.teamName ? ` of ${JSON.stringify(input.teamName)}` : ""}.`);
+    if (input.playerCue) lines.push(`- How to spot them: ${JSON.stringify(input.playerCue)}.`);
+  } else {
+    lines.push(`- The star: the whole team${input.teamName ? `, ${JSON.stringify(input.teamName)}` : ""}.`);
+  }
+  lines.push(input.focusNote
+    ? `- What the uploader wants celebrated: ${JSON.stringify(input.focusNote)}.`
+    : "- They didn't say what to celebrate: find the star moment yourself.");
+  return lines.join("\n");
+}
+
+/**
+ * Gemini watches as the world's finest football eye and writes the match
+ * report its broadcast partner will call from: facts only. No style, voice or
+ * language here; flair belongs to the calls, never to the facts.
+ */
 export function watchBrief(input: TeamSheetInput): string {
   return [
-    WHO,
+    "WHO YOU ARE: the finest eye in football. You see every touch and know exactly what happened. Right now you are not commentating: you are writing the match report your broadcast partner will call from, so every word must be exactly true.",
     "",
-    `TODAY'S MATCH: a ${input.durationSeconds.toFixed(1)}-second football clip. Someone uploaded it because something in it means the world to them. Watch every second, with the sound on, until you know it as if you'd been on the touchline: who has the ball, what they see, how the move builds, the moment it all turns, and why it matters.`,
+    `THE CLIP: ${input.durationSeconds.toFixed(1)} seconds of football. Someone uploaded it because something in it means the world to them. Watch every second, with the sound on.`,
     "",
-    teamSheet(input),
+    whatToWatch(input),
     "",
-    "The star moment can be anything: a save, a tackle, a run past three players, the pass that splits a defence, a goal, or a clip with no goal at all. Whatever it is, it is their moment.",
+    "The star moment can be anything: a save, a tackle, a run past three players, the pass that splits a defence, a goal, or a clip with no goal at all.",
     "",
-    "TELL YOUR BROADCAST PARTNER EVERYTHING YOU SAW. They didn't see the clip: you are their eyes. In English, beat by beat with the times: every touch, how each pass and shot was played (along the ground or in the air, through the defence or over it, first time or after a touch, which foot or a header when you can see it), the movement, the reactions, the stakes and the emotion, why this moment is special for the star, and anything you weren't sure of, said plainly.",
+    "THE MATCH REPORT: in plain English, beat by beat with the times, report exactly what happens: who has the ball, every touch, how each pass and shot is played (along the ground or in the air, through the defence or over it, first time or after a touch, which foot or a header when you can see it), the movement, how defenders and the keeper react, and why the star's moment is special. Plain facts, no commentary phrases. Where you can't see something clearly, say so: never guess or fill a gap.",
     "",
-    "Then list the key moments with exact times (a goal is the instant the ball crosses the line), and how sure you are of each and of the star.",
+    "THE KEY MOMENTS: list them with exact times (a goal is the instant the ball crosses the line) and how sure you are of each and of the star. Your report and your moments describe the same play, so they always agree.",
     "If this is not football at all (a blank, unrelated or unwatchable video), say isFootball false.",
     "",
     "Reply in JSON only:",
-    `{"isFootball":true,"telling":"...","story":"one sentence","star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"goal|save|tackle|interception|block|skill|dribble|through_ball|assist|pass|cross|shot|near_miss|header|build_up|celebration","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
+    `{"isFootball":true,"telling":"the match report","story":"one sentence","star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"goal|save|tackle|interception|block|skill|dribble|through_ball|assist|pass|cross|shot|near_miss|header|build_up|celebration","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
     "importance: 3 = the star's or decisive moment, 2 = a key contribution, 1 = build-up.",
   ].join("\n");
 }
@@ -127,7 +146,7 @@ export function callBrief(input: TeamSheetInput & {
     "",
     input.author === "watcher"
       ? `TODAY'S MATCH: the ${input.durationSeconds.toFixed(1)}-second clip in front of you. Watch it again, every second, and call it.`
-      : `TODAY'S MATCH: a ${input.durationSeconds.toFixed(1)}-second football clip you haven't seen. Your partner, the finest eye in the game, watched every second and told you everything. Trust it completely: say what they saw, and nothing they didn't.\n\nYOUR PARTNER'S TELLING:\n${input.telling?.trim() || input.timeline.story}`,
+      : `TODAY'S MATCH: a ${input.durationSeconds.toFixed(1)}-second football clip you haven't seen. Your partner, the finest eye in the game, watched every second and wrote you the match report. Trust it completely: say what it reports, and nothing it doesn't.\n\nTHE MATCH REPORT:\n${input.telling?.trim() || input.timeline.story}`,
     "",
     `THE KEY MOMENTS (seconds into the clip): ${keyMoments(input.timeline)}`,
     input.timeline.goalIds.length ? "" : "There is no goal in this clip: the star moment is the story.",
@@ -137,6 +156,7 @@ export function callBrief(input: TeamSheetInput & {
     CRAFT,
     "",
     `YOUR CALL: write the commentary for this clip, timed to it, so it rises with the play, lands on the moment and finishes before the clip ends. You know your voice's pace and cry, so write to fit, like a professional. Make it unmistakably yours.`,
+    "Your style changes how you say it, never what happened.",
     "",
     PROMISES(input),
     "",
@@ -161,5 +181,20 @@ export function judgeBrief(input: TeamSheetInput & { a: string; b: string }): st
     "3. The magic: which would make the uploader replay it and send it to everyone they know: goosebumps for Big Moment, a smile for Playful, swagger for Bold, quality for Classic? Which is truer to this clip, this player and the chosen style, and which line would they quote?",
     "",
     'Reply in JSON only: {"winner":"A","faultsA":["..."],"faultsB":["..."],"why":"one sentence"}',
+  ].join("\n");
+}
+
+/** Gemini checks the chosen call against the video before any voice is recorded. */
+export function truthBrief(input: TeamSheetInput & { call: string }): string {
+  return [
+    "WHO YOU ARE: the finest eye in football, checking a commentary against the clip you are watching before it goes out.",
+    "",
+    whatToWatch(input),
+    "",
+    `THE COMMENTARY:\n${input.call}`,
+    "",
+    "Check every line against the video. List anything that didn't happen, happened differently (how a ball was played, who did it, when), or names the wrong player. Style, jokes and opinion are not faults; only facts are.",
+    "",
+    'Reply in JSON only: {"faults":[{"line":"the words","truth":"what actually happened"}]}',
   ].join("\n");
 }

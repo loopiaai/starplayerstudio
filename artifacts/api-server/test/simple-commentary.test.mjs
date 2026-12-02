@@ -478,7 +478,13 @@ test("team sheet: only what the uploader gave; the four studio styles are distin
   assert.match(teamSheet(sheetInput({ focusMode: "team", playerName: null })), /the whole team, "Rangers"/);
   const styles = ["professional", "epic", "hilarious", "savage"].map(p => teamSheet(sheetInput({ personality: p })));
   for (const [style, name] of [[0, "CLASSIC"], [1, "BIG MOMENT"], [2, "PLAYFUL"], [3, "BOLD"]]) assert.match(styles[style], new RegExp(name));
-  assert.match(watchBrief(sheetInput()), /you are their eyes/i);
+  for (const p of ["professional", "epic", "hilarious", "savage"]) {
+    const watching = watchBrief(sheetInput({ personality: p }));
+    assert.doesNotMatch(watching, /CLASSIC|BIG MOMENT|PLAYFUL|BOLD|banter|swagger|Your voice/, "watching sees facts only, never a style");
+    assert.match(watching, /never guess/);
+  }
+  assert.match(styles[2], /lampposts/);
+  assert.doesNotMatch(styles[2], /exaggeration|chaos/);
   assert.doesNotMatch(watchBrief(sheetInput()), /grassroots|Sunday league/i, "any football, any level");
 });
 
@@ -526,4 +532,41 @@ test("two commentators: both pass, Gemini judges blind twice with the order swap
   const fallback = await premium.writeCommentary(base);
   assert.match(fallback[0].spokenText, /^Gemini/);
   assert.equal(judgeVotes.length, 0);
+});
+
+test("truth check: a call that says something that didn't happen is corrected before any voice is recorded", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const video = path.join(temp, "truth-clip.mp4");
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=s=160x90:r=10:d=12", "-c:v", "libx264", "-pix_fmt", "yuv420p", video]);
+  const { timeline } = timelineFor([moment(1.5, "through_ball", { starInvolved: true, importance: 3 }), moment(9, "goal")],
+    { playerName: "Rafa", teamName: "Rangers", duration: 12 });
+  const events = timelineToEvents({ ...timeline, telling: "1.5s: a low pass along the ground through the defence to Rafa." });
+  const call = (pass) => ({ lines: [
+    { startSeconds: 0.3, text: "Rangers on the move", energy: "building" },
+    { startSeconds: 1.5, text: `Rafa, ${pass}, Rangers flying`, energy: "building" },
+    { startSeconds: 9, text: "GOAL! What a goal!", energy: "peak" }], crowd: [] });
+  let claudeCalls = 0;
+  globalThis.__claude = async (request) => {
+    claudeCalls++;
+    const fixing = /is not what happened/.test(request.messages[0].content);
+    return { content: [{ type: "text", text: JSON.stringify(call(fixing ? "through ball along the ground" : "loose ball past halfway")) }], usage: { input_tokens: 1, output_tokens: 1 } };
+  };
+  globalThis.__gemini = async (request) => {
+    const prompt = request.contents[0].parts[1].text;
+    if (/checking a commentary/.test(prompt)) {
+      return { text: JSON.stringify({ faults: /loose ball/.test(prompt) ? [{ line: "Rafa, loose ball past halfway", truth: "a low through ball along the ground" }] : [] }) };
+    }
+    return { text: JSON.stringify({ lines: [{ startSeconds: 0.3, text: "Rangers", energy: "calm" }], crowd: [] }) }; // Gemini's call fails its checks
+  };
+  const reports = [];
+  const segments = await premium.writeCommentary({ focusMode: "player", playerName: "Rafa", teamName: "Rangers", events, durationSeconds: 12,
+    personality: "hilarious", language: "en", voiceId: "SxQeHbQflWybAz4UUcEn", videoPath: video, workDir: temp, onReport: r => reports.push(r) });
+  assert(segments.some(s => /through ball along the ground/.test(s.spokenText)), "corrected before voicing");
+  assert(!segments.some(s => /loose ball/.test(s.spokenText)));
+  assert.equal(claudeCalls, 2, "the author fixed its own line");
+  const checks = reports.filter(r => r.stage === "truth-check");
+  assert.equal(checks.length, 2);
+  assert.equal(checks[0].faults.length, 1);
+  assert.equal(checks[1].faults.length, 0);
+  assert(reports.find(r => r.stage === "commentators").calls.claude, "both calls kept in the report");
 });

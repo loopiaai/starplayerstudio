@@ -40,7 +40,7 @@ import { listenPrompt, listenSchema, listenVerdict, mustCallsFrom, reviewCopy } 
 import { logger } from "./logger";
 import { placedAudioTimingEvidence } from "./voiceTimingEvidence";
 import { recordProviderUsage } from "./providerUsage";
-import { callBrief, judgeBrief, watchBrief, type TeamSheetInput } from "./commentaryBriefs";
+import { callBrief, judgeBrief, truthBrief, watchBrief, type TeamSheetInput } from "./commentaryBriefs";
 
 const execFileAsync = promisify(execFile);
 
@@ -209,21 +209,55 @@ export async function writeCommentary(input: Subject & {
   }
   const sheet = sheetFor(input);
   const video = await watchableCopy(input.videoPath, input.workDir);
+  const writers: Record<Author, { label: Author; write: (prompt: string) => Promise<unknown>; brief: string }> = {
+    gemini: { label: "gemini", write: prompt => askGemini(prompt, video, WATCH_FPS.see, "write"),
+      brief: callBrief({ ...sheet, timeline, author: "watcher" }) },
+    claude: { label: "claude", write: askClaude,
+      brief: callBrief({ ...sheet, timeline, author: "partner", telling: timeline.telling }) },
+  };
   const [gemini, claude] = await Promise.allSettled([
-    writeCheckedScript({ ...base, label: "gemini", write: prompt => askGemini(prompt, video, WATCH_FPS.see, "write"),
-      brief: callBrief({ ...sheet, timeline, author: "watcher" }) }),
-    writeCheckedScript({ ...base, label: "claude", write: askClaude,
-      brief: callBrief({ ...sheet, timeline, author: "partner", telling: timeline.telling }) }),
+    writeCheckedScript({ ...base, ...writers.gemini }),
+    writeCheckedScript({ ...base, ...writers.claude }),
   ]);
   if (gemini.status === "rejected" && claude.status === "rejected") throw gemini.reason;
-  let winner: Author;
-  if (gemini.status === "rejected") winner = "claude";
-  else if (claude.status === "rejected") winner = "gemini";
-  else winner = await judgeCalls(video, sheet, gemini.value, claude.value, input.onReport);
-  input.onReport?.({ stage: "commentators", winner,
-    passed: { gemini: gemini.status === "fulfilled", claude: claude.status === "fulfilled" } });
-  const script = winner === "gemini" ? (gemini as PromiseFulfilledResult<Script>).value : (claude as PromiseFulfilledResult<Script>).value;
+  const calls: Partial<Record<Author, Script>> = {
+    ...(gemini.status === "fulfilled" ? { gemini: gemini.value } : {}),
+    ...(claude.status === "fulfilled" ? { claude: claude.value } : {}),
+  };
+  let winner: Author = !calls.gemini ? "claude" : !calls.claude ? "gemini"
+    : await judgeCalls(video, sheet, calls.gemini, calls.claude, input.onReport);
+  input.onReport?.({ stage: "commentators", winner, passed: { gemini: Boolean(calls.gemini), claude: Boolean(calls.claude) },
+    calls: Object.fromEntries(Object.entries(calls).map(([who, call]) => [who, asCall(call!)])) });
+
+  // TRUTH: always, before any voice is recorded. Faults go back to the author
+  // with Gemini's corrections; if the fix still isn't true, a clean alternative wins.
+  let script = calls[winner]!;
+  const faults = await checkTruth(video, sheet, script, winner, input.onReport);
+  if (faults.length) {
+    const other: Author = winner === "gemini" ? "claude" : "gemini";
+    const fixed = await writeCheckedScript({ ...base, ...writers[winner],
+      revision: { previous: script.lines.map(l => ({ startSeconds: l.startSeconds, text: l.text })),
+        notes: faults.map(f => `"${f.line}" is not what happened: ${f.truth}. Keep the style; correct the fact.`) } })
+      .catch(() => null);
+    if (fixed && !(await checkTruth(video, sheet, fixed, winner, input.onReport)).length) script = fixed;
+    else if (calls[other] && !(await checkTruth(video, sheet, calls[other]!, other, input.onReport)).length) { script = calls[other]!; winner = other; }
+    else if (fixed) script = fixed;
+  }
   return toSegments(script, timeline, input, winner);
+}
+
+const truthSchema = z.object({ faults: z.array(z.object({ line: z.string(), truth: z.string() })).default([]) });
+/** Gemini checks a call against the video. An unavailable check never blocks a clip (the final listen still runs). */
+async function checkTruth(video: Buffer, sheet: TeamSheetInput, script: Script, author: Author, onReport?: Report) {
+  try {
+    const { faults } = truthSchema.parse(await askGemini(truthBrief({ ...sheet, call: asCall(script) }), video, WATCH_FPS.finalCheck, "truth check"));
+    onReport?.({ stage: "truth-check", author, faults });
+    return faults;
+  } catch (error) {
+    logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Truth check unavailable");
+    onReport?.({ stage: "truth-check", author, faults: null });
+    return [];
+  }
 }
 
 function toSegments(script: Script, timeline: SharedTimeline, input: { durationSeconds: number; language: CommentaryLanguage },
