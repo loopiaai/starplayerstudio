@@ -352,12 +352,21 @@ test("names stay exactly as the customer typed them (writer instruction)", () =>
     /exactly as the customer typed them, in their original letters/);
 });
 
-test("a held goal cry is given its extra time in the fit check (planning estimate)", () => {
+test("fit is decided by the real recording: a word-count estimate never rejects a near-fit, only an absurd line", () => {
   const { timeline } = timelineFor([moment(17, "goal")], { playerName: null, focusMode: "team", teamName: "Real Madrid" });
-  // Rafa (English ~1.48 w/s): 3.84s left after the goal.
-  const script = { lines: [line(0.3, "Real Madrid on the move"), line(17, "Goooal! Real Madrid! Magnificent! What a goal that is!", "peak")], crowd: [] };
-  const issues = checkScript(script, timeline, 20.94, "en", "pPBsFdVmaF5YyUFXSyiK");
-  assert(issues.some(i => /has 9 words/.test(i)), issues.join("\n"));
+  // Rafa (English ~1.48 w/s): 3.84s left after the goal. A full call goes to the voice stage to be measured.
+  const near = { lines: [line(0.3, "Real Madrid on the move"), line(17, "Goooal! Real Madrid! Magnificent! What a goal that is!", "peak")], crowd: [] };
+  assert.equal(checkScript(near, timeline, 20.94, "en", "pPBsFdVmaF5YyUFXSyiK").filter(i => /words but only/.test(i)).length, 0);
+  // Absurdly long for its gap: caught before wasting a recording.
+  const absurd = { lines: [line(0.3, "Real Madrid on the move"), line(17, "Goooal! Real Madrid! " + "what a goal this is from them ".repeat(5), "peak")], crowd: [] };
+  assert(checkScript(absurd, timeline, 20.94, "en", "pPBsFdVmaF5YyUFXSyiK").some(i => /words but only/.test(i)));
+});
+
+test("reference case: Spanish late goal '¡GOOOL, real madrid!' with 2.2 s before the next line is no longer rejected", () => {
+  const { timeline } = timelineFor([moment(17.5, "goal")], { playerName: null, focusMode: "team", teamName: "Real Madrid", duration: 22 });
+  const script = { lines: [line(0.3, "Real Madrid sale con el balón"), line(17.6, "¡GOOOL, real madrid!", "peak"), line(19.8, "¡Sinfonía!", "peak")], crowd: [] };
+  const issues = checkScript(script, timeline, 22, "es", "SxQeHbQflWybAz4UUcEn");
+  assert.equal(issues.filter(i => /words but only/.test(i)).length, 0, issues.join("\n"));
 });
 
 test("placement failure: the rewrite still gets every line's real duration and the time available", async () => {

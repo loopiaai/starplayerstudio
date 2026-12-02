@@ -171,8 +171,11 @@ export function checkScript(
     if (name?.trim() && !lines.some(l => mentionsName(l.text, name))) issues.push(`The name ${JSON.stringify(name)} must be spoken.`);
   }
 
-  // The selected voice's own pace, as an estimate: allow 15% plus a word of slack.
-  // Real recorded timing is what decides placement later.
+  // Fit is decided by the REAL recording in the voice stage (measured length,
+  // gentle speed-up, one rewrite with the measured timings), never by a word
+  // count here: an estimate must not kill a line that would really fit. The
+  // estimate only catches lines that are absurdly long (over twice the room),
+  // where voicing them first would just waste a recording.
   const pace = voicePace(voiceId, language) * 1.15;
   lines.forEach((line, index) => {
     const end = Math.min(lines[index + 1]?.startSeconds ?? durationSeconds, durationSeconds) - 0.1;
@@ -183,7 +186,7 @@ export function checkScript(
     const words = countWords(line.text);
     const allowance = Math.max(0, window - heldCry) * pace + 1;
     if (line.startSeconds >= durationSeconds - 0.3) issues.push(`The line at ${line.startSeconds.toFixed(2)}s starts after the clip ends.`);
-    else if (words > allowance) {
+    else if (words > allowance * 2 + 1) {
       issues.push(`The line at ${line.startSeconds.toFixed(2)}s has ${words} words but only ${window.toFixed(1)}s (about ${Math.floor(allowance)} words) before ${index + 1 < lines.length ? "the next line" : "the clip ends"}.`);
     }
   });
