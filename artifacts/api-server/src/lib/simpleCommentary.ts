@@ -413,7 +413,13 @@ export async function rewriteForTiming(input: Subject & {
 
 // ------------------------------------------------------------------ CROWD
 
-export type CrowdCue = { kind: CrowdKind; startSeconds: number; gain: number; durationSeconds: number };
+export type CrowdCue = {
+  kind: CrowdKind | "cheer"; startSeconds: number; gain: number; durationSeconds: number;
+  /** Not turned down under the voice: only ever placed where nobody is speaking. */
+  unducked?: boolean;
+  /** Level the sound is evened out to before its gain (mixer default -18 LUFS). */
+  loudnessLufs?: number;
+};
 
 const crowdShape: Record<CrowdKind, { gain: number; seconds: number }> = {
   swell: { gain: 0.45, seconds: 3 },
@@ -422,15 +428,9 @@ const crowdShape: Record<CrowdKind, { gain: number; seconds: number }> = {
   applause: { gain: 0.6, seconds: 3.5 },
 };
 
-/**
- * Roars at every confirmed goal (from the timeline, so they can never be
- * lost), plus the writer's cues where they don't clash.
- */
-export function crowdCuesFromTracks(
-  tracks: Array<{ startSeconds: number; segment: CommentarySegment }>,
-  clipDuration: number,
-  goalTimes: number[] = [],
-): CrowdCue[] {
+type CueTrack = { startSeconds: number; segment: CommentarySegment; goalWordAt?: number; durationSeconds?: number };
+
+function writerCues(tracks: CueTrack[]): Array<{ kind: CrowdKind; start: number }> {
   const writer: Array<{ kind: CrowdKind; start: number }> = [];
   for (const track of tracks) {
     for (const match of track.segment.delivery.matchAll(CROWD_TAG)) {
@@ -439,9 +439,19 @@ export function crowdCuesFromTracks(
       writer.push({ kind, start: Math.max(0, track.startSeconds + Number(match[2])) });
     }
   }
-  const roars = [...goalTimes].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1] >= 2)
-    .map(start => ({ kind: "roar" as CrowdKind, start }));
-  const others = writer.sort((a, b) => a.start - b.start)
+  return writer.sort((a, b) => a.start - b.start);
+}
+
+const distinctGoals = (goalTimes: number[]) =>
+  [...goalTimes].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1] >= 2);
+
+/**
+ * The crowd as launched (kept for side-by-side comparison): roars at every
+ * confirmed goal plus the writer's cues where they don't clash.
+ */
+export function launchCrowdCues(tracks: CueTrack[], clipDuration: number, goalTimes: number[] = []): CrowdCue[] {
+  const roars = distinctGoals(goalTimes).map(start => ({ kind: "roar" as CrowdKind, start }));
+  const others = writerCues(tracks)
     .filter(c => !roars.some(r => c.start > r.start - 0.5 && c.start < r.start + 4))
     .filter(c => !(c.kind === "swell" && roars.some(r => r.start > c.start && r.start - c.start < 1)))
     .filter((c, i, all) => i === 0 || !(all[i - 1].kind === c.kind && c.start - all[i - 1].start < 1.5));
@@ -457,6 +467,92 @@ export function crowdCuesFromTracks(
     .sort((a, b) => a.startSeconds - b.startSeconds)
     .slice(0, 8);
 }
+
+/** Shortest gap worth filling with the crowd on its own (seconds). */
+const RELEASE_MIN_GAP = 0.4;
+const RELEASE_MAX = 3;
+/** The roar on its own after the goal call: close to the commentator's level. */
+const RELEASE_LUFS = -15;
+
+/**
+ * The stadium follows the football:
+ * - at every confirmed goal, a brief roar under the goal call (kept under the
+ *   voice so the call stays clear);
+ * - the biggest roar in the beat AFTER the goal call, at full strength, ending
+ *   as the commentator comes back in (never over essential words);
+ * - a short cheer on confirmed non-goal key moments (from the analysis
+ *   timestamps, never inferred from the script's words);
+ * - the writer's swells, oohs and applause where they don't clash.
+ */
+export function crowdCuesFromTracks(
+  tracks: CueTrack[],
+  clipDuration: number,
+  goalTimes: number[] = [],
+  keyMomentTimes: number[] = [],
+): CrowdCue[] {
+  const goals = distinctGoals(goalTimes);
+  const sorted = [...tracks].sort((a, b) => a.startSeconds - b.startSeconds);
+  const cues: CrowdCue[] = [];
+  const busy: Array<[number, number]> = []; // where goal crowd already sits
+  for (const goal of goals) {
+    const call = sorted.find(t => t.goalWordAt !== undefined && Math.abs(t.goalWordAt - goal) <= 1.5) ??
+      sorted.filter(t => t.startSeconds >= goal - 0.5 && t.startSeconds <= goal + 1.2)
+        .sort((a, b) => Math.abs(a.startSeconds - goal) - Math.abs(b.startSeconds - goal))[0];
+    const callEnd = call?.durationSeconds !== undefined ? call.startSeconds + call.durationSeconds : goal + 2;
+    const nextLine = sorted.find(t => t !== call && t.startSeconds >= callEnd - 0.05)?.startSeconds ?? clipDuration;
+    const roarEnd = Math.min(clipDuration, Math.max(goal + 2, callEnd + 2.5));
+    cues.push({ kind: "roar", startSeconds: goal, gain: crowdShape.roar.gain, durationSeconds: roarEnd - goal });
+    const gap = Math.min(nextLine, clipDuration) - callEnd;
+    if (gap >= RELEASE_MIN_GAP && callEnd < clipDuration - 0.3) {
+      cues.push({ kind: "roar", startSeconds: callEnd, gain: 1, unducked: true, loudnessLufs: RELEASE_LUFS,
+        // Fades out as the commentator comes back in.
+        durationSeconds: Math.min(RELEASE_MAX, gap + 0.25, clipDuration - callEnd) });
+    }
+    busy.push([goal - 0.5, Math.max(roarEnd, goal + 4)]);
+  }
+  const clashes = (t: number) => busy.some(([a, b]) => t > a && t < b);
+  // The shot that goes in gets the goal roar, not a cheer just before it.
+  const cheers = [...keyMomentTimes].sort((a, b) => a - b)
+    .filter(t => !clashes(t) && !goals.some(g => g >= t && g - t < 2) && t < clipDuration - 0.5)
+    .filter((t, i, all) => i === 0 || t - all[i - 1] >= 3);
+  for (const t of cheers) {
+    cues.push({ kind: "cheer", startSeconds: t, gain: 0.75, durationSeconds: Math.min(2.5, clipDuration - t) });
+  }
+  const others = writerCues(tracks)
+    .filter(c => !clashes(c.start))
+    .filter(c => !cheers.some(t => Math.abs(c.start - t) < 1.2))
+    .filter(c => !(c.kind === "swell" && goals.some(g => g > c.start && g - c.start < 1)))
+    .filter((c, i, all) => i === 0 || !(all[i - 1].kind === c.kind && c.start - all[i - 1].start < 1.5));
+  for (const c of others) {
+    const shape = crowdShape[c.kind];
+    const nextGoal = goals.find(g => g > c.start) ?? Infinity;
+    const seconds = c.kind === "swell" ? Math.min(shape.seconds, nextGoal - c.start + 0.3) : shape.seconds;
+    cues.push({ kind: c.kind, startSeconds: c.start, gain: shape.gain,
+      durationSeconds: Math.max(0.5, Math.min(seconds, clipDuration - c.start)) });
+  }
+  return cues.filter(c => c.startSeconds < clipDuration - 0.3)
+    .sort((a, b) => a.startSeconds - b.startSeconds)
+    .slice(0, 10);
+}
+
+/**
+ * Confirmed non-goal key moments worth a cheer, from the analysis timestamps:
+ * the clip's climax/star moment and any top-importance moment the analysis was
+ * sure about. Only moments a crowd cheers (saves, tackles, blocks, skill, the
+ * killer pass); shots and near misses keep the writer's "ooh", goals their roar.
+ */
+export function keyMomentTimesFromEvents(events: SportEvent[], subject: {
+  focusMode: CommentaryFocusMode; playerName: string | null; teamName: string | null;
+}): number[] {
+  const timeline = timelineFromEvents(events, subject);
+  if (!timeline) return [];
+  return timeline.moments
+    .filter(m => CHEER_KINDS.has(m.kind) && m.confidence >= KEY_MOMENT_CONFIDENCE)
+    .filter(m => m.id === timeline.starMomentId || m.importance >= 3)
+    .map(m => m.atSeconds);
+}
+const KEY_MOMENT_CONFIDENCE = 0.6;
+const CHEER_KINDS = new Set<string>(["save", "tackle", "interception", "block", "skill", "dribble", "through_ball", "assist"]);
 
 // ------------------------------------------------------------ FINAL CHECK
 

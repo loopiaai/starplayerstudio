@@ -45,6 +45,15 @@ const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).le
 /** Planning estimate for a held goal cry ("Goooal!", "¡Gooool!", "جووول"). */
 export const HELD_CRY_SECONDS = 1.2;
 
+/**
+ * Craft guidance from the quality pass: how great commentators use names,
+ * variety and the crowd. Guidance for the writer, never a rule that is checked.
+ * WRITER_CRAFT_GUIDANCE=off writes as launched (side-by-side comparison).
+ */
+export function craftGuidanceEnabled(env = process.env): boolean {
+  return env.WRITER_CRAFT_GUIDANCE?.trim().toLowerCase() !== "off";
+}
+
 export function writerPrompt({
   timeline, durationSeconds, personality, language, voiceId,
 }: {
@@ -71,8 +80,15 @@ export function writerPrompt({
     "- Call it LIVE, present tense, as it happens. Vivid and specific about what is actually seen.",
     "- One connected story, not captions. Each line flows into the next. Never shirt numbers as names.",
     "- Pick the moments that matter; you do not need to narrate every touch.",
-    "- Shape it: settle in, build tension as the move develops, quicker and shorter as it gets dangerous, then EXPLODE at the moment.",
+    "- Shape it like a wave: settle in, build tension as the move develops, quicker and shorter as it gets dangerous, then EXPLODE at the moment.",
+    ...(craftGuidanceEnabled() ? [
+      "- Names are precious. A name lands hardest when it is saved for the moment that matters; in between, let the football carry the story: the run, the touch, the keeper, the finish.",
+      "- Every line earns its place with something new: a fresh word, a fresh image. Repeating yourself drains the moment; only the goal cry itself is meant to ring out again.",
+    ] : []),
     "- Every goal gets a real goal call the instant it goes in, true to your voice: 'GOAL! GOAL! GOAL!', 'Gooooal!', 'What a goal!'. Absolute.",
+    ...(craftGuidanceEnabled() ? [
+      "- After the goal call, give the stadium its beat: let the roar take over for a moment, then come back in with the payoff.",
+    ] : []),
     "- Then a short payoff they will quote: personal, proud, fresh. Never a cliché.",
     "- Direct the crowd: a swell as the attack builds, an 'ooh' on a near miss, a roar on a goal, applause for a great save or tackle. The crowd is always there underneath you.",
     "- Never mention anyone's looks or body. Players may be children or adults: joyful and generous.",

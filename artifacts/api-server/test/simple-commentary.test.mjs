@@ -23,9 +23,10 @@ await build({
 });
 const load = n => import(pathToFileURL(path.join(temp, `${n}.js`)));
 const premium = await load("simpleCommentary");
-const { simpleCommentaryEnabled, placeLines, crowdCuesFromTracks, voiceDelivery, essentialProblems, performCommentary, goalTimesFromEvents } = premium;
+const { simpleCommentaryEnabled, placeLines, crowdCuesFromTracks, voiceDelivery, essentialProblems, performCommentary, goalTimesFromEvents,
+  launchCrowdCues, keyMomentTimesFromEvents } = premium;
 const { buildTimeline, applyGoalCheck, seePrompt, timelineToEvents, timelineFromEvents, finalizeTimeline } = await load("premiumTimeline");
-const { checkScript, scriptToSegments, writeCheckedScript, writerPrompt } = await load("premiumWriter");
+const { checkScript, scriptToSegments, writeCheckedScript, writerPrompt, craftGuidanceEnabled } = await load("premiumWriter");
 const { listenVerdict, mustCallsFrom } = await load("premiumListen");
 
 const moment = (atSeconds, kind, extra = {}) =>
@@ -248,9 +249,76 @@ test("the goal roar comes from the confirmed goal and can never be lost; clashin
     { startSeconds: 17.5, segment: { delivery: "explosive; crowd=applause@0.5; crowd=roar@0" } },
   ];
   const cues = crowdCuesFromTracks(tracks, 20.94, [17.5]);
-  assert.deepEqual(cues.map(c => c.kind), ["swell", "roar"]);
+  assert.deepEqual(cues.map(c => c.kind), ["swell", "roar", "roar"], "roar under the call, then the release after it");
   assert.deepEqual(crowdCuesFromTracks(tracks, 20.94, []).map(c => c.kind), ["swell", "applause"],
     "no roar without a confirmed goal, even if the writer asked for one");
+  assert.deepEqual(launchCrowdCues(tracks, 20.94, [17.5]).map(c => c.kind), ["swell", "roar"], "launch mix kept for comparison");
+});
+
+// ---------- Quality pass: the crowd follows the football
+
+test("goal: brief roar under the call stays ducked; the strongest roar fills the beat after the call, never over the next line", () => {
+  const tracks = [
+    { startSeconds: 0.4, durationSeconds: 3, segment: { delivery: "building" } },
+    { startSeconds: 9.1, goalWordAt: 9.3, durationSeconds: 1.9, segment: { delivery: "CONFIRMED_GOAL_CALL" } },
+    { startSeconds: 12.6, durationSeconds: 2.5, segment: { delivery: "proud payoff" } },
+  ];
+  const cues = crowdCuesFromTracks(tracks, 18, [9.2]);
+  const roar = cues.find(c => c.kind === "roar" && !c.unducked);
+  const release = cues.find(c => c.unducked);
+  assert.equal(roar.startSeconds, 9.2, "on the confirmed goal");
+  assert(Math.abs(release.startSeconds - 11.0) < 1e-9, "starts as the goal call ends");
+  assert(release.startSeconds + release.durationSeconds <= 12.6 + 0.25 + 1e-9, "gone as the commentator comes back in");
+  assert.equal(release.gain, 1);
+  assert(roar.gain < 1);
+  // Payoff straight after the call: no gap, so no unducked crowd over the voice.
+  const tight = crowdCuesFromTracks([tracks[1], { ...tracks[2], startSeconds: 11.1 }], 18, [9.2]);
+  assert.equal(tight.filter(c => c.unducked).length, 0, "voice clarity first");
+  // A goal call running to the end of the clip leaves nothing to fill.
+  assert.equal(crowdCuesFromTracks([{ ...tracks[1], durationSeconds: 8.7 }], 18, [9.2]).filter(c => c.unducked).length, 0);
+});
+
+test("confirmed non-goal key moments get a short cheer from the analysis timestamps; goals keep their roar", () => {
+  const tracks = [{ startSeconds: 2, durationSeconds: 2, segment: { delivery: "building; crowd=applause@4.2" } }];
+  const cues = crowdCuesFromTracks(tracks, 20, [15], [6, 14.5]);
+  const cheers = cues.filter(c => c.kind === "cheer");
+  assert.deepEqual(cheers.map(c => c.startSeconds), [6], "the save gets a cheer; the one beside the goal doesn't");
+  assert(cheers[0].durationSeconds <= 2.5);
+  assert(!cheers[0].unducked, "a cheer stays under the voice");
+  assert.equal(cues.filter(c => c.kind === "applause").length, 0, "no stacking on the same moment");
+  assert.equal(crowdCuesFromTracks(tracks, 20, [], []).filter(c => c.kind === "cheer").length, 0,
+    "nothing inferred from the script's words");
+});
+
+test("key moments come from confident analysis only: the star's climax and top moments a crowd cheers", () => {
+  const { timeline } = timelineFor([
+    moment(3, "pass", { importance: 3 }),
+    moment(6, "save", { starInvolved: true, importance: 2 }),
+    moment(9, "near_miss", { importance: 3 }),
+    moment(12, "tackle", { importance: 3, confidence: 0.4 }),
+    moment(15, "goal"),
+    moment(16, "celebration", { importance: 3 }),
+  ]);
+  const events = timelineToEvents(timeline);
+  assert.deepEqual(keyMomentTimesFromEvents(events, { focusMode: "player", playerName: "Mandy", teamName: "Rangers" }), [6]);
+});
+
+test("writer craft guidance is guidance in the prompt, on by default, and can be switched off for comparison", () => {
+  const { timeline } = timelineFor([moment(5, "goal", { starInvolved: true })]);
+  const prompt = (env) => {
+    const saved = process.env.WRITER_CRAFT_GUIDANCE;
+    if (env === undefined) delete process.env.WRITER_CRAFT_GUIDANCE; else process.env.WRITER_CRAFT_GUIDANCE = env;
+    try { return writerPrompt({ timeline, durationSeconds: 12, personality: "epic", language: "en", voiceId: "v1" }); }
+    finally { if (saved === undefined) delete process.env.WRITER_CRAFT_GUIDANCE; else process.env.WRITER_CRAFT_GUIDANCE = saved; }
+  };
+  assert.equal(craftGuidanceEnabled({}), true);
+  assert.match(prompt(), /Names are precious/);
+  assert.match(prompt(), /give the stadium its beat/);
+  assert.doesNotMatch(prompt("off"), /Names are precious|stadium its beat/);
+  // Guidance only: a script that says the name often still passes the checks.
+  const often = { lines: [line(0.3, "Mandy, Mandy, Mandy on the ball for Rangers"), line(5, "GOAL! GOAL! Mandy!", "peak")], crowd: [] };
+  const checked = checkScript({ ...often, lines: often.lines.map((l, i) => i === 1 ? { ...l, calls: timeline.goalIds[0] } : l) }, timeline, 12, "en");
+  assert.equal(checked.filter(i => /Mandy|name/i.test(i)).length, 0, JSON.stringify(checked));
 });
 
 // ---------- FINAL CHECK on the delivered file

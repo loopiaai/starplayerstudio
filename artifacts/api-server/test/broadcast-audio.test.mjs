@@ -197,3 +197,37 @@ test("a sustained goal roar ducks beneath commentary and returns after the call"
   assert(during < before * 0.9, `roar masked the voice: ${during} vs ${before}`);
   assert(after > during * 1.1, `roar did not recover after speech: ${after} vs ${during}`);
 });
+
+test("crowd reactions land on their moment, not at the start of the clip (ducked and unducked)", async () => {
+  const source = path.join(temp, "timing-source.mp4");
+  const voice = path.join(temp, "timing-voice.wav");
+  const silence = path.join(temp, "timing-silence.wav");
+  const tone = path.join(temp, "timing-tone.wav");
+  ffmpeg(["-f", "lavfi", "-i", "color=s=96x96:r=25:d=16", "-c:v", "libx264", "-pix_fmt", "yuv420p", source]);
+  ffmpeg(["-f", "lavfi", "-i", "sine=f=600:d=1", voice]);
+  ffmpeg(["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "16", silence]);
+  ffmpeg(["-f", "lavfi", "-i", "sine=f=2500:d=4:sample_rate=44100", tone]);
+  const toneAt = (file, start) => {
+    const pcm = ffmpeg(["-ss", String(start), "-i", file, "-t", "0.4", "-vn", "-ac", "1", "-ar", "8000", "-f", "f32le", "pipe:1"]);
+    const samples = pcm.length / 4;
+    let sin = 0, cos = 0;
+    for (let i = 0; i < samples; i++) {
+      const v = pcm.readFloatLE(i * 4);
+      sin += v * Math.sin(2 * Math.PI * 2500 * i / 8000);
+      cos += v * Math.cos(2 * Math.PI * 2500 * i / 8000);
+    }
+    return 2 * Math.hypot(sin, cos) / samples;
+  };
+  for (const unducked of [false, true]) {
+    const output = path.join(temp, `timing-${unducked}.mp4`);
+    await mixNarrationIntoVideo({
+      videoPath: source, audioTracks: [{ path: voice, startSeconds: 1 }], outputPath: output, durationSeconds: 16,
+      ambiencePath: silence,
+      reactionTracks: [{ path: tone, startSeconds: 9.2, durationSeconds: 3, gain: 1, unducked }],
+    });
+    const early = toneAt(output, 0.3);
+    const onMoment = toneAt(output, 9.8);
+    assert(onMoment > 0.01, `cue missing at its moment (unducked=${unducked}): ${onMoment}`);
+    assert(early < onMoment / 20, `cue heard at the start of the clip (unducked=${unducked}): ${early} vs ${onMoment}`);
+  }
+});

@@ -21,7 +21,7 @@ const stubs = {
   "./commentaryStorage": noopExports(["ensureLocalPrivateSource", "deletePrivateObject", "privateObjectExists", "uploadLocalFileToPrivateStorage"]),
   "./shotstack": noopExports(["deleteShotstackSource", "downloadShotstackOutput", "renderWithShotstack", "uploadSourceToShotstack"]),
   "./footballAnalysis": "export const RELAXED_EVENT_CONFIDENCE=0.35;",
-  "./simpleCommentary": noopExports(["crowdCuesFromTracks", "goalTimesFromEvents", "listenToFinishedClip", "performCommentary", "rewriteForTiming", "seeClip", "simpleCommentaryEnabled", "writeCommentary"]),
+  "./simpleCommentary": noopExports(["crowdCuesFromTracks", "goalTimesFromEvents", "keyMomentTimesFromEvents", "listenToFinishedClip", "performCommentary", "rewriteForTiming", "seeClip", "simpleCommentaryEnabled", "writeCommentary"]),
   "./oneTakeVoice": noopExports(["renderOneTakeVoice"]),
   "./premiumListen": noopExports(["premiumListenEnabled"]),
   "./commentaryAi": `

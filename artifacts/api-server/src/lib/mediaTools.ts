@@ -161,6 +161,9 @@ export async function changeAudioTempo(
   );
 }
 
+/** Stadium bed lift over the launch mix: a modest step up, voice stays on top. */
+export const CROWD_BED_LIFT_DB = 2.5;
+
 export async function mixNarrationIntoVideo({
   videoPath,
   audioTracks,
@@ -168,13 +171,24 @@ export async function mixNarrationIntoVideo({
   durationSeconds,
   ambiencePath,
   reactionTracks,
+  crowdBedLiftDb = CROWD_BED_LIFT_DB,
+  stem,
 }: {
   videoPath: string;
   audioTracks: Array<{ path: string; startSeconds: number }>;
   outputPath: string;
   durationSeconds: number;
   ambiencePath: string;
-  reactionTracks: Array<{ path: string; startSeconds: number; gain?: number; durationSeconds?: number }>;
+  /** `unducked` cues are only ever placed where nobody is speaking. */
+  reactionTracks: Array<{
+    path: string; startSeconds: number; gain?: number; durationSeconds?: number; unducked?: boolean;
+    /** Level this sound is evened out to before its gain (default -18 LUFS). */
+    loudnessLufs?: number;
+  }>;
+  /** Stadium bed level relative to launch (dB). */
+  crowdBedLiftDb?: number;
+  /** Quality measurement only: render just the voice or just the crowd, unnormalised. */
+  stem?: "voice" | "crowd";
 }): Promise<void> {
   if (audioTracks.length === 0) throw new Error("VOICE_NO_LINES_FIT");
   // Measure short takes before mixing, then apply a static gain. Running a
@@ -227,34 +241,56 @@ export async function mixNarrationIntoVideo({
     `[${ambienceInput}:a]loudnorm=I=-22:TP=-3:LRA=5,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},asplit=2[crowdfloor][crowdkey]`,
   );
   filters.push(
-    "[crowdkey][voicekey]sidechaincompress=threshold=0.12:ratio=2:attack=25:release=450[duckedcrowd]",
+    `[crowdkey][voicekey]sidechaincompress=threshold=0.12:ratio=${crowdBedLiftDb > 0 ? 4 : 2}:attack=25:release=450[duckedcrowd]`,
   );
   // Half the bed bypasses ducking, so continuous commentary cannot make
   // the stadium disappear. The other half makes space for the voice.
+  // The lift goes on the half that makes way for the voice, and that half
+  // makes a little more way: the stadium is bigger between lines, while the
+  // crowd under the commentator stays about where it was at launch.
+  const lifted = Math.max(0, 10 ** (crowdBedLiftDb / 20) - 0.5).toFixed(3);
   filters.push("[crowdfloor]volume=0.5[crowdbase]");
-  filters.push("[duckedcrowd]volume=0.5[crowdduck]");
+  filters.push(`[duckedcrowd]volume=${lifted}[crowdduck]`);
 
   const mixInputs = ["[crowdbase]", "[crowdduck]", "[voice]"];
   const reactionLabels: string[] = [];
+  const releaseLabels: string[] = [];
   reactionTracks.forEach((track, index) => {
     const inputIndex = firstReactionInput + index;
     const delayMs = Math.max(0, Math.round(track.startSeconds * 1000));
     const label = `reaction${index}`;
     const duration = Math.max(0.1, Math.min(track.durationSeconds ?? 3, durationSeconds - track.startSeconds));
     const fade = Math.min(0.5, duration / 3);
+    // After loudnorm, adelay can shift timestamps instead of inserting
+    // silence; downstream padding then counts samples and the cue lands at
+    // the START of the clip. Renumbering after the delay keeps it on its moment.
     const gain = Math.max(0, Math.min(track.gain ?? 0.58, 1));
     filters.push(
-      `[${inputIndex}:a]atrim=duration=${duration},loudnorm=I=-18:TP=-3:LRA=6,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,afade=t=in:d=${Math.min(0.06, duration / 4)},afade=t=out:st=${Math.max(0, duration - fade)}:d=${fade},volume=${gain},adelay=${delayMs}|${delayMs}[${label}]`,
+      `[${inputIndex}:a]atrim=duration=${duration},loudnorm=I=${Math.max(-30, Math.min(-10, track.loudnessLufs ?? -18))}:TP=-3:LRA=6,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,afade=t=in:d=${Math.min(0.06, duration / 4)},afade=t=out:st=${Math.max(0, duration - fade)}:d=${fade},volume=${gain},adelay=${delayMs}|${delayMs},asetpts=N/SR/TB[${label}]`,
     );
-    reactionLabels.push(`[${label}]`);
+    (track.unducked ? releaseLabels : reactionLabels).push(`[${label}]`);
   });
   if (reactionLabels.length) {
     filters.push(`${reactionLabels.join("")}amix=inputs=${reactionLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds}[reactions]`);
     filters.push("[reactions][reactionkey]sidechaincompress=threshold=0.06:ratio=4:attack=8:release=220[duckedreactions]");
     mixInputs.push("[duckedreactions]");
+  } else if (reactionTracks.length) {
+    filters.push("[reactionkey]anullsink");
   }
+  if (releaseLabels.length) {
+    // The roar after the goal call: placed only where nobody is speaking.
+    filters.push(`${releaseLabels.join("")}amix=inputs=${releaseLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds}[releases]`);
+    mixInputs.push("[releases]");
+  }
+  const muted = stem ? mixInputs.map(label => {
+    const keep = stem === "voice" ? label === "[voice]" : label !== "[voice]";
+    if (keep) return label;
+    const out = `${label.slice(1, -1)}muted`;
+    filters.push(`${label}volume=0[${out}]`);
+    return `[${out}]`;
+  }) : mixInputs;
   filters.push(
-    `${mixInputs.join("")}amix=inputs=${mixInputs.length}:duration=longest:dropout_transition=0:normalize=0,loudnorm=I=-14:TP=-1:LRA=9,aresample=48000[mixed]`,
+    `${muted.join("")}amix=inputs=${muted.length}:duration=longest:dropout_transition=0:normalize=0,${stem ? "" : "loudnorm=I=-14:TP=-1:LRA=9,"}aresample=48000[mixed]`,
   );
 
   args.push(

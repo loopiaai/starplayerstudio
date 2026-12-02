@@ -23,7 +23,7 @@ import { compactGoalPhrases, goalCry, hasCelebratoryGoalCall } from "./goalPerfo
 import { mentionsName, suppliedNames } from "./commentaryPersonalisation";
 import { fitAdaptiveVoiceTracks } from "./adaptiveVoiceTracks";
 import {
-  crowdCuesFromTracks, goalTimesFromEvents, listenToFinishedClip, performCommentary, rewriteForTiming, seeClip,
+  crowdCuesFromTracks, goalTimesFromEvents, keyMomentTimesFromEvents, listenToFinishedClip, performCommentary, rewriteForTiming, seeClip,
   simpleCommentaryEnabled, writeCommentary,
 } from "./simpleCommentary";
 import { premiumListenEnabled } from "./premiumListen";
@@ -535,29 +535,37 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         onProgress: async (completed, total) => reportProgress(45 + Math.round(completed / Math.max(total, 1) * 20)),
       });
 
+      // Premium: the crowd follows the football (confirmed goals and key
+      // moments from the analysis) and the commentator's own cues. The real
+      // length of each voiced line tells it when the goal call has finished.
+      const premiumCues = simpleCommentaryEnabled()
+        ? crowdCuesFromTracks(
+          await Promise.all(audioTracks.map(async (track) => ({
+            ...track, durationSeconds: await probeAudioDuration(track.path).catch(() => undefined),
+          }))),
+          loaded.upload.durationSeconds,
+          goalTimesFromEvents(loaded.job.events),
+          keyMomentTimesFromEvents(loaded.job.events, subject),
+        )
+        : [];
       await mixNarrationIntoVideo({
         videoPath: sourcePath,
         audioTracks,
         outputPath: mixedVideoPath,
         durationSeconds: loaded.upload.durationSeconds,
         ambiencePath: serverAudioAssetPath("stadiumCrowdLoop"),
-        reactionTracks: (() => {
-          // Premium: the crowd follows the commentator's own cues.
-          const premiumCues = simpleCommentaryEnabled()
-            ? crowdCuesFromTracks(audioTracks, loaded.upload.durationSeconds,
-              goalTimesFromEvents(loaded.job.events))
-            : [];
-          if (premiumCues.length) {
-            return premiumCues.map((cue) => ({ ...cue, path: crowdSoundPath(cue.kind) }));
-          }
-          return planCrowdReactionCues(
+        reactionTracks: premiumCues.length
+          ? premiumCues.map((cue) => ({
+            ...cue,
+            path: cue.kind === "cheer" ? serverAudioAssetPath("crowdReaction") : crowdSoundPath(cue.kind),
+          }))
+          : planCrowdReactionCues(
             loaded.job.events,
             loaded.upload.durationSeconds,
           ).map((cue) => ({
             ...cue,
             path: serverAudioAssetPath("crowdReaction"),
-          }));
-        })(),
+          })),
       });
       await updateJob(jobId, {
         segments: audioTracks.map((track) => track.segment),
