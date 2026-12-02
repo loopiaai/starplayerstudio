@@ -19,7 +19,7 @@
  *   node scripts/run-script.mjs scripts/compare-quality.ts <clips.json> <out-dir>
  * clips.json: [{ "name": "toby-spotlight", "video": "/path/clip.mp4", "focusMode": "player",
  *   "playerName": "Toby", "teamName": "Rangers", "personality": "epic", "language": "en",
- *   "voiceId": "...", "heldOut": false }]
+ *   "voiceId": "...", "heldOut": false, "freeClipLogoCheck": false }]
  * Mark about a quarter of the set "heldOut": true and don't tune against those clips;
  * the summary reports them separately.
  * Optional prices (USD) to turn usage into money: GEMINI_INPUT_USD_PER_M,
@@ -45,7 +45,7 @@ const [clipsFile, outArg] = process.argv.slice(2);
 if (!clipsFile || !outArg) throw new Error("Usage: compare-quality.ts <clips.json> <out-dir>");
 const outRoot = path.resolve(outArg);
 type Clip = { name: string; video: string; focusMode: "team" | "player"; playerName?: string | null; teamName: string;
-  personality: CommentaryPersonality; language?: string; voiceId: string; heldOut?: boolean };
+  personality: CommentaryPersonality; language?: string; voiceId: string; heldOut?: boolean; freeClipLogoCheck?: boolean };
 const clips = JSON.parse(await readFile(clipsFile, "utf8")) as Clip[];
 
 // ---- switches (each stage sets exactly what it compares)
@@ -141,7 +141,8 @@ for (const clip of clips) {
   const language = commentaryLanguage(clip.language ?? "en");
   const names = suppliedNames(subject.playerName, subject.teamName);
   const onReport = (r: Record<string, unknown>) => { reports.push({ stage, ...r }); };
-  entry.settings = { ...subject, personality: clip.personality, language, voiceId: clip.voiceId };
+  entry.settings = { ...subject, personality: clip.personality, language, voiceId: clip.voiceId,
+    freeClipLogoCheck: Boolean(clip.freeClipLogoCheck) };
 
   // ANALYSIS: as launched vs 5 fps.
   const see = (env: Record<string, string | undefined>) => withEnv(env, () =>
@@ -187,6 +188,7 @@ for (const clip of clips) {
   const mix = async (tracks: Awaited<ReturnType<typeof voice>>["tracks"], name: string) => {
     const planned = {
       name, seed: clip.name, video: clip.video, durationSeconds: meta.durationSeconds,
+      freeClipLogoCheck: Boolean(clip.freeClipLogoCheck),
       goalTimes: goalTimesFromEvents(events), keyMomentTimes: keyMomentTimesFromEvents(events, subject),
       tracks: await Promise.all(tracks.map(async t => ({ path: t.path, startSeconds: t.startSeconds,
         durationSeconds: await probeAudioDuration(t.path), goalWordAt: t.goalWordAt, delivery: t.segment.delivery }))),
@@ -210,7 +212,14 @@ for (const clip of clips) {
     const voiced = await step("voice (new script, two goal takes)", () => voice(newScript, NEW, "voice-new"));
     const mixes = voiced ? await step("mix (new script)", () => mix(voiced.tracks, `${clip.name}-new-script`)) : null;
     entry.newScriptFinalMix = mixes ? mixes.final : { unavailable: true };
-  } else entry.newScriptFinalMix = { unavailable: true, reason: "no writing-stage script" };
+    entry.realFootageLogoCheck = clip.freeClipLogoCheck
+      ? { freeClip: mixes?.final ?? { unavailable: true }, paidControl: mixes?.["final-paid-control"] ?? { unavailable: true },
+          note: "Local reference render; no account, grant row, payment, or Shotstack job is created." }
+      : null;
+  } else {
+    entry.newScriptFinalMix = { unavailable: true, reason: "no writing-stage script" };
+    entry.realFootageLogoCheck = clip.freeClipLogoCheck ? { unavailable: true } : null;
+  }
 
   // Measured cost: what the launch path used vs what the new path used, per clip.
   const mine = usage.filter(u => u.clip === clip.name);

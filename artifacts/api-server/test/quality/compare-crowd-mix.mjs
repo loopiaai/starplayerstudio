@@ -48,7 +48,7 @@ const load = n => import(pathToFileURL(path.join(bundleDir, `${n}.js`)));
 const { mixNarrationIntoVideo: launchMix } = await load("launchMedia");
 const { crowdCuesFromTracks, launchCrowdCues } = await load("simple");
 const { mixNarrationIntoVideo } = await load("media");
-const { crowdSoundPath, serverAudioAssetPath, stadiumBed, goalRoarPaths, seededIndex } = await load("assets");
+const { brandLogoPath, crowdSoundPath, serverAudioAssetPath, stadiumBed, goalRoarPaths, seededIndex } = await load("assets");
 
 const ff = (args) => run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args], { maxBuffer: 16 * 1024 * 1024 });
 const duration = async (file) => Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file])).stdout);
@@ -110,6 +110,9 @@ const mixes = {
   final: { cues: crowdCuesFromTracks(tracks, plan.durationSeconds, plan.goalTimes, plan.keyMomentTimes),
     mixer: mixNarrationIntoVideo, bed: steadyBed, reaction },
 };
+if (plan.freeClipLogoCheck) mixes["final-paid-control"] = { ...mixes.final };
+const logoPath = plan.freeClipLogoCheck ? brandLogoPath() : null;
+if (plan.freeClipLogoCheck && !logoPath) throw new Error("FREE_CLIP_LOGO_ASSET_MISSING");
 
 async function loudness(file, from, to) {
   const args = ["-hide_banner", "-nostats", ...(from !== undefined ? ["-ss", String(from), "-t", String(to - from)] : []),
@@ -159,6 +162,7 @@ const report = { clip: plan.name ?? path.basename(plan.video), durationSeconds: 
 for (const [name, mix] of Object.entries(mixes)) {
   const common = { videoPath: plan.video, audioTracks: tracks, durationSeconds: plan.durationSeconds,
     ...mix.bed, reactionTracks: mix.cues.map(mix.reaction),
+    ...(name === "final" && logoPath ? { brandLogoPath: logoPath } : {}),
     ...(mix.lift !== undefined ? { crowdBedLiftDb: mix.lift } : {}) };
   const video = path.join(outDir, `${report.clip}-${name}.mp4`);
   const mixReport = await mix.mixer({ ...common, outputPath: video });
@@ -173,6 +177,7 @@ for (const [name, mix] of Object.entries(mixes)) {
   }
   const result = { video: path.basename(video), cues: mix.cues.map(c => `${c.kind} @${c.startSeconds.toFixed(2)}s for ${c.durationSeconds.toFixed(2)}s`),
     programme: await loudness(video), finalStage: mixReport ?? "live mixer (dynamic loudnorm)",
+    brandLogoApplied: name === "final" && Boolean(logoPath),
     crowdTimeline: await crowdTimeline(video), windows: {} };
   // The goal roar, measurably: how many roars per goal, starting where, and the
   // crowd's level just before the goal, under the call and in the pause after it.

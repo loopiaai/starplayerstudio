@@ -696,3 +696,283 @@ mtime_ms = 1796059633722
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/c4f0b7fd-5302-4653-a3cd-384cdf461767/8c1e7268-7317-4a81-bf57-38299d3d6199"
 storage_version_token = "1796059703615325"
 content_type = "text/html"
+
+[[outputs]]
+id = "xkYFlpP16mkwWFtiiMjMA"
+uri = "file://artifacts/api-server/assets/audio/stadium-bed.mp3"
+type = "audio"
+title = "Steady stadium bed"
+description = "62-second generated bed; measured LRA 5.8 LU. Candidate on the unmerged final-quality branch."
+logical_id = "b8390809-3e2d-4f89-a8a9-3751cf0b0a9d"
+content_hash = "sha256:18aba7a9f8d15d2d63fc7f753c86df5a5627c2cd87321b2e5b2a70dea6cb8ac1"
+size = 1986092
+mtime_ms = 1796238764616
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/b8390809-3e2d-4f89-a8a9-3751cf0b0a9d/6c3524d7-c363-4f0f-9c41-ff734775852e"
+storage_version_token = "1796239270793605"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "-neru4zQ1kdki9skNsO_A"
+uri = "file://artifacts/api-server/assets/audio/goal-roar-1.mp3"
+type = "audio"
+title = "Goal roar 1"
+description = "9-second generated roar; passed the 4.5-of-6-second sustain gate at 4.8 seconds."
+logical_id = "4753fa66-c7f2-4485-b4b5-440e4806091a"
+content_hash = "sha256:386b82f5c2f1b81a3ce90e78810260eff796f41a2eafae4b95e9fe4882585478"
+size = 217590
+mtime_ms = 1796238814756
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/4753fa66-c7f2-4485-b4b5-440e4806091a/18c3c13e-69b7-4681-b0b9-5c5f984d9363"
+storage_version_token = "1796239272120588"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "ixzvvPugTJBWgNBZc2OIf"
+uri = "file://artifacts/api-server/assets/audio/goal-roar-2.mp3"
+type = "audio"
+title = "Goal roar 2"
+description = "9-second generated roar; passed the 4.5-of-6-second sustain gate at 4.8 seconds."
+logical_id = "31d9d69d-c6f1-4367-bd50-c1e2df601f0c"
+content_hash = "sha256:e264687aaa17ba9119cd02aa9e0dccb5fa5f1b99907afda3de3fc65044d8f699"
+size = 217590
+mtime_ms = 1796238817281
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/31d9d69d-c6f1-4367-bd50-c1e2df601f0c/8dec727c-bc0d-462b-babb-e2b4b05ee6ef"
+storage_version_token = "1796239273440875"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "v1S_QzzzIHhqImPX-Wn8x"
+uri = "file://artifacts/api-server/assets/audio/goal-roar-3.mp3"
+type = "audio"
+title = "Goal roar 3"
+description = "9-second generated roar; passed the 4.5-of-6-second sustain gate at 4.6 seconds."
+logical_id = "b3c65620-96c5-41c3-9d73-e0bb87e997dd"
+content_hash = "sha256:ff4933c9952623c7b1ef61563912c4a1ef309731ef24d91f3b8bb2d342195646"
+size = 217590
+mtime_ms = 1796238822220
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/b3c65620-96c5-41c3-9d73-e0bb87e997dd/e2c33c03-9afa-4170-8c07-13791b9724a0"
+storage_version_token = "1796239274769221"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "atT1k-nNWxYQoylmQDEHH"
+uri = "file://artifacts/api-server/assets/audio/goal-roar-4.mp3"
+type = "audio"
+title = "Goal roar 4"
+description = "9-second generated roar; passed the 4.5-of-6-second sustain gate at 5.1 seconds."
+logical_id = "6aa17c65-0413-4ee3-9605-68ddb46caed7"
+content_hash = "sha256:411978bfbf920dd410608221204d506909ec19d1dfc5789afa3e8384b38d4b37"
+size = 217590
+mtime_ms = 1796238797542
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/6aa17c65-0413-4ee3-9605-68ddb46caed7/5c4c0838-f035-418f-b925-203052aa057a"
+storage_version_token = "1796239276202664"
+content_type = "audio/mpeg"
+
+[[outputs]]
+id = "oG2f7M8csMkCT8Zl-Tqbf"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-player-rafa-free-logo/goal-player-rafa-free-logo-new-script-final.mp4"
+type = "video"
+title = "Free clip with logo"
+description = "Real football footage, 15 seconds; logo visible top-left. The new-script audio render passed, while the launch-prompt comparison was partial."
+logical_id = "c7a123b8-6ad4-42f1-9642-81f72441ea72"
+content_hash = "sha256:bbe01832017f177f225c83b7ffdeb7d6b6c5655972fb5b6f266e3fd6dfbb1022"
+size = 4595114
+mtime_ms = 1796240475489
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/c7a123b8-6ad4-42f1-9642-81f72441ea72/7a69711d-e466-43dd-8e93-738594fa4c99"
+storage_version_token = "1796241132479725"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "Nj3xVg43xVAw74Nr24APB"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-player-rafa-free-logo/goal-player-rafa-free-logo-new-script-final-paid-control.mp4"
+type = "video"
+title = "Paid control without logo"
+description = "Same footage and mix as the free version, with no logo; included as a direct visual control."
+logical_id = "b06acb1b-91e9-462f-ae05-24ef4f8c4672"
+content_hash = "sha256:ec1be5ac2593e8a93b898e79df74ad8fd643442163c7dd0477b60769df680527"
+size = 4563010
+mtime_ms = 1796240479403
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/b06acb1b-91e9-462f-ae05-24ef4f8c4672/0efe10c0-e7ee-4910-bf28-89664c8daa93"
+storage_version_token = "1796241133842251"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "KWqTMefcROWJge58Ya9yg"
+uri = "file://generated-artifacts/quality-fe4fc75/report.html"
+type = "html"
+title = "Final-quality reference report"
+description = "Results from 20 scenarios: 18 valid across seven football videos, with costs, goal-call measurements, timing failures, logo check, and limitations."
+logical_id = "7f346830-123a-4e52-b387-a0dad8a443bb"
+content_hash = "sha256:3c3c9f3c0a23b67942630e5fb8a5ec7dc000eb7e10fd3aae806399e575636251"
+size = 20102
+mtime_ms = 1796242143553
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/7f346830-123a-4e52-b387-a0dad8a443bb/d1ef9ccc-92df-470b-bee5-6ce19f51df58"
+storage_version_token = "1796242216525816"
+content_type = "text/html"
+
+[[outputs]]
+id = "hQqUNtcw_iuhJ5Zsc8pz-"
+uri = "file://generated-artifacts/quality-fe4fc75/case-summary.csv"
+type = "table"
+title = "Per-case quality results"
+description = "CSV of all 20 scenario statuses, held-out labels, provider costs, goal calls, name counts, and failures."
+logical_id = "d3fe6105-7f3e-4dae-8bea-ece2493725fc"
+content_hash = "sha256:96de3cecf43ef0a8546dde2f400d6e6b2a483f4c2ba28418beb9f09d58b368c7"
+size = 3762
+mtime_ms = 1796242143546
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/d3fe6105-7f3e-4dae-8bea-ece2493725fc/6bf94b7d-b900-403c-b804-5f91b89e8946"
+storage_version_token = "1796242217825324"
+content_type = "text/csv"
+
+[[outputs]]
+id = "NnpY32yK5XYSHV-BsE-5i"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-team-nathaniel-en/goal-team-nathaniel-en-same-voice-live.mp4"
+type = "video"
+title = "Nathaniel — live mix"
+description = "Launch crowd mix, unchanged voice track."
+logical_id = "e45c0db5-c240-4395-bdcd-7a1d975e11ea"
+content_hash = "sha256:ce1c2ade05a7fb575b69f31addac3000bd96bd760e2e30486584b753907bd0be"
+size = 13310005
+mtime_ms = 1796239552272
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/e45c0db5-c240-4395-bdcd-7a1d975e11ea/635b7573-a796-4ebd-bea2-3a1ab9d475af"
+storage_version_token = "1796242219502413"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "ATGKDinFqoK_OuI29KH2A"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-team-nathaniel-en/goal-team-nathaniel-en-same-voice-steady-bed.mp4"
+type = "video"
+title = "Nathaniel — steady bed"
+description = "New steady bed, unchanged voice track."
+logical_id = "75c01cef-9baa-42d2-9cc9-fd86fc349f93"
+content_hash = "sha256:6c4f25cc3ed7081b869cef8cdcd1ade3a2c05e2063d6d6b1cb3197d35d330dad"
+size = 13310923
+mtime_ms = 1796239562444
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/75c01cef-9baa-42d2-9cc9-fd86fc349f93/d29f80f3-9e8d-4070-88c2-f0354925b90f"
+storage_version_token = "1796242221038708"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "_IMJr2EuaDQfwt7r39UYX"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-team-nathaniel-en/goal-team-nathaniel-en-same-voice-final.mp4"
+type = "video"
+title = "Nathaniel — final crowd"
+description = "Final quality-pass crowd, unchanged voice track."
+logical_id = "24083f5b-fa08-4c57-9216-dce43f24b454"
+content_hash = "sha256:49ec556ab02a0315aed53e3e454ceed5dbcc158c096ab5b296dce44bb3b8b661"
+size = 13316309
+mtime_ms = 1796239574520
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/24083f5b-fa08-4c57-9216-dce43f24b454/2e3b5381-e522-42f2-897e-48be1283416c"
+storage_version_token = "1796242223596828"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "s-ny0V_Z4fHxfMFrIzihh"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-team-nathaniel-en/goal-team-nathaniel-en-new-script-final.mp4"
+type = "video"
+title = "Nathaniel — new script"
+description = "New writing stage and final crowd mix."
+logical_id = "5493745c-b026-4ce5-8f3e-8201b5bc5e25"
+content_hash = "sha256:0450dcaf9a802c958918e77e8d9a617ea03d847932f54b3e997a377d24a51aa3"
+size = 13313176
+mtime_ms = 1796239630924
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/5493745c-b026-4ce5-8f3e-8201b5bc5e25/3da0ddec-0720-48e5-8b6b-fedf73bbe2f8"
+storage_version_token = "1796242225171168"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "mJvseLKF5cZ4SVbvTq0qL"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-player-toby-en/goal-player-toby-en-same-voice-live.mp4"
+type = "video"
+title = "Toby — live mix"
+description = "Launch crowd mix, unchanged voice track."
+logical_id = "80684e82-eb90-4f3c-bd69-a9dace4f489b"
+content_hash = "sha256:cd4386c4aade0124a47baf95f4fb05bd4505dd440811bb2abf7e4b4900441ba1"
+size = 10884407
+mtime_ms = 1796240668655
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/80684e82-eb90-4f3c-bd69-a9dace4f489b/24c1565b-7e11-48fe-908e-c815612f5a07"
+storage_version_token = "1796242226768275"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "_q1LFowjwkvmYACrDmPFF"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-player-toby-en/goal-player-toby-en-same-voice-steady-bed.mp4"
+type = "video"
+title = "Toby — steady bed"
+description = "New steady bed, unchanged voice track."
+logical_id = "2a326dcb-5231-4962-a37f-011b567d5255"
+content_hash = "sha256:a378e207568f6a290941bf6a47d4fc023172279083d1f880fbce1961783e19fc"
+size = 10888858
+mtime_ms = 1796240676575
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/2a326dcb-5231-4962-a37f-011b567d5255/d9efd0de-09f9-49ab-bed0-13cfcaab69e1"
+storage_version_token = "1796242228234699"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "GY9sz3zLJEHSFjy1gUfj0"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-player-toby-en/goal-player-toby-en-same-voice-final.mp4"
+type = "video"
+title = "Toby — final crowd"
+description = "Final quality-pass crowd, unchanged voice track."
+logical_id = "38317fd8-b40d-4704-82b3-f02f97a3313a"
+content_hash = "sha256:837d00fdefdd87a521aa49d4183cf84b92b2d4ba1bab1b499199380303e525df"
+size = 10888340
+mtime_ms = 1796240685838
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/38317fd8-b40d-4704-82b3-f02f97a3313a/9f74f257-ba2e-4c60-8ac7-64d72267f2c7"
+storage_version_token = "1796242229845963"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "MuJouq8vTDyLDEYsnagWl"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-player-toby-en/goal-player-toby-en-new-script-final.mp4"
+type = "video"
+title = "Toby — new script"
+description = "New writing stage and final crowd mix."
+logical_id = "bb70502d-0d75-4810-9ceb-ed5d4621371f"
+content_hash = "sha256:8c6f48a2c3e7df1a2d7fb09a28b8a9115e577e9adc97812fcdbbe9254e73c4af"
+size = 10884210
+mtime_ms = 1796240728014
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/bb70502d-0d75-4810-9ceb-ed5d4621371f/40629b6c-1f6b-473b-8b80-2566591ae5ca"
+storage_version_token = "1796242231483365"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "-P5As1S1ZHwcujGr6ScXz"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-team-sami-ar/goal-team-sami-ar-same-voice-final.mp4"
+type = "video"
+title = "Sami Arabic — final crowd"
+description = "Final quality-pass crowd, unchanged Arabic voice track."
+logical_id = "1ee80f35-56b5-4466-a6f2-6714e6fdd211"
+content_hash = "sha256:236d6003be31719d136dae66d91c6db10fffbfed8564e5c34a94e3e5ee182504"
+size = 13319094
+mtime_ms = 1796240083215
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/1ee80f35-56b5-4466-a6f2-6714e6fdd211/7cc8c441-7ee3-4803-bf2e-953f44759c4c"
+storage_version_token = "1796242233154327"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "TRVZ0DFPRUAfDgNCyXtPB"
+uri = "file://generated-artifacts/quality-fe4fc75/out/goal-team-sami-ar/goal-team-sami-ar-new-script-final.mp4"
+type = "video"
+title = "Sami Arabic — new script"
+description = "New Arabic writing stage and final crowd mix."
+logical_id = "2308b8da-3fe1-4aa4-9a71-2e73e0f65bf4"
+content_hash = "sha256:9bc3965375050038ee34edfba54e88299b1ee5edb028fc49e05c8cad9380ab10"
+size = 13315870
+mtime_ms = 1796240167736
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/2308b8da-3fe1-4aa4-9a71-2e73e0f65bf4/815c3495-1fd6-4ae1-ad70-243ccddb644f"
+storage_version_token = "1796242234879583"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "4t62uX94Shf28zQwz5FCL"
+uri = "file://generated-artifacts/quality-fe4fc75/out/heldout-owner-upload-team/heldout-owner-upload-team-new-script-final.mp4"
+type = "video"
+title = "Held-out owner clip — final"
+description = "New writing stage and final crowd mix; this is the only held-out goal case."
+logical_id = "aafdb8af-6a8b-4482-9986-28baa2ca2054"
+content_hash = "sha256:35f8774fbfa8004092b6b189be4544539254db61267742e04c6b18eaddfd0771"
+size = 13616281
+mtime_ms = 1796241933426
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/aafdb8af-6a8b-4482-9986-28baa2ca2054/ee45505b-9383-476b-8d85-cd03dafb0f1c"
+storage_version_token = "1796242236344739"
+content_type = "video/mp4"

@@ -16,13 +16,21 @@
  */
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { execFile } from "node:child_process";
-import { mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
 const ff = (args) => run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args], { maxBuffer: 16 * 1024 * 1024 });
+async function installGeneratedFile(source, target) {
+  await copyFile(source, target);
+  await rm(source, { force: true });
+}
+async function durationSeconds(file) {
+  const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]);
+  return Number(stdout.trim());
+}
 async function momentary(file) {
   const { stderr } = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"], { maxBuffer: 32 * 1024 * 1024 });
   const points = [...stderr.matchAll(/t: *([0-9.]+) +TARGET:-23 LUFS +M: *(-?[0-9.]+)/g)].map(m => [Number(m[1]), Number(m[2])]);
@@ -73,24 +81,28 @@ async function generate(text, seconds, out) {
 const tmp = await mkdtemp(path.join(os.tmpdir(), "crowd-"));
 const exists = async (file) => stat(path.join(dir, file)).then(s => s.size > 0, () => false);
 
-// The stadium bed: three 20 s takes, crossfaded into one 60 s seamless loop.
+// The stadium bed: three 23 s takes, crossfaded into a 60+ s seamless loop.
 const BED = "Steady ambient murmur of a big football stadium crowd during open play, constant level, distant chanting and chatter, no cheering, no roar, no whistle, no music, no announcer";
 if (force || !(await exists("stadium-bed.mp3"))) {
   let saved = false;
   for (let attempt = 1; attempt <= 3 && !saved; attempt++) {
     const parts = [];
-    for (let i = 0; i < 3; i++) { const f = path.join(tmp, `bed-${attempt}-${i}.mp3`); await generate(BED, 20, f); parts.push(f); }
+    for (let i = 0; i < 3; i++) { const f = path.join(tmp, `bed-${attempt}-${i}.mp3`); await generate(BED, 23, f); parts.push(f); }
     const joined = path.join(tmp, `bed-${attempt}.wav`);
     // Join with 2 s crossfades, then fold the tail over the head so the loop point is seamless.
     await ff([...parts.flatMap(p => ["-i", p]), "-filter_complex",
-      "[0][1]acrossfade=d=2[a];[a][2]acrossfade=d=2,loudnorm=I=-23:TP=-6:LRA=4[b]", "-ar", "48000", joined]);
+      "[0][1]acrossfade=d=2[a];[a][2]acrossfade=d=2,loudnorm=I=-23:TP=-6:LRA=4", "-ar", "48000", joined]);
     const looped = path.join(tmp, `bed-${attempt}-loop.mp3`);
-    await ff(["-i", joined, "-filter_complex",
-      "[0]asplit=2[x][y];[x]atrim=start=3,asetpts=PTS-STARTPTS[body];[y]atrim=end=3,asetpts=PTS-STARTPTS[head];[body][head]acrossfade=d=3",
-      "-c:a", "libmp3lame", "-b:a", "256k", looped]);
+    await ff(["-i", joined, "-i", joined, "-filter_complex",
+      "[0:a]atrim=start=3,asetpts=PTS-STARTPTS[body];[1:a]atrim=end=3,asetpts=PTS-STARTPTS[head];[body][head]acrossfade=d=3[loop]",
+      "-map", "[loop]", "-c:a", "libmp3lame", "-b:a", "256k", looped]);
     const { lra } = await momentary(looped);
-    console.log(`bed attempt ${attempt}: loudness range ${lra} LU`);
-    if (Number.isFinite(lra) && lra <= 6) { await rename(looped, path.join(dir, "stadium-bed.mp3")); saved = true; }
+    const seconds = await durationSeconds(looped);
+    console.log(`bed attempt ${attempt}: ${seconds.toFixed(2)} s, loudness range ${lra} LU`);
+    if (Number.isFinite(lra) && lra <= 6 && seconds >= 60) {
+      await installGeneratedFile(looped, path.join(dir, "stadium-bed.mp3"));
+      saved = true;
+    }
   }
   if (!saved) console.log("stadium-bed.mp3 NOT saved: no take was steady enough (the app keeps using the old loop).");
 }
@@ -108,7 +120,7 @@ for (let n = 1; n <= 4; n++) {
     const peak = Math.max(...points.map(([, m]) => m));
     const loudSeconds = points.filter(([t, m]) => t <= 6 && m >= peak - 6).length * 0.1;
     console.log(`${file} attempt ${attempt}: loud for ${loudSeconds.toFixed(1)} s of the first 6 s`);
-    if (loudSeconds >= 4.5) { await rename(take, path.join(dir, file)); saved = true; }
+    if (loudSeconds >= 4.5) { await installGeneratedFile(take, path.join(dir, file)); saved = true; }
   }
   if (!saved) console.log(`${file} NOT saved: no take sustained the roar.`);
 }
