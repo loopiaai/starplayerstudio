@@ -1060,3 +1060,31 @@ mtime_ms = 1796249883915
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/d9993b13-05c0-472d-b255-f4694d48d3e9/5bddb084-09fb-4a78-891a-d81b47e11ff6"
 storage_version_token = "1796249925985184"
 content_type = "text/html"
+
+[[outputs]]
+id = "CSeFLShhZxXc0rLUKnfyc"
+uri = "file://generated-artifacts/quality-d7f7cf5-peter-playful-bold/out/peter-bold/peter-bold-new-script-final.mp4"
+type = "video"
+title = "Peter — Bold diagnostic render"
+description = "Diagnostic only: the report’s fact-check says the shot went wide, but this render still calls a goal. Do not use as a final clip."
+logical_id = "51b9d613-609a-49da-b256-ec68095541bf"
+content_hash = "sha256:739ebca7f2c8c44d32be16ab5f980adaafb28447b3a24957c473c87422c35780"
+size = 4568842
+mtime_ms = 1796252366607
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/51b9d613-609a-49da-b256-ec68095541bf/97329e3b-0641-42d1-b671-6f18573a7306"
+storage_version_token = "1796252582440955"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "-JLlaHme4O_n1lI0N3ME5"
+uri = "file://generated-artifacts/quality-d7f7cf5-peter-playful-bold/review.html"
+type = "html"
+title = "Peter Playful + Bold fact-check report"
+description = "Exact truth-check and commentators entries, selected scripts, outcomes, and the Playful voice-generation failure."
+logical_id = "ba173273-c5b0-48ed-af4d-7c1e726d0c19"
+content_hash = "sha256:141211d61c9fa02024cc31221897872bab36f015d5b97c891fab4fdf1b878608"
+size = 9640
+mtime_ms = 1796252557824
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/ba173273-c5b0-48ed-af4d-7c1e726d0c19/960f2e13-6923-4b5d-9506-7710ff418d3e"
+storage_version_token = "1796252583714934"
+content_type = "text/html"
