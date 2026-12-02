@@ -990,3 +990,73 @@ mtime_ms = 1796243983106
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/700f5c97-782c-4bf9-a30f-56050d8d754c/a15a548f-afc2-445b-8971-e130e58c53f3"
 storage_version_token = "1796244244268952"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "uH2XJfWV4IZgLS3DdhNsS"
+uri = "file://generated-artifacts/quality-199f565-four-styles/out/rafa-classic/rafa-classic-new-script-final.mp4"
+type = "video"
+title = "Rafa — Classic"
+description = "Classic commentary with Daniel voice."
+logical_id = "300b306d-d17a-4235-900e-82a9b7693214"
+content_hash = "sha256:3a4fb8bbc2f3688fcb3f577cef0fd9e3eaa6e3161c7a49e8af33fe327931e3b4"
+size = 4563583
+mtime_ms = 1796248853382
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/300b306d-d17a-4235-900e-82a9b7693214/db4782a9-ccfb-4e63-b712-54005c6986d8"
+storage_version_token = "1796249919835925"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "hE6IS5J9n0yMXmE2Snfc0"
+uri = "file://generated-artifacts/quality-199f565-four-styles/out/rafa-big-moment/rafa-big-moment-new-script-final.mp4"
+type = "video"
+title = "Rafa — Big Moment"
+description = "Big Moment commentary with Max voice."
+logical_id = "fbd25324-b490-4dfa-8fa4-1c94c18e39a9"
+content_hash = "sha256:d9a05dc24c8973ba79035858bcbaee1641491ff2af6ab4b7841604fe11f2a0a8"
+size = 4564677
+mtime_ms = 1796248983598
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/fbd25324-b490-4dfa-8fa4-1c94c18e39a9/15bd9c8b-2c33-4230-bd34-97a0d5cf61ca"
+storage_version_token = "1796249921235503"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "W1dnOaHGatXTU6-PuABkq"
+uri = "file://generated-artifacts/quality-199f565-four-styles/out/rafa-playful/rafa-playful-new-script-final.mp4"
+type = "video"
+title = "Rafa — Playful"
+description = "Playful commentary with Toby voice."
+logical_id = "27bf8d86-3c05-43d9-8c79-e53b7c9846a8"
+content_hash = "sha256:81ee56984cfa5fe5bb0dc6915b2c1c1a54440597c0a37b6885cbd8200e262cc1"
+size = 4564858
+mtime_ms = 1796249119933
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/27bf8d86-3c05-43d9-8c79-e53b7c9846a8/a9bcfbff-f469-4637-848a-96117741c73b"
+storage_version_token = "1796249923214051"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "Jw4EnnsVhbfgYb4tMaLWD"
+uri = "file://generated-artifacts/quality-199f565-four-styles/out-bold-retry/rafa-bold/rafa-bold-new-script-final.mp4"
+type = "video"
+title = "Rafa — Bold"
+description = "Bold commentary with Elliot voice; replaces the failed Harry-voice attempt."
+logical_id = "a33683dd-2792-43da-917d-6b661e639f9f"
+content_hash = "sha256:bbd2077fc2a214f4c8984c3e9de3d0bc339f845175e2fdc699a33a107a0c5005"
+size = 4565277
+mtime_ms = 1796249624094
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/a33683dd-2792-43da-917d-6b661e639f9f/f8191571-0172-4826-8b8b-dc8c1425f57b"
+storage_version_token = "1796249924543257"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "cExyz9CyoCJ2XDHbfV8ze"
+uri = "file://generated-artifacts/quality-199f565-four-styles/review.html"
+type = "html"
+title = "Rafa four-style comparison report"
+description = "Gemini tellings, selected scripts, blind-judge results, mix measurements, measured provider costs, and a note about missing alternate candidate scripts."
+logical_id = "d9993b13-05c0-472d-b255-f4694d48d3e9"
+content_hash = "sha256:f8f940415a1a7bcd32516257fc4df29536983cd4500510242697f225bf6bc68f"
+size = 10953
+mtime_ms = 1796249883915
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/d9993b13-05c0-472d-b255-f4694d48d3e9/5bddb084-09fb-4a78-891a-d81b47e11ff6"
+storage_version_token = "1796249925985184"
+content_type = "text/html"
