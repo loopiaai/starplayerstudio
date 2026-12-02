@@ -89,7 +89,7 @@ export function writerPrompt({
     `THE MOMENTS (seconds into the clip): ${JSON.stringify(timeline.moments.map(m => ({ id: m.id, at: m.atSeconds, kind: m.kind, what: m.description, star: m.starInvolved, importance: m.importance })))}`,
     "",
     "HOW THE GREATS DO IT:",
-    "- Call it LIVE, present tense, as it happens. Vivid and specific about what is actually seen.",
+    "- Call it LIVE, present tense, as it happens. Vivid in feeling, faithful in fact: you know the play only from the moments above, so describe each action the way they describe it. Never add how a ball was played (over the top, lofted, chipped, curled, volleyed, headed) unless the moments say so; if they don't, call it plainly and let the energy carry it.",
     "- One connected story, not captions. Each line flows into the next. Never shirt numbers as names.",
     "- Pick the moments that matter; you do not need to narrate every touch.",
     "- Shape it like a wave: settle in, build tension as the move develops, quicker and shorter as it gets dangerous, then EXPLODE at the moment.",

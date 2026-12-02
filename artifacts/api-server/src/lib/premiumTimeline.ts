@@ -92,6 +92,7 @@ export function seePrompt({
     "2. The star's moment (a goal, save, tackle, run, skill, through ball or anything else) and exactly when it happens, in seconds. For a goal, that is the instant the ball crosses the line.",
     "3. The other moments worth commenting on, with their time, what happens and who does it.",
     "4. Whether you found the star, how you recognised them, and how sure you are.",
+    "Describe each pass and shot exactly as it was played, because the commentator will only know what you write: along the ground or in the air, through the defence or over it, first time or after a touch, which foot or a header when you can see it. If you can't tell, say so rather than guess.",
     "If this is not football at all (a blank, unrelated or unwatchable video), say isFootball false.",
     "Reply in JSON only:",
     `{"isFootball":true,"story":"...","star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"${momentKinds.join("|")}","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
