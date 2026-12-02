@@ -10,7 +10,9 @@
  * four sustained goal roars (goal-roar-1..4.mp3). Each take is measured and
  * rejected (up to 3 tries) unless it passes:
  *   bed:  loudness range <= 6 LU (no built-in swells or roars)
- *   roar: loud (within 6 LU of its peak) for at least 6 of its first 8 seconds
+ *   roar: loud (within 6 LU of its peak) for at least 4.5 of its first 6 seconds
+ *         (through the goal call and the pause after it; a natural settle after
+ *         that is realistic)
  */
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { execFile } from "node:child_process";
@@ -94,7 +96,7 @@ if (force || !(await exists("stadium-bed.mp3"))) {
 }
 
 // Sustained goal roars.
-const ROAR = "Huge football stadium crowd erupting the instant a goal is scored and sustaining a long, full, ecstatic roar of celebration for the whole duration, no fade until the very end, no music, no announcer";
+const ROAR = "Huge football stadium crowd erupting the instant a goal is scored into one continuous wall of ecstatic roaring and cheering at full volume for the entire clip, constant intensity, no dip, no fade, no music, no announcer";
 for (let n = 1; n <= 4; n++) {
   const file = `goal-roar-${n}.mp3`;
   if (!force && await exists(file)) { console.log(`skip ${file} (exists)`); continue; }
@@ -104,9 +106,9 @@ for (let n = 1; n <= 4; n++) {
     await generate(ROAR, 9, take);
     const { points } = await momentary(take);
     const peak = Math.max(...points.map(([, m]) => m));
-    const loudSeconds = points.filter(([t, m]) => t <= 8 && m >= peak - 6).length * 0.1;
-    console.log(`${file} attempt ${attempt}: loud for ${loudSeconds.toFixed(1)} s of the first 8 s`);
-    if (loudSeconds >= 6) { await rename(take, path.join(dir, file)); saved = true; }
+    const loudSeconds = points.filter(([t, m]) => t <= 6 && m >= peak - 6).length * 0.1;
+    console.log(`${file} attempt ${attempt}: loud for ${loudSeconds.toFixed(1)} s of the first 6 s`);
+    if (loudSeconds >= 4.5) { await rename(take, path.join(dir, file)); saved = true; }
   }
   if (!saved) console.log(`${file} NOT saved: no take sustained the roar.`);
 }
