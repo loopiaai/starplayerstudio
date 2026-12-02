@@ -206,6 +206,8 @@ const CUE_TARGET_LUFS = -18;
  * essential words stay clear, and come back smoothly in the pauses.
  */
 export const REACTION_DUCK = { threshold: 0.03, ratio: 8, attackMs: 5, releaseMs: 500 } as const;
+/** Share of each reaction that never ducks: the roar stays audible under the goal call. */
+export const REACTION_FLOOR = 0.3;
 
 /** Integrated loudness (EBU R128, gated) of a file, or null when too short or silent to measure. */
 export async function integratedLoudness(filePath: string, seconds?: number): Promise<number | null> {
@@ -352,10 +354,13 @@ export async function mixNarrationIntoVideo({
     reactionLabels.push(`[${label}]`);
   });
   if (reactionLabels.length) {
-    filters.push(`${reactionLabels.join("")}amix=inputs=${reactionLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds}[reactions]`);
-    // Crowd reactions make way for the voice and come back smoothly (no pumping between words).
-    filters.push(`[reactions][reactionkey]sidechaincompress=threshold=${REACTION_DUCK.threshold}:ratio=${REACTION_DUCK.ratio}:attack=${REACTION_DUCK.attackMs}:release=${REACTION_DUCK.releaseMs}[duckedreactions]`);
-    mixInputs.push("[duckedreactions]");
+    filters.push(`${reactionLabels.join("")}amix=inputs=${reactionLabels.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds},asplit=2[reactionfloorin][reactionduckin]`);
+    // Part of every reaction always comes through, so the roar is heard ON the
+    // goal, under the call; the rest makes way for the voice and comes back
+    // smoothly in the pauses (no pumping between words).
+    filters.push(`[reactionfloorin]volume=${REACTION_FLOOR}[reactionfloor]`);
+    filters.push(`[reactionduckin][reactionkey]sidechaincompress=threshold=${REACTION_DUCK.threshold}:ratio=${REACTION_DUCK.ratio}:attack=${REACTION_DUCK.attackMs}:release=${REACTION_DUCK.releaseMs},volume=${(1 - REACTION_FLOOR).toFixed(2)}[duckedreactions]`);
+    mixInputs.push("[reactionfloor]", "[duckedreactions]");
   }
   const muted = stem ? mixInputs.map(label => {
     const keep = stem === "voice" ? label === "[voice]" : label !== "[voice]";
