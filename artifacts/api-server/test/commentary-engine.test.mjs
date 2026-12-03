@@ -1,6 +1,6 @@
-// The simple commentary engine: Gemini watches and commentates in one step;
-// Claude's version and Gemini's pick are optional and never blocking; only the
-// goal call is locked; the system adapts instead of failing.
+// The commentary engine: Gemini watches (second by second, no persona), then
+// commentates from its own notes with the clip in front of it. Only the goal
+// call is locked; the system adapts instead of failing.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { build } from "esbuild";
@@ -13,19 +13,11 @@ await mkdir(path.resolve(import.meta.dirname, "../.data"), { recursive: true });
 const temp = await mkdtemp(path.resolve(import.meta.dirname, "../.data/engine-"));
 after(() => rm(temp, { recursive: true, force: true }));
 const stubs = {
-  // The persona-free description request is answered here; everything else goes to the test's stub.
-  "@workspace/integrations-gemini-ai": `export const ai = { models: { generateContent: (...a) => {
-    const prompt = a[0].contents[0].parts[1].text;
-    if (/so vividly and precisely that your partner/.test(prompt)) {
-      globalThis.__describePrompts = [...(globalThis.__describePrompts ?? []), prompt];
-      return { text: JSON.stringify({ telling: "1.5s: a low through ball along the ground to Peter. 6.8s: he finishes low into the corner." }) };
-    }
-    return globalThis.__gemini(...a);
-  } } };`,
-  "@workspace/integrations-anthropic-ai": "export const anthropic = { messages: { create: (...a) => globalThis.__claude(...a) } };",
+  "@workspace/integrations-gemini-ai": "export const ai = { models: { generateContent: (...a) => globalThis.__gemini(...a) } };",
+  "@workspace/integrations-anthropic-ai": "export const anthropic = { messages: { create: () => { throw new Error('Claude is not part of the engine'); } } };",
 };
 await build({
-  entryPoints: ["commentaryEngine", "simpleCommentary"].map(n => path.resolve(import.meta.dirname, `../src/lib/${n}.ts`)),
+  entryPoints: ["commentaryEngine", "simpleCommentary", "commentaryBriefs"].map(n => path.resolve(import.meta.dirname, `../src/lib/${n}.ts`)),
   outdir: temp, bundle: true, splitting: true, platform: "node", format: "esm", packages: "external",
   plugins: [{ name: "stubs", setup(b) {
     b.onResolve({ filter: /^@workspace\/integrations-(gemini|anthropic)-ai$/ }, args => ({ path: args.path, namespace: "stub" }));
@@ -35,127 +27,144 @@ await build({
 });
 const engine = await import(pathToFileURL(path.join(temp, "commentaryEngine.js")));
 const premium = await import(pathToFileURL(path.join(temp, "simpleCommentary.js")));
+const briefs = await import(pathToFileURL(path.join(temp, "commentaryBriefs.js")));
 
 const video = path.join(temp, "clip.mp4");
 execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=s=160x90:r=10:d=15", "-c:v", "libx264", "-pix_fmt", "yuv420p", video]);
 const base = { focusMode: "player", playerName: "Peter", teamName: "Rangers", personality: "hilarious", language: "en",
   voiceId: "SxQeHbQflWybAz4UUcEn", durationSeconds: 15, videoPath: video, workDir: temp };
-const geminiReply = (extra = {}) => ({ isFootball: true, star: { found: true, howRecognised: "yellow boots", confidence: 0.9 },
+const NOTES = "0.0s: the keeper in yellow kicks it long. 1.5s: a low through ball along the ground to Peter. 6.8s: he finishes low into the corner.";
+const watchReply = (extra = {}) => ({ isFootball: true, telling: NOTES, story: "Peter scores from a through ball.",
+  star: { found: true, howRecognised: "yellow boots", confidence: 0.9 }, ...extra });
+const commentaryReply = (extra = {}) => ({
   goals: [{ atSeconds: 6.8, confidence: 0.95 }],
   lines: [
-    { startSeconds: 0.3, text: "Peter on the ball for Rangers", energy: "building", voice: [] },
+    { startSeconds: 0.3, text: "The keeper launches it, and Peter is away for Rangers", energy: "building", voice: [] },
     { startSeconds: 1.5, text: "through ball, and the defenders stand like lampposts", energy: "building", voice: ["mischievously"] },
     { startSeconds: 6.7, text: "GOAL! Peter!", energy: "peak", voice: [], goalWord: "GOAL" },
     { startSeconds: 10, text: "Rangers will be dining out on that one", energy: "calm", voice: [] }],
-  crowd: [{ atSeconds: 1, kind: "swell" }, { atSeconds: 6.8, kind: "roar" }],
-  description: "1.5s: a low through ball along the ground to Peter. 6.8s: he finishes low into the corner.", ...extra });
+  crowd: [{ atSeconds: 1, kind: "swell" }, { atSeconds: 6.8, kind: "roar" }], ...extra });
 const ok = (json) => ({ text: JSON.stringify(json) });
-const claudeSays = (json) => async () => ({ content: [{ type: "text", text: JSON.stringify(json) }], usage: { input_tokens: 1, output_tokens: 1 } });
+const isWatch = (prompt) => /describe what happens, second by second/.test(prompt);
+const isCommentate = (prompt) => /Commentate on it so it lives forever/.test(prompt);
 
 test("replies are read leniently: bad pieces are tidied or dropped, never fail the clip", () => {
-  const reply = engine.readReply({
-    isFootball: true, star: { found: true, confidence: 90 }, extra: "ignored",
+  const c = engine.readCommentary({
     goals: [{ atSeconds: 6.8, confidence: 0.9 }, { atSeconds: 7.5, confidence: 0.9 }, { atSeconds: "x" }],
     lines: [{ startSeconds: 2, text: "second", energy: "wild", voice: ["Whispers", "made-up"], goalWord: "nothere" },
       { startSeconds: 0.5, text: "first" }, { startSeconds: 99, text: "after the clip" }, { text: "no time" }, { startSeconds: 1, text: "" }],
     crowd: [{ atSeconds: 1, kind: "chant" }, { atSeconds: 2, kind: "ooh" }],
   }, 15);
-  assert.deepEqual(reply.lines.map(l => l.text), ["first", "second"], "sorted; unusable lines dropped");
-  assert.equal(reply.lines[1].energy, "building");
-  assert.deepEqual(reply.lines[1].voice, ["whispers"]);
-  assert.equal(reply.lines[1].goalWord, null, "a goal word not in the line is ignored");
-  assert.equal(reply.star.confidence, 0.9, "90 read as 90%");
-  assert.deepEqual(reply.goals.map(g => g.atSeconds), [6.8], "one goal per two seconds; bad entries dropped");
-  assert.deepEqual(reply.crowd.map(c => c.kind), ["ooh"]);
-  assert.equal(engine.readReply("not json at all", 15).lines.length, 0);
+  assert.deepEqual(c.lines.map(l => l.text), ["first", "second"], "sorted; unusable lines dropped");
+  assert.equal(c.lines[1].energy, "building");
+  assert.deepEqual(c.lines[1].voice, ["whispers"]);
+  assert.equal(c.lines[1].goalWord, null, "a goal word not in the line is ignored");
+  assert.deepEqual(c.goals.map(g => g.atSeconds), [6.8], "one goal per two seconds; bad entries dropped");
+  assert.deepEqual(c.crowd.map(x => x.kind), ["ooh"]);
+  assert.equal(engine.readCommentary("not json at all", 15).lines.length, 0);
+  const n = engine.readNotes({ isFootball: true, telling: NOTES, star: { confidence: 90 } });
+  assert.equal(n.star.confidence, 0.9, "90 read as 90%");
+  assert.equal(engine.readNotes({ isFootball: false }).isFootball, false);
 });
 
-test("only the goal call is locked; the writer's marked goal cry anchors it; the star moment flows", () => {
-  const reply = engine.readReply(geminiReply(), 15);
-  const segments = engine.toSegments(reply.lines, reply.crowd, [6.8], 15, "gemini", "en");
+test("only the goal call is locked; the commentator's marked goal cry anchors it; everything else flows", () => {
+  const c = engine.readCommentary(commentaryReply(), 15);
+  const segments = engine.toSegments(c.lines, c.crowd, [6.8], 15, "en");
   const locked = segments.filter(s => /must=/.test(s.delivery));
   assert.equal(locked.length, 1);
   assert.match(locked[0].delivery, /must=g1:goal@6\.80; goalword=GOAL/);
   assert.equal(locked[0].spokenText, "GOAL! Peter!");
-  assert(segments.every(s => /; by=gemini/.test(s.delivery)));
   assert(segments.some(s => /crowd=swell/.test(s.delivery)));
   assert(!segments.some(s => /crowd=roar/.test(s.delivery)), "goal roars come from the confirmed goals");
-  assert.equal(engine.toSegments(reply.lines, [], [], 15, "gemini", "en").filter(s => /must=/.test(s.delivery)).length, 0, "no goal, nothing locked");
+  assert.equal(engine.toSegments(c.lines, [], [], 15, "en").filter(s => /must=/.test(s.delivery)).length, 0, "no goal, nothing locked");
+  assert(!segments.some(s => /by=/.test(s.delivery)), "no author tags: one commentator");
 });
 
-test("watch and commentate: one Gemini call; Claude's version is judged blind; the better one is voiced", async () => {
+test("watch first, then commentate from the notes with the clip in front of it; no persona while watching", async () => {
   const prompts = [];
   globalThis.__gemini = async (request) => {
     const prompt = request.contents[0].parts[1].text;
     prompts.push(prompt);
-    if (/two commentaries of it, A and B/.test(prompt)) {
-      const claudeIsA = /COMMENTARY A:\n0\.3s  Claude/.test(prompt);
-      return ok({ winner: claudeIsA ? "A" : "B", why: "sharper", faultsA: [], faultsB: [] });
-    }
-    return ok(geminiReply());
+    if (isWatch(prompt)) return ok(watchReply());
+    if (isCommentate(prompt)) return ok(commentaryReply());
+    throw new Error(`unexpected prompt: ${prompt.slice(0, 80)}`);
   };
-  globalThis.__claude = claudeSays({ lines: [{ startSeconds: 0.3, text: "Claude: Rangers away", energy: "building" },
-    { startSeconds: 6.7, text: "GOOOAL! Peter!", energy: "peak", goalWord: "GOOOAL" }] });
   const reports = [];
   const { events, segments } = await engine.commentate({ ...base, onReport: r => reports.push(r) });
-  assert.match(segments[0].spokenText, /^Claude/, "the judge's pick is voiced");
-  assert.match(segments.find(s => /must=/.test(s.delivery)).delivery, /goalword=GOOOAL/);
-  assert.match(prompts[0], /WHAT WE ARE: Star Player Studio/);
-  assert.match(prompts[0], /you've been given Playful/);
-  assert.doesNotMatch(prompts[0], /describe what happens/, "the commentary brief doesn't ask for the description");
-  assert.doesNotMatch(globalThis.__describePrompts.at(-1), /Persona|Playful|Language:|Voice:/, "the description never sees the persona");
-  assert.equal(prompts.filter(p => /two commentaries of it/.test(p)).length, 2, "judged in both orders");
+  assert.equal(prompts.length, 2, "two calls: watch, then commentate");
+  assert(isWatch(prompts[0]) && isCommentate(prompts[1]), "in that order");
+  assert.doesNotMatch(prompts[0], /Persona|Playful|Language:|Voice:/, "watching never sees the persona");
+  assert.match(prompts[0], /from the very first frame/);
+  assert.match(prompts[1], /here is what you noted as you watched it, second by second:\n0\.0s: the keeper in yellow/, "commentates from its own notes");
+  assert.match(prompts[1], /you've been given Playful/);
+  assert.match(prompts[1], /WHAT WE ARE: Star Player Studio/);
+  assert.match(segments[0].spokenText, /^The keeper launches it/);
+  assert.match(segments.find(s => /must=/.test(s.delivery)).delivery, /goalword=GOAL/);
   assert.deepEqual(premium.goalTimesFromEvents(events), [6.8]);
-  assert(events.some(e => e.kind === "telling" && /through ball/.test(e.description)));
-  assert.equal(reports.find(r => r.stage === "judge").winner, "claude");
+  assert(events.some(e => e.kind === "telling" && e.description === NOTES), "the notes are kept with the clip");
+  assert.deepEqual(reports.map(r => r.stage), ["watch", "commentate"]);
 });
 
-test("never blocking: Claude failing, or the judge failing, keeps Gemini's commentary", async () => {
-  globalThis.__gemini = async (request) => /two commentaries/.test(request.contents[0].parts[1].text)
-    ? ok({ nonsense: true }) : ok(geminiReply());
-  globalThis.__claude = async () => { throw new Error("claude down"); };
-  const down = await engine.commentate(base);
-  assert.match(down.segments[0].spokenText, /^Peter on the ball/);
-  globalThis.__claude = claudeSays({ lines: [{ startSeconds: 0.3, text: "Claude line", energy: "calm" }] });
-  const unjudged = await engine.commentate(base);
-  assert.match(unjudged.segments[0].spokenText, /^Peter on the ball/, "no valid verdict: the eyewitness keeps it");
-});
-
-test("goals: the eyewitness is trusted; only a confident 'no' from the closer look makes it recommentate", async () => {
-  let recommentated = false;
-  globalThis.__claude = async () => { throw new Error("off"); };
+test("goals: the commentator is trusted; only a confident 'no' from the closer look makes it take the moment again", async () => {
+  let again = false;
   globalThis.__gemini = async (request) => {
     const prompt = request.contents[0].parts[1].text;
+    if (isWatch(prompt)) return ok(watchReply());
     if (/Does the ball cross the goal line/.test(prompt)) return ok({ goal: false, atSeconds: 6.8, confidence: 0.9 });
     if (/that was not a goal/.test(prompt)) {
-      recommentated = true;
-      return ok(geminiReply({ goals: [], lines: [{ startSeconds: 0.3, text: "Peter on the ball", energy: "building" },
+      again = true;
+      return ok(commentaryReply({ goals: [], lines: [{ startSeconds: 0.3, text: "Peter on the ball", energy: "building" },
         { startSeconds: 6.7, text: "Inches wide!", energy: "peak" }] }));
     }
-    return ok(geminiReply({ goals: [{ atSeconds: 6.8, confidence: 0.6 }] }));
+    return ok(commentaryReply({ goals: [{ atSeconds: 6.8, confidence: 0.6 }] }));
   };
   const overruled = await engine.commentate(base);
-  assert(recommentated);
+  assert(again);
   assert.equal(overruled.segments.filter(s => /must=/.test(s.delivery)).length, 0);
   assert.deepEqual(premium.goalTimesFromEvents(overruled.events), []);
-  // An unsure "no" never removes what the eyewitness saw.
-  recommentated = false;
-  globalThis.__gemini = async (request) => /Does the ball cross/.test(request.contents[0].parts[1].text)
-    ? ok({ goal: false, atSeconds: 6.8, confidence: 0.5 }) : ok(geminiReply({ goals: [{ atSeconds: 6.8, confidence: 0.6 }] }));
+  // An unsure "no" never removes what the commentator saw.
+  again = false;
+  globalThis.__gemini = async (request) => {
+    const prompt = request.contents[0].parts[1].text;
+    if (isWatch(prompt)) return ok(watchReply());
+    if (/Does the ball cross/.test(prompt)) return ok({ goal: false, atSeconds: 6.8, confidence: 0.5 });
+    return ok(commentaryReply({ goals: [{ atSeconds: 6.8, confidence: 0.6 }] }));
+  };
   const kept = await engine.commentate(base);
-  assert(!recommentated);
+  assert(!again);
   assert.deepEqual(premium.goalTimesFromEvents(kept.events), [6.8]);
 });
 
 test("not football is the only verdict that ends it; an empty commentary is retried first", async () => {
-  globalThis.__claude = async () => { throw new Error("off"); };
   globalThis.__gemini = async () => ok({ isFootball: false });
   await assert.rejects(engine.commentate(base), /NOT_FOOTBALL/);
-  let calls = 0;
-  globalThis.__gemini = async () => { calls++; return ok(calls === 1 ? { isFootball: true, lines: [] } : geminiReply()); };
+  let commentateCalls = 0;
+  globalThis.__gemini = async (request) => {
+    const prompt = request.contents[0].parts[1].text;
+    if (isWatch(prompt)) return ok(watchReply());
+    commentateCalls++;
+    return ok(commentateCalls === 1 ? { lines: [] } : commentaryReply());
+  };
   const second = await engine.commentate(base);
-  assert.equal(calls, 2);
+  assert.equal(commentateCalls, 2);
   assert(second.segments.length > 0);
+});
+
+test("fit: the commentator rewrites with the real timings, clip in front of it, from its own notes", async () => {
+  const prompts = [];
+  globalThis.__gemini = async (request) => {
+    prompts.push(request.contents[0].parts[1].text);
+    return ok(commentaryReply({ lines: [{ startSeconds: 0.3, text: "Tighter now", energy: "building" },
+      { startSeconds: 6.7, text: "GOAL! Peter!", energy: "peak", goalWord: "GOAL" }] }));
+  };
+  const events = engine.toEvents(engine.readNotes(watchReply()), [6.8]);
+  const previous = engine.toSegments(engine.readCommentary(commentaryReply(), 15).lines, [], [6.8], 15, "en");
+  const refit = await engine.recommentateToFit({ ...base, previous, events, notes: ['Measured: "through ball, and the defenders stand like lampposts" took 4.10s when spoken; it has 3.00s available before the next line.'] });
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0], /here is what you noted as you watched it, second by second:\n0\.0s: the keeper/);
+  assert.match(prompts[0], /took 4\.10s when spoken/);
+  assert.equal(refit.length, 2);
+  assert.match(refit[1].delivery, /must=g1:goal@6\.80; goalword=GOAL/);
 });
 
 test("timing never fails a clip: the relaxed last pass places colliding calls instead of throwing", () => {
@@ -169,4 +178,22 @@ test("timing never fails a clip: the relaxed last pass places colliding calls in
   assert.equal(placed.length, 2, "the relaxed pass places both");
   assert(placed[1].startSeconds >= placed[0].startSeconds);
   assert(placed.every(p => p.tempo <= 1.25));
+});
+
+test("the briefs: the team sheet shows only what was given; the commentary brief carries the notes and the persona", () => {
+  const sheet = { ...base, playerRole: null, playerCue: null, focusNote: null };
+  const bare = briefs.teamSheet(sheet);
+  assert.match(bare, /Focus: Player spotlight, Peter\. This clip was chosen because of what Peter does in it\./);
+  assert.doesNotMatch(bare, /Position|How to spot|undefined|null/);
+  assert.match(bare, /They didn't say\. Find the moment yourself\./);
+  const full = briefs.teamSheet({ ...sheet, playerRole: "goalkeeper", playerCue: "yellow gloves", focusNote: "the double save" });
+  assert.match(full, /Position: goalkeeper/);
+  assert.match(full, /How to spot them: yellow gloves/);
+  assert.match(full, /What they want celebrated: the double save/);
+  assert.match(briefs.teamSheet({ ...sheet, focusMode: "team", playerName: null }), /Whole team: the whole side is the story/);
+  const c = briefs.commentateBrief({ ...sheet, personality: "savage", notes: NOTES });
+  assert.match(c, /you've been given Bold/);
+  assert.match(c, /beyond even Peter Drury's poetry/);
+  assert.match(c, /Your voice speaks about [\d.]+ words a second/);
+  assert.match(c, /"goalWord": on the line that calls a goal/);
 });

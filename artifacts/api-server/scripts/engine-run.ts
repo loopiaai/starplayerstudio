@@ -1,8 +1,8 @@
 /**
- * Run real clips through the new commentary engine end to end (Preview only):
- * Gemini watches and commentates, Claude's version and Gemini's pick, the
- * voice with fit-to-clip, the final crowd mix (the local soundtrack the
- * customer hears). Nothing is saved to a job, charged, or rendered by Shotstack.
+ * Run real clips through the commentary engine end to end (Preview only):
+ * Gemini watches, then commentates from its own notes, the voice with
+ * fit-to-clip, the final crowd mix (the local soundtrack the customer hears).
+ * Nothing is saved to a job, charged, or rendered by Shotstack.
  *
  * Run from artifacts/api-server:
  *   node scripts/run-script.mjs scripts/engine-run.ts <clips.json> <out-dir>
@@ -87,9 +87,8 @@ for (const clip of clips) {
       status: "complete",
       video: path.join(dir, mixes.final.video),
       commentary: voiced.segments.map(s => `${s.startSeconds.toFixed(1)}s  ${s.spokenText}`),
-      writer: /by=claude/.test(voiced.segments[0]?.delivery ?? "") ? "claude" : "gemini",
-      commentaries: reports.filter(r => r.stage === "commentate"),
-      judge: reports.find(r => r.stage === "judge") ?? "not needed",
+      notes: reports.find(r => r.stage === "watch")?.notes ?? null,
+      firstDraft: reports.find(r => r.stage === "commentate")?.lines ?? null,
       goals: goalTimesFromEvents(events),
       voice: reports.filter(r => r.stage === "voice"),
     });
