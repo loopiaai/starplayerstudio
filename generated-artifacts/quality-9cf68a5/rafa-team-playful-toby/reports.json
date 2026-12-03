@@ -1,0 +1,61 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The entire blue-and-maroon striped team executing a flawless team passing move from defence into an easy tap-in goal.",
+      "confidence": 0.95
+    },
+    "notes": "The clip begins deep in the blue team's defensive half from a goal-kick or restart sequence. An orange player presses, but the ball is played calmly across the defensive line to the blonde-haired defender wearing number 16 in blue. Under immediate pressure from an orange attacker, number 16 executes a composed turn and calmly works a short pass forward under pressure. The blue team moves the ball forward with rapid, one-touch passing along the left wing, slicing straight through the orange team's midfield press. The ball is worked brilliantly down the left flank into the attacking third, where the left winger takes on his defender, cuts sharply towards the byline, and squares an exquisite low cross across the penalty area. Arriving at the back post with perfect timing, the oncoming blue attacker taps the ball firmly into the net past the helpless goalkeeper. The scorer and his teammates run towards each other in euphoric celebration at the corner flag, having orchestrated a sensational coast-to-coast team goal."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      17.4
+    ],
+    "overruled": [],
+    "lines": "0.5s  Cool as a cucumber, clipping it forward under pressure.\n4.8s  Now look at this move purring smoothly down the touchline!\n9.0s  Tucked inside, popped back out, absolute poetry in motion!\n13.0s  Skips past the challenge, squares it right across the face—\n17.0s  Goal! What an utterly gorgeous team goal!\n19.2s  From back to front, champagne football!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +0.16s, peak -1.0 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +0.74s, peak -1.8 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 6,
+    "audible": 5,
+    "omitted": [
+      "From back to front, champagne football!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 17.4,
+          "placed": true,
+          "trackStartSeconds": 17.34,
+          "durationSeconds": 3.160816,
+          "speechAtSeconds": 17.5,
+          "speechOffsetSeconds": 0.1,
+          "goalWordAtSeconds": 17.5,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

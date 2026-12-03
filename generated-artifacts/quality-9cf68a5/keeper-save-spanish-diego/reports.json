@@ -1,0 +1,36 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Wearing a bright neon-green goalkeeper jersey and shorts with number 1 on his back, positioned center frame throughout.",
+      "confidence": 0.99
+    },
+    "notes": "Viewed from directly behind the goalkeeper in a vibrant neon-green kit, an attack unfolds as the opposition in red shirts work the ball inside the penalty area. At 00:01, a red attacker unleashes a venomous, low driving shot aimed toward the keeper's bottom-right corner. The goalkeeper reacts with lightning speed, throwing himself low to his right to make a sharp diving parry at 00:02. The rebound spills directly into the path of an oncoming red striker who looks certain to bury the follow-up from close range. Miraculously, the keeper scrambles up in a split second, spreads himself wide in full split, and produces an astonishing point-blank reaction block with his outstretched right leg at 00:03 to deny what looked like an inevitable goal. The ball deflects away to safety before the clip switches into a dramatic slow-motion replay showcasing the sheer athleticism and courage of the double save."
+  },
+  {
+    "stage": "commentate",
+    "goals": [],
+    "overruled": [],
+    "lines": "0.3s  ¡Se perfila, mete el latigazo con peligro!\n2.2s  ¡Enorme abajo! ¡Y en el rebote hace un milagro absoluto!\n5.4s  ¡Qué doble parada celestial!\n7.6s  ¡Un coloso indestructible custodiando esa portería!"
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 1.5,
+    "planned": 4,
+    "audible": 3,
+    "omitted": [
+      "¡Un coloso indestructible custodiando esa portería!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  }
+]

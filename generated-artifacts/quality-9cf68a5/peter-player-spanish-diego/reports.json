@@ -1,0 +1,61 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Peter is the lone striker dressed in a grey shirt and dark shorts who sprints onto the through ball and cleanly slots home the finish.",
+      "confidence": 0.95
+    },
+    "notes": "On an artificial pitch under overcast skies, a through ball sends Peter racing clear into the attacking half. Wearing a grey training shirt and dark shorts, Peter shows blistering pace to burst away from two defenders in blue-and-white stripes. Bearing down on goal from the right channel, he enters the penalty box with total composure. The goalkeeper in fluorescent yellow advances off his line to narrow the angle, but Peter remains cool under pressure, calmly slotting a precise low right-footed finish across the keeper into the far left corner of the net. As the ball ripples the back of the net, shouts of 'Get in there!' ring out from the sidelines. Peter turns and casually jogs back toward the halfway line with a relaxed smile, leaving the beaten keeper slumped dejectedly on the turf."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      6.6
+    ],
+    "overruled": [],
+    "lines": "0.5s  Pase al espacio, ¡allá va Peter con pura velocidad!\n3.8s  Se escapa solo, pisa el área frente al arquero...\n6.2s  ¡Define raso al rincón, golazo!\n9.4s  ¡Definición quirúrgica de Peter, implacable ante la portería!\n12.8s  Sangre fría para firmar una obra de arte."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.42s, peak -3.1 dB",
+      "take 2: goal word heard, fits, goal word at +1.40s, peak -3.0 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 1.5,
+    "planned": 5,
+    "audible": 4,
+    "omitted": [
+      "Se escapa solo, pisa el área frente al arquero..."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 2,
+          "kind": "goal",
+          "anchorSeconds": 6.6,
+          "placed": true,
+          "trackStartSeconds": 5.299999999999999,
+          "durationSeconds": 2.037551,
+          "speechAtSeconds": 5.659999999999999,
+          "speechOffsetSeconds": -0.94,
+          "goalWordAtSeconds": 6.699999999999999,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

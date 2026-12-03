@@ -1,0 +1,61 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Peter is the forward wearing a grey top and dark shorts who bursts through the defence, rounds off the attack with a clinical 1v1 finish, and is tracked by the camera as he walks back.",
+      "confidence": 0.95
+    },
+    "notes": "Play opens on an artificial pitch under overcast skies as Peter, in a grey shirt and dark shorts, latches onto a through ball behind the opposition backline. Staying calm and timing his run to perfection, he charges forward through the centre towards the penalty area. With defenders in striped shirts trailing in his wake, Peter advances one-on-one against the goalkeeper clad in neon green. Reaching the edge of the box around the six-second mark, Peter shows ice-cold composure, smoothly slotting a precise low right-footed finish past the sprawling keeper into the bottom right corner. Having neatly converted the breakaway chance, Peter turns back casually with an understated stroll back towards the centre circle while the deflated keeper sits on the turf."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      6.8
+    ],
+    "overruled": [],
+    "lines": "0.8s  Peter is through on goal for Rangers!\n3.9s  Bearing down into the box... and he tucks it away! Goal!\n8.0s  Absolute composure from Peter, coolness personified.\n11.6s  Not a flicker of doubt, simply ruthless efficiency."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +3.58s, peak -0.4 dB",
+      "take 2: goal word heard, fits, goal word at +3.54s, peak -0.4 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 4,
+    "audible": 3,
+    "omitted": [
+      "Not a flicker of doubt, simply ruthless efficiency."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 1,
+          "kind": "goal",
+          "anchorSeconds": 6.8,
+          "placed": true,
+          "trackStartSeconds": 3.3159999999999994,
+          "durationSeconds": 4.362449,
+          "speechAtSeconds": 3.6459999999999995,
+          "speechOffsetSeconds": -3.154,
+          "goalWordAtSeconds": 6.8999999999999995,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

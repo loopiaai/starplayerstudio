@@ -1,0 +1,61 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The white number 5 who calmly rounds the goalkeeper, finishes into the net, and leads the wild celebration at the fence.",
+      "confidence": 0.95
+    },
+    "notes": "Attacking down the right channel into the penalty box, the number 5 in white shows razor-sharp composure, taking a clever touch to sidestep the sliding goalkeeper who commits himself early. With the angle narrowing and a yellow-shirted defender desperately sliding in to cover the goalmouth, number 5 maintains his balance and coolly prods the ball past him into the back of the net. As the net ripples, he peels away in sheer ecstasy, sprinting towards the stands with his teammates in hot pursuit, before leaping onto the perimeter fence to celebrate directly with the jubilant supporters."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      3.4
+    ],
+    "overruled": [],
+    "lines": "0.3s  Rounds the keeper, ice-cold touch—\n2.5s  tucks it in, GOAL!\n5.0s  Off he goes, straight for the terrace!\n8.0s  Up on the railings! What a moment for this team!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.15s, peak -0.8 dB",
+      "take 2: goal word heard, fits, goal word at +1.15s, peak -2.2 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 3.01,
+    "planned": 4,
+    "audible": 3,
+    "omitted": [
+      "Rounds the keeper, ice-cold touch—"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 1,
+          "kind": "goal",
+          "anchorSeconds": 3.4,
+          "placed": true,
+          "trackStartSeconds": 2.3529999999999998,
+          "durationSeconds": 2.507755,
+          "speechAtSeconds": 2.425,
+          "speechOffsetSeconds": -0.975,
+          "goalWordAtSeconds": 3.5,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

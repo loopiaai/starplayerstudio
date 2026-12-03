@@ -1,0 +1,61 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Wearing white kit with number 5 on his back, scoring the goal and leading the celebration at the fence.",
+      "confidence": 0.95
+    },
+    "notes": "A forward in white (#5) chases a loose ball into the right side of the penalty area, cleverly rounding the sliding pink-shirted goalkeeper with composure. With an open goal beckoning, he slots a low finish into the net from a tight angle, just evading the desperate slide of a retreating yellow defender at the back post. Wheel away in delight, blowing kisses to the crowd, the goalscorer sprints towards the home stands, chased down by his ecstatic teammates before leaping up onto the perimeter fencing to celebrate with the roaring supporters."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      3.4
+    ],
+    "overruled": [],
+    "lines": "0.3s  He rounds the keeper with supreme composure,\n2.8s  and rolls it home! Goal!\n5.4s  Cool as you like, and he sets off for the supporters,\n8.6s  straight into their loving embrace!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.62s, peak -0.3 dB",
+      "take 2: goal word heard, fits, goal word at +2.06s, peak -0.7 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 4,
+    "audible": 3,
+    "omitted": [
+      "He rounds the keeper with supreme composure,"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 1,
+          "kind": "goal",
+          "anchorSeconds": 3.4,
+          "placed": true,
+          "trackStartSeconds": 1.884,
+          "durationSeconds": 2.690612,
+          "speechAtSeconds": 2.02,
+          "speechOffsetSeconds": -1.38,
+          "goalWordAtSeconds": 3.5,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,61 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Peter is the lone attacker in the grey shirt and dark shorts who races onto the through ball and produces the composed finish.",
+      "confidence": 0.95
+    },
+    "notes": "On an artificial pitch under overcast skies, a sharp through ball splits the blue-and-white striped defence. Peter, wearing a grey shirt and dark shorts, times his run perfectly to beat the offside trap and charges clean through on goal. With great composure and the keeper rushing out to narrow the angle, Peter calmly slots a precise right-footed finish low into the bottom corner. The ball nestles in the back of the net around the seven-second mark, leaving the keeper stranded on the turf as Peter coolly strolls back toward the halfway line to celebrate."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      6.8
+    ],
+    "overruled": [],
+    "lines": "0.4s  Spotted, played, and Peter is off to the races!\n3.0s  He's practically got time to check his watch here...\n5.8s  Slides it right into the corner! Goal!\n8.2s  Cool as you like. Not even breaking a sweat on the walk back.\n11.6s  Peter, my friend, that was delightfully rude."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.87s, peak -1.1 dB",
+      "take 2: goal word heard, fits, goal word at +1.99s, peak -0.8 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 5,
+    "audible": 4,
+    "omitted": [
+      "He's practically got time to check his watch here..."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 2,
+          "kind": "goal",
+          "anchorSeconds": 6.8,
+          "placed": true,
+          "trackStartSeconds": 5.028,
+          "durationSeconds": 2.925714,
+          "speechAtSeconds": 5.17,
+          "speechOffsetSeconds": -1.63,
+          "goalWordAtSeconds": 6.8999999999999995,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

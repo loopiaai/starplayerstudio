@@ -1,0 +1,59 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Wearing the number 5 white jersey, rounding the goalkeeper to score and leading the wild celebrations by jumping onto the perimeter barrier.",
+      "confidence": 0.95
+    },
+    "notes": "A quick counter-attack sees the number 5 in white race onto a through ball into the penalty area. As the goalkeeper in pink rushes out and slides across the turf to smother, the attacker shows wonderful composure, shifting the ball deftly around him. From a narrowing angle on the right of the six-yard box, he rolls a precise finish towards the open net. A yellow defender sprints back in a desperate scramble to clear, but can only watch as the ball ripples into the net. The goalscorer turns away in triumph, wheeling away towards the sideline with teammates in pursuit before leaping joyously onto the pitchside fence to celebrate directly with the jubilant supporters in the stands."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      3.5
+    ],
+    "overruled": [],
+    "lines": "0.3s  Slips past the keeper like he's not even there!\n2.7s  Tucks it in, gorgeous!\n5.4s  And off he goes to say hello to the faithful!\n8.7s  Up the fence, drink it in!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.38s, peak -1.5 dB",
+      "take 2: goal word heard, fits, goal word at +0.88s, peak -2.9 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 4,
+    "audible": 4,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 1,
+          "kind": "goal",
+          "anchorSeconds": 3.5,
+          "placed": true,
+          "trackStartSeconds": 2.72,
+          "durationSeconds": 2.037551,
+          "speechAtSeconds": 2.7920000000000003,
+          "speechOffsetSeconds": -0.708,
+          "goalWordAtSeconds": 3.6,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

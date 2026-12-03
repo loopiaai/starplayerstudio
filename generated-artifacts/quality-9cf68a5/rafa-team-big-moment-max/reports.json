@@ -1,0 +1,61 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The entire team executing a brilliant fluid passing move, finishing with the forward scoring",
+      "confidence": 0.95
+    },
+    "notes": "A fantastic team passing sequence from a youth team in dark blue and red kits playing against an orange-shirted opponent on an autumn park pitch. The move originates near their own defensive half when orange presses, but the blue team plays calm, crisp one-touch combinations. Number 16 plays it forward, moving it out toward the right touchline. The winger controls and swiftly feeds it back inside to an advancing midfielder. The ball is shifted gracefully across the midfield with rapid one-two combinations carving straight through the orange pressing lines. A piercing through ball dissects the central defense, finding the run of the left winger slicing toward the penalty box. Facing the goalkeeper one-on-one from a tight angle on the left, the attacker calmly strikes with precision past the advancing keeper into the far corner of the net. The goal scorer and his teammates run joyfully toward the corner flag to celebrate an exquisite, Barcelona-like team move."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      17.5
+    ],
+    "overruled": [],
+    "lines": "0.5s  Out from the back, escaping the press with utter composure...\n4.8s  Worked out wide, moving in harmony, poetry in motion on the grass...\n9.3s  Now stepped inside, gliding through the lines, searching for the killer pass...\n13.8s  Slipped straight through the heart of defense, one-on-one—tucked away, GOAL!\n18.3s  From back to front, pure, unadulterated perfection!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +4.11s, peak -2.3 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +4.08s, peak -2.0 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.19,
+    "planned": 5,
+    "audible": 4,
+    "omitted": [
+      "From back to front, pure, unadulterated perfection!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 3,
+          "kind": "goal",
+          "anchorSeconds": 17.5,
+          "placed": true,
+          "trackStartSeconds": 13.518,
+          "durationSeconds": 5.564082,
+          "speechAtSeconds": 13.818000000000001,
+          "speechOffsetSeconds": -3.682,
+          "goalWordAtSeconds": 17.6,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

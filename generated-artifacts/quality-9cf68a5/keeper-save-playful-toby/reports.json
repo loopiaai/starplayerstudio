@@ -1,0 +1,37 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Goalkeeper in the bright neon-green shirt and shorts with number 1 on the back, making the sensational double save right in front of the camera.",
+      "confidence": 0.98
+    },
+    "notes": "Viewed from directly behind the goalkeeper wearing a vibrant neon-green kit with number 1 on his back, the opposing team in red and black stripes attacks down the centre. At around 1.8 seconds, a red attacker strikes a venomous low shot towards the bottom-right corner. The goalkeeper reacts sharply, throwing himself down low to his right to push the stinging drive away. But the danger isn't over—the parry sits up inside the box, and a red shirt charges in to smash home the rebound from point-blank range. In a flash of pure instinct and bravery, the keeper scrambles off the turf, spreads his body, and sticks out his trailing left leg to pull off a magnificent double save, deflecting the second effort safely away from goal. The second half of the clip replays the incredible heroics in glorious slow motion, showcasing the athleticism, rapid recovery, and sheer determination that kept his side level."
+  },
+  {
+    "stage": "commentate",
+    "goals": [],
+    "overruled": [],
+    "lines": "0.3s  Low drive whipped in... brilliant first save!\n2.3s  Follow-up poked toward goal—and denied again, what a double stop!\n5.2s  Pure elastic acrobatics on the slow-motion replay.\n7.8s  He slammed the shutters down with interest!"
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 4,
+    "audible": 2,
+    "omitted": [
+      "Follow-up poked toward goal—and denied again, what a double stop!",
+      "He slammed the shutters down with interest!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  }
+]

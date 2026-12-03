@@ -1,0 +1,37 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The goalkeeper wearing a bright neon lime green kit with the number 1 on his back.",
+      "confidence": 1
+    },
+    "notes": "Viewed from directly behind the goalkeeper in a vibrant lime green kit (number 1), an opposition player in red drives forward towards the edge of the penalty area and drills a low shot towards the bottom corner at 00:01.6. The keeper reacts sharply, diving down to his right to push the initial strike away. The parried ball rebounds directly into the path of an oncoming red attacker who arrives at point-blank range expecting an easy tap-in. In a miraculous flash of athleticism at 00:03.4, the goalkeeper springs back up across his goalmouth and throws his body into the split, kicking his right leg out to brilliantly block the follow-up effort away for safety. The clip then replays the breathtaking double save in slow motion from 00:05.0 onwards."
+  },
+  {
+    "stage": "commentate",
+    "goals": [],
+    "overruled": [],
+    "lines": "0.3s  Struck low towards the bottom corner,\n2.2s  parried away, and what a sensational second stop!\n5.0s  Look at the agility on the replay.\n7.5s  A breathtaking double save of the very highest order."
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 4,
+    "audible": 2,
+    "omitted": [
+      "Look at the agility on the replay.",
+      "A breathtaking double save of the very highest order."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  }
+]

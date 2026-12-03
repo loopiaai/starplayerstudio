@@ -1,0 +1,61 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The entire attacking team in blue/red stripes executing a complete pitch-length team goal; the goalscorer arriving at the back post to finish.",
+      "confidence": 0.95
+    },
+    "notes": "A youth match (U11) on a grass park pitch. The team in blue and red stripes (often styled like Barcelona/PSG kit) builds up from deep against an orange-shirted team. At 00:00, an orange attacker presses down the right flank, but the ball is intercepted/controlled near their own defensive box by the blue/red defender (number 16 with blonde curly hair) around 00:01-00:02. Under pressure from orange shirts, number 16 plays a composed pass out of danger forward into central midfield at 00:03. The midfielder takes a touch, turns away from an orange challenger around 00:05, and threads a precise diagonal ball wide right toward the right touchline around 00:07. A blue winger collects it near the touchline around 00:08, takes a couple of touches, controls under pressure, and plays a sharp low pass infield into midfield at 00:09. The midfielder immediately plays an incisive through ball down the left channel at 00:10-00:11. The left winger runs onto it in stride along the left side, takes on an orange defender around 00:12-00:13, jinks inside into the box, cuts past another challenge at 00:14, and slips a low pass across the face of the penalty area at 00:15-00:16. The striker/forward arrives at the back post around 00:16-00:17 and coolly slots a first-time finish past the diving goalkeeper into the bottom corner of the net at 00:17. The blue team players celebrate together in delight near the goal at 00:18-00:20."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      17.5
+    ],
+    "overruled": [],
+    "lines": "0.4s  Ice in the veins at the back. Played straight out into midfield.\n4.1s  Terrific turn, head up, and spread out wide to the flank.\n7.9s  Brought down neatly. Cut inside, sliced right through the lines!\n11.4s  He carries it into the box, skips inside, slides it across...\n15.3s  Right on cue... Goal! Smashed into the corner!\n18.4s  Box to box in seconds. Utterly sensational!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +1.36s, peak -1.7 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +1.30s, peak -2.0 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 3.01,
+    "planned": 6,
+    "audible": 5,
+    "omitted": [
+      "Box to box in seconds. Utterly sensational!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 17.5,
+          "placed": true,
+          "trackStartSeconds": 16.304000000000002,
+          "durationSeconds": 3.474286,
+          "speechAtSeconds": 16.599000000000004,
+          "speechOffsetSeconds": -0.901,
+          "goalWordAtSeconds": 17.6,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,62 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "He is the attacker wearing the grey t-shirt and dark shorts who runs onto the through ball and finishes past the goalkeeper.",
+      "confidence": 0.95
+    },
+    "notes": "Play opens on an artificial turf pitch on an overcast day. A beautifully weighted through ball is slotted between defenders into the attacking half. Peter, wearing a grey t-shirt, dark shorts, and high socks, times his run expertly to beat the offside trap and latches onto the pass. He drives forward unchallenged into the penalty area as defenders in blue-and-white stripes desperately chase back. Staying completely cool as the goalkeeper in fluorescent yellow advances off his line, Peter composes himself and calmly slots a low right-footed finish past the keeper into the bottom right corner of the net. The ball ripples the netting around 00:06.6 to loud cheers from the sidelines ('Yeah!', 'Put it in there!'). The keeper sits slumped on the turf in defeat, while Peter strolls back nonchalantly with ultimate composure."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      6.6
+    ],
+    "overruled": [],
+    "lines": "0.4s  Slipped through for Peter, beating the offside trap!\n3.2s  Bearing down on goal, nerves of pure steel...\n5.8s  Strokes it in! GOAL! Unflappable finish!\n9.0s  Cool as you like, strolling back in triumph!\n12.0s  A clinical masterclass in composure from Rangers' finest."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +1.12s, peak -1.3 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +1.47s, peak -1.6 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.19,
+    "planned": 5,
+    "audible": 3,
+    "omitted": [
+      "Bearing down on goal, nerves of pure steel...",
+      "A clinical masterclass in composure from Rangers' finest."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 2,
+          "kind": "goal",
+          "anchorSeconds": 6.6,
+          "placed": true,
+          "trackStartSeconds": 5.579999999999999,
+          "durationSeconds": 3.866122,
+          "speechAtSeconds": 5.7219999999999995,
+          "speechOffsetSeconds": -0.878,
+          "goalWordAtSeconds": 6.699999999999999,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

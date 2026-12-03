@@ -1,0 +1,1191 @@
+{
+  "rafa-team-classic-daniel": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/rafa-team-classic-daniel/rafa-team-classic-daniel-final.mp4",
+    "commentary": [
+      "0.3s  Composed at the back, sliding it neatly into stride.",
+      "4.8s  Out wide now, lovely exchange on the touchline.",
+      "8.8s  One-touch football, sliced straight through midfield!",
+      "13.0s  Driving toward the byline, squared across the box—",
+      "17.2s  GOAL! Swept home in style!"
+    ],
+    "notes": "The clip shows an incredible U11 team passing sequence in a grass field youth match, played out from defense to an emphatic goal. Starting in their defensive third, the blue-and-red kit team plays out calmly from the goalkeeper area under pressure, executing sharp one-touch and two-touch passing along the sideline to bypass orange defenders. A sweeping diagonal pass moves the ball into midfield, where quick combination play unlocks the right flank. A perfectly weighted through ball sends an attacker into the penalty area, who delivers a low squared pass across the face of goal, met first-time by the incoming forward on the left post and slotted cleanly into the bottom corner. The players erupt into joyful celebration near the corner.",
+    "firstDraft": "0.3s  Composed at the back, sliding it neatly into stride.\n5.1s  Out wide now, lovely exchange on the touchline.\n9.2s  One-touch football of the highest order, sliced right through midfield!\n13.5s  Driving toward the byline, squared across the box—\n17.2s  GOAL! Swept home to crown a breathtaking team move!",
+    "goals": [
+      17.6
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 5,
+        "audible": 0,
+        "omitted": [
+          "Composed at the back, sliding it neatly into stride.",
+          "Out wide now, lovely exchange on the touchline.",
+          "One-touch football of the highest order, sliced right through midfield!",
+          "Driving toward the byline, squared across the box—",
+          "GOAL! Swept home to crown a breathtaking team move!"
+        ],
+        "silent": [],
+        "problems": [
+          "The essential calls could not be placed on their moments (did not fit)."
+        ],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 17.6,
+              "placed": false,
+              "trackStartSeconds": null,
+              "durationSeconds": null,
+              "speechAtSeconds": null,
+              "speechOffsetSeconds": null,
+              "goalWordAtSeconds": null,
+              "goalWordOffsetSeconds": null
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 5,
+        "audible": 0,
+        "omitted": [
+          "Composed at the back, sliding it neatly into stride.",
+          "Out wide now, lovely exchange on the touchline.",
+          "One-touch football, sliced straight through midfield!",
+          "Driving toward the byline, squared across the box—",
+          "GOAL! Swept home in sublime team fashion!"
+        ],
+        "silent": [],
+        "problems": [
+          "The essential calls could not be placed on their moments (did not fit)."
+        ],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 17.6,
+              "placed": false,
+              "trackStartSeconds": null,
+              "durationSeconds": null,
+              "speechAtSeconds": null,
+              "speechOffsetSeconds": null,
+              "goalWordAtSeconds": null,
+              "goalWordOffsetSeconds": null
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 3,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 5,
+        "audible": 5,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 17.6,
+              "placed": true,
+              "trackStartSeconds": 17.487000000000002,
+              "durationSeconds": 3.160816,
+              "speechAtSeconds": 17.700000000000003,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 17.700000000000003,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 31268,
+      "geminiOutputTokens": 3460,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 994,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0364,
+      "elevenLabsUsd": 0.0795
+    }
+  },
+  "rafa-team-big-moment-max": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/rafa-team-big-moment-max/rafa-team-big-moment-max-final.mp4",
+    "commentary": [
+      "0.5s  Out from the back, escaping the press with utter composure...",
+      "4.8s  Worked out wide, moving in harmony, poetry in motion on the grass...",
+      "9.3s  Now stepped inside, gliding through the lines, searching for the killer pass...",
+      "13.8s  Slipped straight through the heart of defense, one-on-one—tucked away, GOAL!",
+      "18.3s  From back to front, pure, unadulterated perfection!"
+    ],
+    "notes": "A fantastic team passing sequence from a youth team in dark blue and red kits playing against an orange-shirted opponent on an autumn park pitch. The move originates near their own defensive half when orange presses, but the blue team plays calm, crisp one-touch combinations. Number 16 plays it forward, moving it out toward the right touchline. The winger controls and swiftly feeds it back inside to an advancing midfielder. The ball is shifted gracefully across the midfield with rapid one-two combinations carving straight through the orange pressing lines. A piercing through ball dissects the central defense, finding the run of the left winger slicing toward the penalty box. Facing the goalkeeper one-on-one from a tight angle on the left, the attacker calmly strikes with precision past the advancing keeper into the far corner of the net. The goal scorer and his teammates run joyfully toward the corner flag to celebrate an exquisite, Barcelona-like team move.",
+    "firstDraft": "0.5s  Out from the back, escaping the press with utter composure...\n4.8s  Worked out wide, moving in harmony, poetry in motion on the grass...\n9.3s  Now stepped inside, gliding through the lines, searching for the killer pass...\n13.8s  Slipped straight through the heart of defense, one-on-one—tucked away, GOAL!\n18.3s  From back to front, pure, unadulterated perfection!",
+    "goals": [
+      17.5
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.19,
+        "planned": 5,
+        "audible": 4,
+        "omitted": [
+          "From back to front, pure, unadulterated perfection!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 3,
+              "kind": "goal",
+              "anchorSeconds": 17.5,
+              "placed": true,
+              "trackStartSeconds": 13.518,
+              "durationSeconds": 5.564082,
+              "speechAtSeconds": 13.818000000000001,
+              "speechOffsetSeconds": -3.682,
+              "goalWordAtSeconds": 17.6,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 15147,
+      "geminiOutputTokens": 2402,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 459,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0204,
+      "elevenLabsUsd": 0.0367
+    }
+  },
+  "rafa-team-playful-toby": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/rafa-team-playful-toby/rafa-team-playful-toby-final.mp4",
+    "commentary": [
+      "0.5s  Cool as a cucumber, clipping it forward under pressure.",
+      "4.8s  Now look at this move purring smoothly down the touchline!",
+      "9.0s  Tucked inside, popped back out, absolute poetry in motion!",
+      "13.0s  Skips past the challenge, squares it right across the face—",
+      "17.0s  Goal! What an utterly gorgeous team goal!",
+      "19.2s  From back to front, champagne football!"
+    ],
+    "notes": "The clip begins deep in the blue team's defensive half from a goal-kick or restart sequence. An orange player presses, but the ball is played calmly across the defensive line to the blonde-haired defender wearing number 16 in blue. Under immediate pressure from an orange attacker, number 16 executes a composed turn and calmly works a short pass forward under pressure. The blue team moves the ball forward with rapid, one-touch passing along the left wing, slicing straight through the orange team's midfield press. The ball is worked brilliantly down the left flank into the attacking third, where the left winger takes on his defender, cuts sharply towards the byline, and squares an exquisite low cross across the penalty area. Arriving at the back post with perfect timing, the oncoming blue attacker taps the ball firmly into the net past the helpless goalkeeper. The scorer and his teammates run towards each other in euphoric celebration at the corner flag, having orchestrated a sensational coast-to-coast team goal.",
+    "firstDraft": "0.5s  Cool as a cucumber, clipping it forward under pressure.\n4.8s  Now look at this move purring smoothly down the touchline!\n9.0s  Tucked inside, popped back out, absolute poetry in motion!\n13.0s  Skips past the challenge, squares it right across the face—\n17.0s  Goal! What an utterly gorgeous team goal!\n19.2s  From back to front, champagne football!",
+    "goals": [
+      17.4
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 6,
+        "audible": 5,
+        "omitted": [
+          "From back to front, champagne football!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 17.4,
+              "placed": true,
+              "trackStartSeconds": 17.34,
+              "durationSeconds": 3.160816,
+              "speechAtSeconds": 17.5,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 17.5,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 15158,
+      "geminiOutputTokens": 2599,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 424,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0211,
+      "elevenLabsUsd": 0.0339
+    }
+  },
+  "rafa-team-bold-elliot": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/rafa-team-bold-elliot/rafa-team-bold-elliot-final.mp4",
+    "commentary": [
+      "0.4s  Ice in the veins at the back. Played straight out into midfield.",
+      "4.1s  Terrific turn, head up, and spread out wide to the flank.",
+      "7.9s  Brought down neatly. Cut inside, sliced right through the lines!",
+      "11.4s  He carries it into the box, skips inside, slides it across...",
+      "15.3s  Right on cue... Goal! Smashed into the corner!",
+      "18.4s  Box to box in seconds. Utterly sensational!"
+    ],
+    "notes": "A youth match (U11) on a grass park pitch. The team in blue and red stripes (often styled like Barcelona/PSG kit) builds up from deep against an orange-shirted team. At 00:00, an orange attacker presses down the right flank, but the ball is intercepted/controlled near their own defensive box by the blue/red defender (number 16 with blonde curly hair) around 00:01-00:02. Under pressure from orange shirts, number 16 plays a composed pass out of danger forward into central midfield at 00:03. The midfielder takes a touch, turns away from an orange challenger around 00:05, and threads a precise diagonal ball wide right toward the right touchline around 00:07. A blue winger collects it near the touchline around 00:08, takes a couple of touches, controls under pressure, and plays a sharp low pass infield into midfield at 00:09. The midfielder immediately plays an incisive through ball down the left channel at 00:10-00:11. The left winger runs onto it in stride along the left side, takes on an orange defender around 00:12-00:13, jinks inside into the box, cuts past another challenge at 00:14, and slips a low pass across the face of the penalty area at 00:15-00:16. The striker/forward arrives at the back post around 00:16-00:17 and coolly slots a first-time finish past the diving goalkeeper into the bottom corner of the net at 00:17. The blue team players celebrate together in delight near the goal at 00:18-00:20.",
+    "firstDraft": "0.4s  Ice in the veins at the back. Played straight out into midfield.\n4.1s  Terrific turn, head up, and spread out wide to the flank.\n7.9s  Brought down neatly. Cut inside, sliced right through the lines!\n11.4s  He carries it into the box, skips inside, slides it across...\n15.3s  Right on cue... Goal! Smashed into the corner!\n18.4s  Box to box in seconds. Utterly sensational!",
+    "goals": [
+      17.5
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 3.01,
+        "planned": 6,
+        "audible": 5,
+        "omitted": [
+          "Box to box in seconds. Utterly sensational!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 17.5,
+              "placed": true,
+              "trackStartSeconds": 16.304000000000002,
+              "durationSeconds": 3.474286,
+              "speechAtSeconds": 16.599000000000004,
+              "speechOffsetSeconds": -0.901,
+              "goalWordAtSeconds": 17.6,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 15347,
+      "geminiOutputTokens": 2869,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 449,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0223,
+      "elevenLabsUsd": 0.0359
+    }
+  },
+  "rafa-team-spanish-diego": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/rafa-team-spanish-diego/rafa-team-spanish-diego-final.mp4",
+    "commentary": [
+      "0.3s  Comienza la orquesta blanca desde el fondo,",
+      "4.5s  un toque, dos toques, limpian la presión con pura categoría.",
+      "9.2s  Abren la cancha, encara por banda izquierda, ¡qué quiebre celestial!",
+      "14.2s  Mete la diagonal venenosa al corazón del área, llega el remate...",
+      "17.1s  ¡GOLAZO!",
+      "18.5s  ¡Fútbol total! ¡Una obra de arte colectiva inolvidable!"
+    ],
+    "notes": "A fantastic team passing move from an Under-11 side in dark blue kits against opponents in orange. The move begins with a throw-in on the right touchline taken into midfield, where the defender calmly knocks it inside. An orange midfielder presses, but the blue player works a sharp pass forward. A succession of crisp, one-touch and two-touch passes unpicks the orange team across the midfield. The ball is worked out to the left flank, where the winger receives it under tight marking, executes a quick turn and beats his man along the touchline with clever dribbling. Cutting inside toward the penalty area, he slides a pinpoint pass into the box to find his teammate running across the face of goal. The forward takes it in his stride and finishes coolly past the goalkeeper into the corner of the net, sparking joyous celebrations with his teammates by the corner flag.",
+    "firstDraft": "0.3s  Comienza la orquesta blanca desde el fondo,\n4.5s  un toque, dos toques, limpian la presión con pura categoría.\n9.2s  Abren la cancha, encara por banda izquierda, ¡qué quiebre celestial!\n14.2s  Mete la diagonal venenosa al corazón del área, llega el remate...\n17.1s  ¡GOLAZO!\n18.5s  ¡Fútbol total! ¡Una obra de arte colectiva inolvidable!",
+    "goals": [
+      17.4
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 6,
+        "audible": 5,
+        "omitted": [
+          "¡Fútbol total! ¡Una obra de arte colectiva inolvidable!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 17.4,
+              "placed": true,
+              "trackStartSeconds": 17.364,
+              "durationSeconds": 2.690612,
+              "speechAtSeconds": 17.5,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 17.5,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 15139,
+      "geminiOutputTokens": 1426,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 374,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0167,
+      "elevenLabsUsd": 0.0299
+    }
+  },
+  "peter-player-classic-daniel": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/peter-player-classic-daniel/peter-player-classic-daniel-final.mp4",
+    "commentary": [
+      "0.8s  Peter is through on goal for Rangers!",
+      "3.9s  Bearing down into the box... and he tucks it away! Goal!",
+      "8.0s  Absolute composure from Peter, coolness personified.",
+      "11.6s  Not a flicker of doubt, simply ruthless efficiency."
+    ],
+    "notes": "Play opens on an artificial pitch under overcast skies as Peter, in a grey shirt and dark shorts, latches onto a through ball behind the opposition backline. Staying calm and timing his run to perfection, he charges forward through the centre towards the penalty area. With defenders in striped shirts trailing in his wake, Peter advances one-on-one against the goalkeeper clad in neon green. Reaching the edge of the box around the six-second mark, Peter shows ice-cold composure, smoothly slotting a precise low right-footed finish past the sprawling keeper into the bottom right corner. Having neatly converted the breakaway chance, Peter turns back casually with an understated stroll back towards the centre circle while the deflated keeper sits on the turf.",
+    "firstDraft": "0.8s  Peter is through on goal for Rangers!\n3.9s  Bearing down into the box... and he tucks it away! Goal!\n8.0s  Absolute composure from Peter, coolness personified.\n11.6s  Not a flicker of doubt, simply ruthless efficiency.",
+    "goals": [
+      6.8
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 4,
+        "audible": 3,
+        "omitted": [
+          "Not a flicker of doubt, simply ruthless efficiency."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 1,
+              "kind": "goal",
+              "anchorSeconds": 6.8,
+              "placed": true,
+              "trackStartSeconds": 3.3159999999999994,
+              "durationSeconds": 4.362449,
+              "speechAtSeconds": 3.6459999999999995,
+              "speechOffsetSeconds": -3.154,
+              "goalWordAtSeconds": 6.8999999999999995,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 11900,
+      "geminiOutputTokens": 2640,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 290,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0188,
+      "elevenLabsUsd": 0.0232
+    }
+  },
+  "peter-player-big-moment-max": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/peter-player-big-moment-max/peter-player-big-moment-max-final.mp4",
+    "commentary": [
+      "0.4s  Slipped through for Peter, beating the offside trap!",
+      "3.2s  Bearing down on goal, nerves of pure steel...",
+      "5.8s  Strokes it in! GOAL! Unflappable finish!",
+      "9.0s  Cool as you like, strolling back in triumph!",
+      "12.0s  A clinical masterclass in composure from Rangers' finest."
+    ],
+    "notes": "Play opens on an artificial turf pitch on an overcast day. A beautifully weighted through ball is slotted between defenders into the attacking half. Peter, wearing a grey t-shirt, dark shorts, and high socks, times his run expertly to beat the offside trap and latches onto the pass. He drives forward unchallenged into the penalty area as defenders in blue-and-white stripes desperately chase back. Staying completely cool as the goalkeeper in fluorescent yellow advances off his line, Peter composes himself and calmly slots a low right-footed finish past the keeper into the bottom right corner of the net. The ball ripples the netting around 00:06.6 to loud cheers from the sidelines ('Yeah!', 'Put it in there!'). The keeper sits slumped on the turf in defeat, while Peter strolls back nonchalantly with ultimate composure.",
+    "firstDraft": "0.4s  Slipped through for Peter, beating the offside trap!\n3.2s  Bearing down on goal, nerves of pure steel...\n5.8s  Strokes it in! GOAL! Unflappable finish!\n9.0s  Cool as you like, strolling back in triumph!\n12.0s  A clinical masterclass in composure from Rangers' finest.",
+    "goals": [
+      6.6
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.19,
+        "planned": 5,
+        "audible": 3,
+        "omitted": [
+          "Bearing down on goal, nerves of pure steel...",
+          "A clinical masterclass in composure from Rangers' finest."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 2,
+              "kind": "goal",
+              "anchorSeconds": 6.6,
+              "placed": true,
+              "trackStartSeconds": 5.579999999999999,
+              "durationSeconds": 3.866122,
+              "speechAtSeconds": 5.7219999999999995,
+              "speechOffsetSeconds": -0.878,
+              "goalWordAtSeconds": 6.699999999999999,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 11930,
+      "geminiOutputTokens": 3090,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 326,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0205,
+      "elevenLabsUsd": 0.0261
+    }
+  },
+  "peter-player-playful-toby": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/peter-player-playful-toby/peter-player-playful-toby-final.mp4",
+    "commentary": [
+      "0.4s  Spotted, played, and Peter is off to the races!",
+      "3.0s  He's practically got time to check his watch here...",
+      "5.8s  Slides it right into the corner! Goal!",
+      "8.2s  Cool as you like. Not even breaking a sweat on the walk back.",
+      "11.6s  Peter, my friend, that was delightfully rude."
+    ],
+    "notes": "On an artificial pitch under overcast skies, a sharp through ball splits the blue-and-white striped defence. Peter, wearing a grey shirt and dark shorts, times his run perfectly to beat the offside trap and charges clean through on goal. With great composure and the keeper rushing out to narrow the angle, Peter calmly slots a precise right-footed finish low into the bottom corner. The ball nestles in the back of the net around the seven-second mark, leaving the keeper stranded on the turf as Peter coolly strolls back toward the halfway line to celebrate.",
+    "firstDraft": "0.4s  Spotted, played, and Peter is off to the races!\n3.0s  He's practically got time to check his watch here...\n5.8s  Slides it right into the corner! Goal!\n8.2s  Cool as you like. Not even breaking a sweat on the walk back.\n11.6s  Peter, my friend, that was delightfully rude.",
+    "goals": [
+      6.8
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 5,
+        "audible": 4,
+        "omitted": [
+          "He's practically got time to check his watch here..."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 2,
+              "kind": "goal",
+              "anchorSeconds": 6.8,
+              "placed": true,
+              "trackStartSeconds": 5.028,
+              "durationSeconds": 2.925714,
+              "speechAtSeconds": 5.17,
+              "speechOffsetSeconds": -1.63,
+              "goalWordAtSeconds": 6.8999999999999995,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 11871,
+      "geminiOutputTokens": 3032,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 350,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0203,
+      "elevenLabsUsd": 0.028
+    }
+  },
+  "peter-player-bold-elliot": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/peter-player-bold-elliot/peter-player-bold-elliot-final.mp4",
+    "commentary": [
+      "0.6s  Straight through the heart of them! Peter is clean away!",
+      "3.4s  Bears down on the penalty area, goalkeeper rushes off his line...",
+      "6.0s  Sides-foots it across him—GOAL! Absolutely ruthless!",
+      "8.8s  No fuss, no panic. Just picks his spot and strolls away.",
+      "11.8s  Keeper's flat on his back wondering what hit him. Ice-cold from Peter."
+    ],
+    "notes": "On an artificial turf pitch, a defense-splitting through ball sends Peter, wearing a grey shirt and black shorts, racing clear into the attacking half. Chased by two defenders in light blue and white stripes, Peter drives decisively into the penalty area with the ball at his feet. As the goalkeeper in neon green advances off his line to narrow the angle, Peter remains utterly composed and side-foots a clinical low finish across him. The ball ripples into the back of the net at 00:06.8. The goalkeeper drops to the turf in disappointment while Peter calmly jogs back toward the halfway line with understated confidence.",
+    "firstDraft": "0.6s  Straight through the heart of them! Peter is clean away!\n3.4s  Bears down on the penalty area, goalkeeper rushes off his line...\n6.0s  Sides-foots it across him—GOAL! Absolutely ruthless!\n8.8s  No fuss, no panic. Just picks his spot and strolls away.\n11.8s  Keeper's flat on his back wondering what hit him. Ice-cold from Peter.",
+    "goals": [
+      6.8
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 3.01,
+        "planned": 5,
+        "audible": 3,
+        "omitted": [
+          "Bears down on the penalty area, goalkeeper rushes off his line...",
+          "Keeper's flat on his back wondering what hit him. Ice-cold from Peter."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 2,
+              "kind": "goal",
+              "anchorSeconds": 6.8,
+              "placed": true,
+              "trackStartSeconds": 5.299999999999999,
+              "durationSeconds": 4.284082,
+              "speechAtSeconds": 5.449999999999999,
+              "speechOffsetSeconds": -1.35,
+              "goalWordAtSeconds": 6.899999999999999,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 11881,
+      "geminiOutputTokens": 3065,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 405,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0204,
+      "elevenLabsUsd": 0.0324
+    }
+  },
+  "peter-player-spanish-diego": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/peter-player-spanish-diego/peter-player-spanish-diego-final.mp4",
+    "commentary": [
+      "0.5s  Pase al espacio, ¡allá va Peter con pura velocidad!",
+      "3.8s  Se escapa solo, pisa el área frente al arquero...",
+      "6.2s  ¡Define raso al rincón, golazo!",
+      "9.4s  ¡Definición quirúrgica de Peter, implacable ante la portería!",
+      "12.8s  Sangre fría para firmar una obra de arte."
+    ],
+    "notes": "On an artificial pitch under overcast skies, a through ball sends Peter racing clear into the attacking half. Wearing a grey training shirt and dark shorts, Peter shows blistering pace to burst away from two defenders in blue-and-white stripes. Bearing down on goal from the right channel, he enters the penalty box with total composure. The goalkeeper in fluorescent yellow advances off his line to narrow the angle, but Peter remains cool under pressure, calmly slotting a precise low right-footed finish across the keeper into the far left corner of the net. As the ball ripples the back of the net, shouts of 'Get in there!' ring out from the sidelines. Peter turns and casually jogs back toward the halfway line with a relaxed smile, leaving the beaten keeper slumped dejectedly on the turf.",
+    "firstDraft": "0.5s  Pase al espacio, ¡allá va Peter con pura velocidad!\n3.8s  Se escapa solo, pisa el área frente al arquero...\n6.2s  ¡Define raso al rincón, golazo!\n9.4s  ¡Definición quirúrgica de Peter, implacable ante la portería!\n12.8s  Sangre fría para firmar una obra de arte.",
+    "goals": [
+      6.6
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 5,
+        "audible": 4,
+        "omitted": [
+          "Se escapa solo, pisa el área frente al arquero..."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 2,
+              "kind": "goal",
+              "anchorSeconds": 6.6,
+              "placed": true,
+              "trackStartSeconds": 5.299999999999999,
+              "durationSeconds": 2.037551,
+              "speechAtSeconds": 5.659999999999999,
+              "speechOffsetSeconds": -0.94,
+              "goalWordAtSeconds": 6.699999999999999,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 11921,
+      "geminiOutputTokens": 1787,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 312,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0156,
+      "elevenLabsUsd": 0.025
+    }
+  },
+  "keeper-save-classic-daniel": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/keeper-save-classic-daniel/keeper-save-classic-daniel-final.mp4",
+    "commentary": [
+      "0.3s  Struck low towards the bottom corner,",
+      "2.2s  parried away, and what a sensational second stop!",
+      "5.0s  Look at the agility on the replay.",
+      "7.5s  A breathtaking double save of the very highest order."
+    ],
+    "notes": "Viewed from directly behind the goalkeeper in a vibrant lime green kit (number 1), an opposition player in red drives forward towards the edge of the penalty area and drills a low shot towards the bottom corner at 00:01.6. The keeper reacts sharply, diving down to his right to push the initial strike away. The parried ball rebounds directly into the path of an oncoming red attacker who arrives at point-blank range expecting an easy tap-in. In a miraculous flash of athleticism at 00:03.4, the goalkeeper springs back up across his goalmouth and throws his body into the split, kicking his right leg out to brilliantly block the follow-up effort away for safety. The clip then replays the breathtaking double save in slow motion from 00:05.0 onwards.",
+    "firstDraft": "0.3s  Struck low towards the bottom corner,\n2.2s  parried away, and what a sensational second stop!\n5.0s  Look at the agility on the replay.\n7.5s  A breathtaking double save of the very highest order.",
+    "goals": [],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 4,
+        "audible": 2,
+        "omitted": [
+          "Look at the agility on the replay.",
+          "A breathtaking double save of the very highest order."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 8020,
+      "geminiOutputTokens": 2350,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 203,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0148,
+      "elevenLabsUsd": 0.0162
+    }
+  },
+  "keeper-save-big-moment-max": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/keeper-save-big-moment-max/keeper-save-big-moment-max-final.mp4",
+    "commentary": [
+      "0.3s  Driven low, parried away into danger—",
+      "2.7s  Here's the rebound—OH, SENSATIONAL! What an astonishing reflex!",
+      "6.3s  Look at that recovery! Throws out a leg and defies belief!"
+    ],
+    "notes": "From a camera positioned right behind the penalty spot looking out from the goalmouth, we see the goalkeeper in a vibrant neon-green kit with number 1 on his back, set in his ready stance. At 00:01.8, an attacker in red unleashes a sharp low drive from around twenty yards out towards the right bottom corner. The goalkeeper reacts swiftly, diving down low to his right at 00:02.2 to push the ball away. However, the parry spills into the path of an oncoming red attacker who charges in to pounce on the loose ball. Just as the forward arrives at point-blank range at 00:03.2 to blast in the rebound, the goalkeeper phenomenally scrambles across and throws out his right leg in a dramatic full-split reaction block at 00:03.4, diverting the follow-up away to safety. From 00:05.0 onwards, the clip replays this sensational double save, highlighting the keeper's agility on the initial dive and his jaw-dropping split-save recovery to deny a certain goal.",
+    "firstDraft": "0.3s  Driven low, parried away into danger—\n2.7s  Here's the rebound—OH, SENSATIONAL! What an astonishing reflex!\n6.3s  Look at that recovery! Throws out a leg and defies belief!",
+    "goals": [],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.19,
+        "planned": 3,
+        "audible": 2,
+        "omitted": [
+          "Look at that recovery! Throws out a leg and defies belief!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 8092,
+      "geminiOutputTokens": 2316,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 187,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0148,
+      "elevenLabsUsd": 0.015
+    }
+  },
+  "keeper-save-playful-toby": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/keeper-save-playful-toby/keeper-save-playful-toby-final.mp4",
+    "commentary": [
+      "0.3s  Low drive whipped in... brilliant first save!",
+      "2.3s  Follow-up poked toward goal—and denied again, what a double stop!",
+      "5.2s  Pure elastic acrobatics on the slow-motion replay.",
+      "7.8s  He slammed the shutters down with interest!"
+    ],
+    "notes": "Viewed from directly behind the goalkeeper wearing a vibrant neon-green kit with number 1 on his back, the opposing team in red and black stripes attacks down the centre. At around 1.8 seconds, a red attacker strikes a venomous low shot towards the bottom-right corner. The goalkeeper reacts sharply, throwing himself down low to his right to push the stinging drive away. But the danger isn't over—the parry sits up inside the box, and a red shirt charges in to smash home the rebound from point-blank range. In a flash of pure instinct and bravery, the keeper scrambles off the turf, spreads his body, and sticks out his trailing left leg to pull off a magnificent double save, deflecting the second effort safely away from goal. The second half of the clip replays the incredible heroics in glorious slow motion, showcasing the athleticism, rapid recovery, and sheer determination that kept his side level.",
+    "firstDraft": "0.3s  Low drive whipped in... brilliant first save!\n2.3s  Follow-up poked toward goal—and denied again, what a double stop!\n5.2s  Pure elastic acrobatics on the slow-motion replay.\n7.8s  He slammed the shutters down with interest!",
+    "goals": [],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 4,
+        "audible": 2,
+        "omitted": [
+          "Follow-up poked toward goal—and denied again, what a double stop!",
+          "He slammed the shutters down with interest!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 8046,
+      "geminiOutputTokens": 2217,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 250,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0143,
+      "elevenLabsUsd": 0.02
+    }
+  },
+  "keeper-save-bold-elliot": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/keeper-save-bold-elliot/keeper-save-bold-elliot-final.mp4",
+    "commentary": [
+      "0.3s  Driven low—smart save down to his right!",
+      "2.4s  Follow-up point blank—how has he stopped that?!",
+      "5.0s  Have a look at the replay. Pure defiance.",
+      "7.7s  Parried the first, kicked away the second. Outstanding goalkeeping."
+    ],
+    "notes": "Viewed from directly behind the goal, the opposition in red and black mount an attack against the white defence. A low drive comes fizzing in towards the bottom right corner around two seconds in, forcing the goalkeeper in neon green to dive sharply across his line and push the ball away. The danger isn't over as a red shirt bursts in looking for an easy tap-in on the rebound, but the keeper scrambles across and produces a magnificent split-save with his trailing right leg to deflect the point-blank follow-up away to safety. From five seconds onwards, an immediate replay showcases the sheer athleticism and rapid reflexes of the sensational double stop.",
+    "firstDraft": "0.3s  Driven low—smart save down to his right!\n2.4s  Follow-up point blank—how has he stopped that?!\n5.0s  Have a look at the replay. Pure defiance.\n7.7s  Parried the first, kicked away the second. Outstanding goalkeeping.",
+    "goals": [],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 3.01,
+        "planned": 4,
+        "audible": 3,
+        "omitted": [
+          "Parried the first, kicked away the second. Outstanding goalkeeping."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 7985,
+      "geminiOutputTokens": 2376,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 234,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0149,
+      "elevenLabsUsd": 0.0187
+    }
+  },
+  "keeper-save-spanish-diego": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/keeper-save-spanish-diego/keeper-save-spanish-diego-final.mp4",
+    "commentary": [
+      "0.3s  ¡Se perfila, mete el latigazo con peligro!",
+      "2.2s  ¡Enorme abajo! ¡Y en el rebote hace un milagro absoluto!",
+      "5.4s  ¡Qué doble parada celestial!",
+      "7.6s  ¡Un coloso indestructible custodiando esa portería!"
+    ],
+    "notes": "Viewed from directly behind the goalkeeper in a vibrant neon-green kit, an attack unfolds as the opposition in red shirts work the ball inside the penalty area. At 00:01, a red attacker unleashes a venomous, low driving shot aimed toward the keeper's bottom-right corner. The goalkeeper reacts with lightning speed, throwing himself low to his right to make a sharp diving parry at 00:02. The rebound spills directly into the path of an oncoming red striker who looks certain to bury the follow-up from close range. Miraculously, the keeper scrambles up in a split second, spreads himself wide in full split, and produces an astonishing point-blank reaction block with his outstretched right leg at 00:03 to deny what looked like an inevitable goal. The ball deflects away to safety before the clip switches into a dramatic slow-motion replay showcasing the sheer athleticism and courage of the double save.",
+    "firstDraft": "0.3s  ¡Se perfila, mete el latigazo con peligro!\n2.2s  ¡Enorme abajo! ¡Y en el rebote hace un milagro absoluto!\n5.4s  ¡Qué doble parada celestial!\n7.6s  ¡Un coloso indestructible custodiando esa portería!",
+    "goals": [],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 4,
+        "audible": 3,
+        "omitted": [
+          "¡Un coloso indestructible custodiando esa portería!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 8058,
+      "geminiOutputTokens": 2115,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 216,
+      "claudeUsd": 0,
+      "geminiUsd": 0.014,
+      "elevenLabsUsd": 0.0173
+    }
+  },
+  "owner-upload-classic-daniel": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/owner-upload-classic-daniel/owner-upload-classic-daniel-final.mp4",
+    "commentary": [
+      "0.3s  He rounds the keeper with supreme composure,",
+      "2.8s  and rolls it home! Goal!",
+      "5.4s  Cool as you like, and he sets off for the supporters,",
+      "8.6s  straight into their loving embrace!"
+    ],
+    "notes": "A forward in white (#5) chases a loose ball into the right side of the penalty area, cleverly rounding the sliding pink-shirted goalkeeper with composure. With an open goal beckoning, he slots a low finish into the net from a tight angle, just evading the desperate slide of a retreating yellow defender at the back post. Wheel away in delight, blowing kisses to the crowd, the goalscorer sprints towards the home stands, chased down by his ecstatic teammates before leaping up onto the perimeter fencing to celebrate with the roaring supporters.",
+    "firstDraft": "0.3s  He rounds the keeper with supreme composure,\n2.8s  and rolls it home! Goal!\n5.4s  Cool as you like, and he sets off for the supporters,\n8.6s  straight into their loving embrace!",
+    "goals": [
+      3.4
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 4,
+        "audible": 3,
+        "omitted": [
+          "He rounds the keeper with supreme composure,"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 1,
+              "kind": "goal",
+              "anchorSeconds": 3.4,
+              "placed": true,
+              "trackStartSeconds": 1.884,
+              "durationSeconds": 2.690612,
+              "speechAtSeconds": 2.02,
+              "speechOffsetSeconds": -1.38,
+              "goalWordAtSeconds": 3.5,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 8999,
+      "geminiOutputTokens": 1428,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 230,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0121,
+      "elevenLabsUsd": 0.0184
+    }
+  },
+  "owner-upload-big-moment-max": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/owner-upload-big-moment-max/owner-upload-big-moment-max-final.mp4",
+    "commentary": [
+      "0.3s  He rounds the keeper with sublime touch,",
+      "2.8s  and rolls it home! GOAL! Pure, ice-cool perfection!",
+      "6.8s  The team delivers, and he leaps into the arms of the adoring crowd!"
+    ],
+    "notes": "A forward wearing white number 5 surges into the penalty area from the left edge of the box. As the goalkeeper in pink rushes out and slides across the turf to smother the danger, the attacker deftly sidesteps him with composure, rounding the keeper entirely. With the angle narrowing and a yellow-shirted defender racing across to cover the goal line, number 5 calmly slots a low right-footed finish inside the near post, beating the defender's sliding lunge. The ball ripples the net, and the goalscorer turns on the afterburners, screaming in ecstasy and blowing kisses to the supporters as his teammates rush to join him. He sprints across the pitch straight to the spectator fence, leaping onto the railings to share the unforgettable moment with the roaring fans.",
+    "firstDraft": "0.3s  He rounds the keeper with sublime touch,\n2.8s  and rolls it home! GOAL! Pure, ice-cool perfection!\n6.8s  The team delivers, and he leaps into the arms of the adoring crowd!",
+    "goals": [
+      3.2
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.19,
+        "planned": 3,
+        "audible": 2,
+        "omitted": [
+          "He rounds the keeper with sublime touch,"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 1,
+              "kind": "goal",
+              "anchorSeconds": 3.2,
+              "placed": true,
+              "trackStartSeconds": 1.6470000000000002,
+              "durationSeconds": 5.250612,
+              "speechAtSeconds": 1.8510000000000002,
+              "speechOffsetSeconds": -1.349,
+              "goalWordAtSeconds": 3.3000000000000003,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 9053,
+      "geminiOutputTokens": 2258,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 247,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0153,
+      "elevenLabsUsd": 0.0198
+    }
+  },
+  "owner-upload-playful-toby": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/owner-upload-playful-toby/owner-upload-playful-toby-final.mp4",
+    "commentary": [
+      "0.3s  Slips past the keeper like he's not even there!",
+      "2.7s  Tucks it in, gorgeous!",
+      "5.4s  And off he goes to say hello to the faithful!",
+      "8.7s  Up the fence, drink it in!"
+    ],
+    "notes": "A quick counter-attack sees the number 5 in white race onto a through ball into the penalty area. As the goalkeeper in pink rushes out and slides across the turf to smother, the attacker shows wonderful composure, shifting the ball deftly around him. From a narrowing angle on the right of the six-yard box, he rolls a precise finish towards the open net. A yellow defender sprints back in a desperate scramble to clear, but can only watch as the ball ripples into the net. The goalscorer turns away in triumph, wheeling away towards the sideline with teammates in pursuit before leaping joyously onto the pitchside fence to celebrate directly with the jubilant supporters in the stands.",
+    "firstDraft": "0.3s  Slips past the keeper like he's not even there!\n2.7s  Tucks it in, gorgeous!\n5.4s  And off he goes to say hello to the faithful!\n8.7s  Up the fence, drink it in!",
+    "goals": [
+      3.5
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 4,
+        "audible": 4,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 1,
+              "kind": "goal",
+              "anchorSeconds": 3.5,
+              "placed": true,
+              "trackStartSeconds": 2.72,
+              "durationSeconds": 2.037551,
+              "speechAtSeconds": 2.7920000000000003,
+              "speechOffsetSeconds": -0.708,
+              "goalWordAtSeconds": 3.6,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 9032,
+      "geminiOutputTokens": 1940,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 217,
+      "claudeUsd": 0,
+      "geminiUsd": 0.014,
+      "elevenLabsUsd": 0.0174
+    }
+  },
+  "owner-upload-bold-elliot": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/owner-upload-bold-elliot/owner-upload-bold-elliot-final.mp4",
+    "commentary": [
+      "0.3s  Rounds the keeper, ice-cold touch—",
+      "2.5s  tucks it in, GOAL!",
+      "5.0s  Off he goes, straight for the terrace!",
+      "8.0s  Up on the railings! What a moment for this team!"
+    ],
+    "notes": "Attacking down the right channel into the penalty box, the number 5 in white shows razor-sharp composure, taking a clever touch to sidestep the sliding goalkeeper who commits himself early. With the angle narrowing and a yellow-shirted defender desperately sliding in to cover the goalmouth, number 5 maintains his balance and coolly prods the ball past him into the back of the net. As the net ripples, he peels away in sheer ecstasy, sprinting towards the stands with his teammates in hot pursuit, before leaping onto the perimeter fence to celebrate directly with the jubilant supporters.",
+    "firstDraft": "0.3s  Rounds the keeper, ice-cold touch—\n2.5s  tucks it in, GOAL!\n5.0s  Off he goes, straight for the terrace!\n8.0s  Up on the railings! What a moment for this team!",
+    "goals": [
+      3.4
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 3.01,
+        "planned": 4,
+        "audible": 3,
+        "omitted": [
+          "Rounds the keeper, ice-cold touch—"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 1,
+              "kind": "goal",
+              "anchorSeconds": 3.4,
+              "placed": true,
+              "trackStartSeconds": 2.3529999999999998,
+              "durationSeconds": 2.507755,
+              "speechAtSeconds": 2.425,
+              "speechOffsetSeconds": -0.975,
+              "goalWordAtSeconds": 3.5,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 9011,
+      "geminiOutputTokens": 2285,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 203,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0153,
+      "elevenLabsUsd": 0.0162
+    }
+  },
+  "owner-upload-spanish-diego": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/owner-upload-spanish-diego/owner-upload-spanish-diego-final.mp4",
+    "commentary": [
+      "0.3s  ¡Deja al arquero en el camino!",
+      "3.2s  ¡Goooool! ¡La manda a guardar!",
+      "6.0s  ¡Una carrera de pura euforia!",
+      "8.7s  ¡A la valla con su gente, delirio total!"
+    ],
+    "notes": "The clip opens with the white-and-blue-striped side attacking into the box. Their number 5 rounds the onrushing goalkeeper in pink, who commits himself to ground and slides past. Maintaining his composure at a tightening angle, number 5 slides the ball into the open goal at 00:03.6 just ahead of a desperate lunging challenge from a tracking defender in yellow. He picks himself up off the turf and immediately sprints towards the sideline, blowing kisses and screaming in celebration as teammates in white trail him. By 00:08 he reaches the perimeter fencing, leaping up onto the railings right in front of the ecstatic traveling fans packed into the stand, embraced by arriving teammates in sheer jubilation.",
+    "firstDraft": "0.3s  ¡Deja al arquero en el camino!\n3.2s  ¡Goooool! ¡La manda a guardar!\n6.0s  ¡Una carrera de pura euforia!\n8.7s  ¡A la valla con su gente, delirio total!",
+    "goals": [
+      3.6
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 4,
+        "audible": 4,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 1,
+              "kind": "goal",
+              "anchorSeconds": 3.6,
+              "placed": true,
+              "trackStartSeconds": 3.508,
+              "durationSeconds": 2.586122,
+              "speechAtSeconds": 3.7,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 3.7,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 9051,
+      "geminiOutputTokens": 2940,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 206,
+      "claudeUsd": 0,
+      "geminiUsd": 0.0178,
+      "elevenLabsUsd": 0.0165
+    }
+  }
+}

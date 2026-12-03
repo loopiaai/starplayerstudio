@@ -1,0 +1,61 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The whole team in dark blue kits, conducting an exquisite multi-pass team move from defence through to the finish.",
+      "confidence": 0.95
+    },
+    "notes": "A fantastic team passing move from an Under-11 side in dark blue kits against opponents in orange. The move begins with a throw-in on the right touchline taken into midfield, where the defender calmly knocks it inside. An orange midfielder presses, but the blue player works a sharp pass forward. A succession of crisp, one-touch and two-touch passes unpicks the orange team across the midfield. The ball is worked out to the left flank, where the winger receives it under tight marking, executes a quick turn and beats his man along the touchline with clever dribbling. Cutting inside toward the penalty area, he slides a pinpoint pass into the box to find his teammate running across the face of goal. The forward takes it in his stride and finishes coolly past the goalkeeper into the corner of the net, sparking joyous celebrations with his teammates by the corner flag."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      17.4
+    ],
+    "overruled": [],
+    "lines": "0.3s  Comienza la orquesta blanca desde el fondo,\n4.5s  un toque, dos toques, limpian la presión con pura categoría.\n9.2s  Abren la cancha, encara por banda izquierda, ¡qué quiebre celestial!\n14.2s  Mete la diagonal venenosa al corazón del área, llega el remate...\n17.1s  ¡GOLAZO!\n18.5s  ¡Fútbol total! ¡Una obra de arte colectiva inolvidable!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +0.14s, peak -3.7 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +0.14s, peak -2.8 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 1.5,
+    "planned": 6,
+    "audible": 5,
+    "omitted": [
+      "¡Fútbol total! ¡Una obra de arte colectiva inolvidable!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 17.4,
+          "placed": true,
+          "trackStartSeconds": 17.364,
+          "durationSeconds": 2.690612,
+          "speechAtSeconds": 17.5,
+          "speechOffsetSeconds": 0.1,
+          "goalWordAtSeconds": 17.5,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

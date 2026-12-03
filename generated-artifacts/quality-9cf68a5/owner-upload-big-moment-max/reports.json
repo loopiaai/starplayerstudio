@@ -1,0 +1,61 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Wearing the white jersey with number 5 on his back, bearded, he rounds the keeper, finishes neatly into the net, and leaps onto the fence in celebration.",
+      "confidence": 0.95
+    },
+    "notes": "A forward wearing white number 5 surges into the penalty area from the left edge of the box. As the goalkeeper in pink rushes out and slides across the turf to smother the danger, the attacker deftly sidesteps him with composure, rounding the keeper entirely. With the angle narrowing and a yellow-shirted defender racing across to cover the goal line, number 5 calmly slots a low right-footed finish inside the near post, beating the defender's sliding lunge. The ball ripples the net, and the goalscorer turns on the afterburners, screaming in ecstasy and blowing kisses to the supporters as his teammates rush to join him. He sprints across the pitch straight to the spectator fence, leaping onto the railings to share the unforgettable moment with the roaring fans."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      3.2
+    ],
+    "overruled": [],
+    "lines": "0.3s  He rounds the keeper with sublime touch,\n2.8s  and rolls it home! GOAL! Pure, ice-cool perfection!\n6.8s  The team delivers, and he leaps into the arms of the adoring crowd!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.81s, peak -1.9 dB",
+      "take 2: goal word heard, fits, goal word at +1.65s, peak -1.0 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.19,
+    "planned": 3,
+    "audible": 2,
+    "omitted": [
+      "He rounds the keeper with sublime touch,"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 1,
+          "kind": "goal",
+          "anchorSeconds": 3.2,
+          "placed": true,
+          "trackStartSeconds": 1.6470000000000002,
+          "durationSeconds": 5.250612,
+          "speechAtSeconds": 1.8510000000000002,
+          "speechOffsetSeconds": -1.349,
+          "goalWordAtSeconds": 3.3000000000000003,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

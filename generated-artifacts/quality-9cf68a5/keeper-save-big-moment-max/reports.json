@@ -1,0 +1,36 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The goalkeeper wearing a bright neon-green jersey and shorts with number 1 on his back and white gloves.",
+      "confidence": 0.98
+    },
+    "notes": "From a camera positioned right behind the penalty spot looking out from the goalmouth, we see the goalkeeper in a vibrant neon-green kit with number 1 on his back, set in his ready stance. At 00:01.8, an attacker in red unleashes a sharp low drive from around twenty yards out towards the right bottom corner. The goalkeeper reacts swiftly, diving down low to his right at 00:02.2 to push the ball away. However, the parry spills into the path of an oncoming red attacker who charges in to pounce on the loose ball. Just as the forward arrives at point-blank range at 00:03.2 to blast in the rebound, the goalkeeper phenomenally scrambles across and throws out his right leg in a dramatic full-split reaction block at 00:03.4, diverting the follow-up away to safety. From 00:05.0 onwards, the clip replays this sensational double save, highlighting the keeper's agility on the initial dive and his jaw-dropping split-save recovery to deny a certain goal."
+  },
+  {
+    "stage": "commentate",
+    "goals": [],
+    "overruled": [],
+    "lines": "0.3s  Driven low, parried away into danger—\n2.7s  Here's the rebound—OH, SENSATIONAL! What an astonishing reflex!\n6.3s  Look at that recovery! Throws out a leg and defies belief!"
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.19,
+    "planned": 3,
+    "audible": 2,
+    "omitted": [
+      "Look at that recovery! Throws out a leg and defies belief!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  }
+]

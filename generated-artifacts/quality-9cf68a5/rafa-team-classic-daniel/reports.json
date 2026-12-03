@@ -1,0 +1,155 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The entire attacking team in navy blue/red kits working in unison, culminating with the finisher on the far post.",
+      "confidence": 0.95
+    },
+    "notes": "The clip shows an incredible U11 team passing sequence in a grass field youth match, played out from defense to an emphatic goal. Starting in their defensive third, the blue-and-red kit team plays out calmly from the goalkeeper area under pressure, executing sharp one-touch and two-touch passing along the sideline to bypass orange defenders. A sweeping diagonal pass moves the ball into midfield, where quick combination play unlocks the right flank. A perfectly weighted through ball sends an attacker into the penalty area, who delivers a low squared pass across the face of goal, met first-time by the incoming forward on the left post and slotted cleanly into the bottom corner. The players erupt into joyful celebration near the corner."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      17.6
+    ],
+    "overruled": [],
+    "lines": "0.3s  Composed at the back, sliding it neatly into stride.\n5.1s  Out wide now, lovely exchange on the touchline.\n9.2s  One-touch football of the highest order, sliced right through midfield!\n13.5s  Driving toward the byline, squared across the box—\n17.2s  GOAL! Swept home to crown a breathtaking team move!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +0.28s, peak -0.4 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +0.21s, peak -0.9 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 5,
+    "audible": 0,
+    "omitted": [
+      "Composed at the back, sliding it neatly into stride.",
+      "Out wide now, lovely exchange on the touchline.",
+      "One-touch football of the highest order, sliced right through midfield!",
+      "Driving toward the byline, squared across the box—",
+      "GOAL! Swept home to crown a breathtaking team move!"
+    ],
+    "silent": [],
+    "problems": [
+      "The essential calls could not be placed on their moments (did not fit)."
+    ],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 17.6,
+          "placed": false,
+          "trackStartSeconds": null,
+          "durationSeconds": null,
+          "speechAtSeconds": null,
+          "speechOffsetSeconds": null,
+          "goalWordAtSeconds": null,
+          "goalWordOffsetSeconds": null
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 2,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +0.28s, peak -0.4 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +0.28s, peak -0.3 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 2,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 5,
+    "audible": 0,
+    "omitted": [
+      "Composed at the back, sliding it neatly into stride.",
+      "Out wide now, lovely exchange on the touchline.",
+      "One-touch football, sliced straight through midfield!",
+      "Driving toward the byline, squared across the box—",
+      "GOAL! Swept home in sublime team fashion!"
+    ],
+    "silent": [],
+    "problems": [
+      "The essential calls could not be placed on their moments (did not fit)."
+    ],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 17.6,
+          "placed": false,
+          "trackStartSeconds": null,
+          "durationSeconds": null,
+          "speechAtSeconds": null,
+          "speechOffsetSeconds": null,
+          "goalWordAtSeconds": null,
+          "goalWordOffsetSeconds": null
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 3,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +0.21s, peak -0.8 dB",
+      "take 2: goal word heard, fits, goal word at +0.28s, peak -0.6 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 3,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 5,
+    "audible": 5,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 17.6,
+          "placed": true,
+          "trackStartSeconds": 17.487000000000002,
+          "durationSeconds": 3.160816,
+          "speechAtSeconds": 17.700000000000003,
+          "speechOffsetSeconds": 0.1,
+          "goalWordAtSeconds": 17.700000000000003,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

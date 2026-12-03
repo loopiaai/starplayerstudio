@@ -1,0 +1,59 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Wearing the white kit with number 5 on the back, he rounds the goalkeeper, scores the goal, and leaps onto the fence celebrating with the crowd.",
+      "confidence": 0.95
+    },
+    "notes": "The clip opens with the white-and-blue-striped side attacking into the box. Their number 5 rounds the onrushing goalkeeper in pink, who commits himself to ground and slides past. Maintaining his composure at a tightening angle, number 5 slides the ball into the open goal at 00:03.6 just ahead of a desperate lunging challenge from a tracking defender in yellow. He picks himself up off the turf and immediately sprints towards the sideline, blowing kisses and screaming in celebration as teammates in white trail him. By 00:08 he reaches the perimeter fencing, leaping up onto the railings right in front of the ecstatic traveling fans packed into the stand, embraced by arriving teammates in sheer jubilation."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      3.6
+    ],
+    "overruled": [],
+    "lines": "0.3s  ¡Deja al arquero en el camino!\n3.2s  ¡Goooool! ¡La manda a guardar!\n6.0s  ¡Una carrera de pura euforia!\n8.7s  ¡A la valla con su gente, delirio total!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +0.14s, peak -2.6 dB",
+      "take 2: goal word heard, fits, goal word at +0.19s, peak -2.7 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 1.5,
+    "planned": 4,
+    "audible": 4,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 1,
+          "kind": "goal",
+          "anchorSeconds": 3.6,
+          "placed": true,
+          "trackStartSeconds": 3.508,
+          "durationSeconds": 2.586122,
+          "speechAtSeconds": 3.7,
+          "speechOffsetSeconds": 0.1,
+          "goalWordAtSeconds": 3.7,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

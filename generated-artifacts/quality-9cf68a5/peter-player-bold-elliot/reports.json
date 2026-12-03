@@ -1,0 +1,62 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Peter is the forward wearing a grey shirt and black shorts who chases down the ball, charges on goal, and scores.",
+      "confidence": 0.95
+    },
+    "notes": "On an artificial turf pitch, a defense-splitting through ball sends Peter, wearing a grey shirt and black shorts, racing clear into the attacking half. Chased by two defenders in light blue and white stripes, Peter drives decisively into the penalty area with the ball at his feet. As the goalkeeper in neon green advances off his line to narrow the angle, Peter remains utterly composed and side-foots a clinical low finish across him. The ball ripples into the back of the net at 00:06.8. The goalkeeper drops to the turf in disappointment while Peter calmly jogs back toward the halfway line with understated confidence."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      6.8
+    ],
+    "overruled": [],
+    "lines": "0.6s  Straight through the heart of them! Peter is clean away!\n3.4s  Bears down on the penalty area, goalkeeper rushes off his line...\n6.0s  Sides-foots it across him—GOAL! Absolutely ruthless!\n8.8s  No fuss, no panic. Just picks his spot and strolls away.\n11.8s  Keeper's flat on his back wondering what hit him. Ice-cold from Peter."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +1.60s, peak -1.5 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +1.76s, peak -2.6 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 3.01,
+    "planned": 5,
+    "audible": 3,
+    "omitted": [
+      "Bears down on the penalty area, goalkeeper rushes off his line...",
+      "Keeper's flat on his back wondering what hit him. Ice-cold from Peter."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 2,
+          "kind": "goal",
+          "anchorSeconds": 6.8,
+          "placed": true,
+          "trackStartSeconds": 5.299999999999999,
+          "durationSeconds": 4.284082,
+          "speechAtSeconds": 5.449999999999999,
+          "speechOffsetSeconds": -1.35,
+          "goalWordAtSeconds": 6.899999999999999,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  }
+]

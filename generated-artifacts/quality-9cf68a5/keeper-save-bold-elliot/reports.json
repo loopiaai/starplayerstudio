@@ -1,0 +1,36 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The goalkeeper wearing a neon green shirt with number 1 on his back, who is the central figure in front of the camera.",
+      "confidence": 0.95
+    },
+    "notes": "Viewed from directly behind the goal, the opposition in red and black mount an attack against the white defence. A low drive comes fizzing in towards the bottom right corner around two seconds in, forcing the goalkeeper in neon green to dive sharply across his line and push the ball away. The danger isn't over as a red shirt bursts in looking for an easy tap-in on the rebound, but the keeper scrambles across and produces a magnificent split-save with his trailing right leg to deflect the point-blank follow-up away to safety. From five seconds onwards, an immediate replay showcases the sheer athleticism and rapid reflexes of the sensational double stop."
+  },
+  {
+    "stage": "commentate",
+    "goals": [],
+    "overruled": [],
+    "lines": "0.3s  Driven low—smart save down to his right!\n2.4s  Follow-up point blank—how has he stopped that?!\n5.0s  Have a look at the replay. Pure defiance.\n7.7s  Parried the first, kicked away the second. Outstanding goalkeeping."
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 3.01,
+    "planned": 4,
+    "audible": 3,
+    "omitted": [
+      "Parried the first, kicked away the second. Outstanding goalkeeping."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  }
+]
