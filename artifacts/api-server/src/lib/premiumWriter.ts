@@ -164,8 +164,8 @@ export function checkScript(
     issues.push(`The star's moment (${starMoment.kind} at ${starMoment.atSeconds.toFixed(2)}s) must be called with a line starting between ${(starMoment.atSeconds - 0.5).toFixed(2)}s and ${(starMoment.atSeconds + 1.2).toFixed(2)}s.`);
   }
   if (starMoment && timeline.focusMode === "player" && timeline.starName && timeline.starConfidence >= 0.6 &&
-    !lineAt(starMoment.atSeconds, 0.5, 3).some(l => mentionsName(l.text, timeline.starName!))) {
-    issues.push(`Say ${JSON.stringify(timeline.starName)} at their moment (${starMoment.atSeconds.toFixed(2)}s), within three seconds of it.`);
+    !lineAt(starMoment.atSeconds, 3, 3).some(l => mentionsName(l.text, timeline.starName!))) {
+    issues.push(`Say ${JSON.stringify(timeline.starName)} around their moment (${starMoment.atSeconds.toFixed(2)}s), within three seconds either side of it.`);
   }
   for (const name of [timeline.starName, timeline.teamName]) {
     if (name?.trim() && !lines.some(l => mentionsName(l.text, name))) issues.push(`The name ${JSON.stringify(name)} must be spoken.`);

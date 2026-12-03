@@ -68,6 +68,8 @@ export const GOAL_CONFIRMED = 0.85;
 /** Below this, Gemini's "goal" is not a goal. In between: one focused second look. */
 export const GOAL_POSSIBLE = 0.5;
 export const STAR_CONFIDENCE = 0.6;
+/** A star moment this close before a goal is called together with it. */
+export const STAR_GOAL_MERGE_SECONDS = 2;
 
 export function seePrompt({
   durationSeconds, focusMode, playerName, teamName, playerRole, playerCue, focusNote,
@@ -117,8 +119,16 @@ export function finalizeTimeline(base: Omit<SharedTimeline, "goalIds" | "starMom
     ? pick(moments.filter(m => m.starInvolved && m.kind !== "celebration")) ??
       pick(moments.filter(m => m.kind !== "celebration"))
     : pick(moments.filter(m => m.kind !== "celebration"));
-  if (climax) climax.required = true;
-  return { ...base, moments, goalIds: goals.map(g => g.id), starMomentId: climax?.id ?? null };
+  // The star's moment and a goal moments apart are ONE moment (the shot that
+  // goes in, the pass finished first time): a commentator calls them in one
+  // breath, so the goal call carries the star's moment. Two separate locked
+  // lines a second apart can't both land, whatever the voice.
+  const merged = climax && climax.kind !== "goal"
+    ? goals.find(g => g.atSeconds - climax.atSeconds >= -1 && g.atSeconds - climax.atSeconds <= STAR_GOAL_MERGE_SECONDS)
+    : undefined;
+  const star = merged ?? climax;
+  if (star) star.required = true;
+  return { ...base, moments, goalIds: goals.map(g => g.id), starMomentId: star?.id ?? null };
 }
 
 /** Gemini's response becomes the timeline. Unsure goals are flagged for one second look. */

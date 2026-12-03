@@ -553,3 +553,21 @@ test("two commentators: both pass, Gemini judges blind twice with the order swap
   assert.match(fallback[0].spokenText, /^Gemini/);
   assert.equal(judgeVotes.length, 0);
 });
+
+test("reference failures: a shot and a goal under a second apart are one moment; a name near the moment counts", () => {
+  // Classic/Daniel: shot 5.8s, goal 6.6s, both locked before → impossible for any voice.
+  const close = timelineFor([moment(0.8, "dribble", { starInvolved: true }), moment(5.8, "shot", { starInvolved: true, importance: 3 }), moment(6.6, "goal", { starInvolved: true })],
+    { playerName: "Peter", duration: 12 }).timeline;
+  const goal = close.moments.find(m => m.kind === "goal");
+  assert.equal(close.starMomentId, goal.id, "the goal carries the star's moment");
+  assert.equal(close.moments.filter(m => m.required).length, 1, "one locked moment, not two");
+  const script = { lines: [line(0.8, "Peter strides into space for Rangers"), { ...line(6.6, "GOAL! Peter!", "peak") }], crowd: [] };
+  assert.deepEqual(checkScript(script, close, 12, "en"), []);
+  // Far apart (through ball at 1.5s, goal at 9s): still two moments.
+  const apart = timelineFor([moment(1.5, "through_ball", { starInvolved: true, importance: 3 }), moment(9, "goal")], { playerName: "Peter", duration: 12 }).timeline;
+  assert.equal(apart.moments.filter(m => m.required).length, 2);
+  // Playful/Gemini: "Peter" 1.6 s before the star's moment is fine.
+  const star = timelineFor([moment(6.2, "shot", { starInvolved: true, importance: 3 })], { playerName: "Peter", duration: 12 }).timeline;
+  const named = { lines: [line(0.3, "Rangers on the move"), line(4.6, "Here's Peter"), line(6.2, "and he shoots, what a strike for Rangers")], crowd: [] };
+  assert.equal(checkScript(named, star, 12, "en").filter(i => /Peter/.test(i)).length, 0);
+});
