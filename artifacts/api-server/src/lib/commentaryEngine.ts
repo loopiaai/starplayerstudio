@@ -12,7 +12,7 @@
  */
 import type { CommentaryPersonality, CommentarySegment, SportEvent } from "@workspace/db";
 import { z } from "zod/v4";
-import { commentateBrief, judgeBrief, type TeamSheetInput } from "./commentaryBriefs";
+import { commentateBrief, judgeBrief, watchBrief, type TeamSheetInput } from "./commentaryBriefs";
 import type { CommentaryLanguage } from "./commentaryLanguage";
 import { goalCry } from "./goalPerformance";
 import { logger } from "./logger";
@@ -210,6 +210,12 @@ export function partnerEnabled(env = process.env): boolean {
 export async function commentate(input: EngineInput): Promise<{ events: SportEvent[]; segments: CommentarySegment[] }> {
   const sheet = sheetOf(input);
   const video = await watchableCopy(input.videoPath, input.workDir);
+  // The description for Claude comes from the signed-off watching brief (no
+  // persona), in parallel with the commentary: the persona never colours it.
+  const describing = partnerEnabled()
+    ? askGemini(watchBrief(sheet), video, WATCH_FPS.see, "describe")
+      .then(raw => text((raw as Record<string, unknown> | null)?.telling, 12000)).catch(() => "")
+    : Promise.resolve("");
   let reply = readReply(await askGemini(commentateBrief(sheet), video, WATCH_FPS.see, "commentate"), input.durationSeconds);
   if (!reply.isFootball) throw new Error("NOT_FOOTBALL");
   if (!reply.lines.length) {
@@ -229,6 +235,8 @@ export async function commentate(input: EngineInput): Promise<{ events: SportEve
     if (fixed.lines.length) reply = { ...reply, lines: fixed.lines, crowd: fixed.crowd };
   }
   input.onReport?.({ stage: "commentate", author: "gemini", goals: kept, overruled, star: reply.star, lines: asText(reply.lines) });
+  reply = { ...reply, description: await describing };
+  input.onReport?.({ stage: "describe", description: reply.description });
 
   let author: "gemini" | "claude" = "gemini";
   let lines = reply.lines;

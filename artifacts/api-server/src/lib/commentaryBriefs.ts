@@ -153,9 +153,9 @@ export function judgeBrief(input: TeamSheetInput & { a: string; b: string }): st
 
 /**
  * THE ENGINE BRIEF: Gemini watches and commentates in one step, with the clip
- * in front of it (the signed-off briefs merged), then describes the clip for
- * its broadcast partner. Claude, the partner, gets the same brief from that
- * description. Only the return format is technical.
+ * in front of it (the signed-off briefs merged). Claude, the partner, gets the
+ * same brief with the description Gemini writes separately from the
+ * signed-off watching brief (no persona). Only the return format is technical.
  */
 export function commentateBrief(input: TeamSheetInput, partner?: { description: string }): string {
   const whose = input.focusMode === "player" && input.playerName ? input.playerName : input.teamName || "the team";
@@ -179,19 +179,18 @@ export function commentateBrief(input: TeamSheetInput, partner?: { description: 
     `YOUR CLIP: ${input.durationSeconds.toFixed(1)} seconds. Your voice speaks about ${voicePace(input.voiceId, input.language)} words a second, and its goal cry lasts about ${goalCrySeconds(input.voiceId)} seconds. Fill the clip from the first second to the last, landing each moment as it happens. You know your pace, so write exactly the words that fit.`,
     "",
     "It's yours. Make it unforgettable.",
-    ...(watching ? ["", "YOUR PARTNER: then describe what happens, second by second, so vividly and precisely that your partner, who hasn't seen it, can picture every moment and commentate on it as if they had."] : []),
     "",
     "RETURN FORMAT (technical):",
     FORMAT_SAFETY,
     "Reply in JSON only:",
     watching
-      ? `{"isFootball":true,"star":{"found":true,"howRecognised":"...","confidence":0.0},"goals":[{"atSeconds":0.0,"confidence":0.0}],"lines":[{"startSeconds":0.3,"text":"...","energy":"calm|building|peak","voice":[],"goalWord":null}],"crowd":[{"atSeconds":0.0,"kind":"swell|ooh|roar|applause"}],"description":"..."}`
+      ? `{"isFootball":true,"star":{"found":true,"howRecognised":"...","confidence":0.0},"goals":[{"atSeconds":0.0,"confidence":0.0}],"lines":[{"startSeconds":0.3,"text":"...","energy":"calm|building|peak","voice":[],"goalWord":null}],"crowd":[{"atSeconds":0.0,"kind":"swell|ooh|roar|applause"}]}`
       : `{"lines":[{"startSeconds":0.3,"text":"...","energy":"calm|building|peak","voice":[],"goalWord":null}],"crowd":[{"atSeconds":0.0,"kind":"swell|ooh|roar|applause"}]}`,
     [
       watching ? `"goals": every goal, with the exact second the ball crosses the line (empty if none).` : "",
       `"goalWord": on the line that calls a goal, the exact word of the goal cry as written in that line; otherwise null.`,
       `"voice" may direct a line's delivery (up to two of: whispers, curious, excited, shouts, laughs, sighs, mischievously); "crowd" may direct the stadium.`,
-      watching ? `"description" is for your partner. isFootball false only if this is not football at all.` : "",
+      watching ? "isFootball false only if this is not football at all." : "",
     ].filter(Boolean).join(" "),
   ].join("\n");
 }

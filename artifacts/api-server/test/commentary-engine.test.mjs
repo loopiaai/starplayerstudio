@@ -13,7 +13,15 @@ await mkdir(path.resolve(import.meta.dirname, "../.data"), { recursive: true });
 const temp = await mkdtemp(path.resolve(import.meta.dirname, "../.data/engine-"));
 after(() => rm(temp, { recursive: true, force: true }));
 const stubs = {
-  "@workspace/integrations-gemini-ai": "export const ai = { models: { generateContent: (...a) => globalThis.__gemini(...a) } };",
+  // The persona-free description request is answered here; everything else goes to the test's stub.
+  "@workspace/integrations-gemini-ai": `export const ai = { models: { generateContent: (...a) => {
+    const prompt = a[0].contents[0].parts[1].text;
+    if (/so vividly and precisely that your partner/.test(prompt)) {
+      globalThis.__describePrompts = [...(globalThis.__describePrompts ?? []), prompt];
+      return { text: JSON.stringify({ telling: "1.5s: a low through ball along the ground to Peter. 6.8s: he finishes low into the corner." }) };
+    }
+    return globalThis.__gemini(...a);
+  } } };`,
   "@workspace/integrations-anthropic-ai": "export const anthropic = { messages: { create: (...a) => globalThis.__claude(...a) } };",
 };
 await build({
@@ -94,6 +102,8 @@ test("watch and commentate: one Gemini call; Claude's version is judged blind; t
   assert.match(segments.find(s => /must=/.test(s.delivery)).delivery, /goalword=GOOOAL/);
   assert.match(prompts[0], /WHAT WE ARE: Star Player Studio/);
   assert.match(prompts[0], /you've been given Playful/);
+  assert.doesNotMatch(prompts[0], /describe what happens/, "the commentary brief doesn't ask for the description");
+  assert.doesNotMatch(globalThis.__describePrompts.at(-1), /Persona|Playful|Language:|Voice:/, "the description never sees the persona");
   assert.equal(prompts.filter(p => /two commentaries of it/.test(p)).length, 2, "judged in both orders");
   assert.deepEqual(premium.goalTimesFromEvents(events), [6.8]);
   assert(events.some(e => e.kind === "telling" && /through ball/.test(e.description)));
