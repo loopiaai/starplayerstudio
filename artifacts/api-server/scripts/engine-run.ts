@@ -95,8 +95,15 @@ for (const clip of clips) {
   } catch (error) {
     Object.assign(entry, { status: "failed", error: error instanceof Error ? error.message : String(error) });
   }
-  entry.cost = cost(usage.filter(u => u.clip === clip.name));
+  const clipUsage = usage.filter(u => u.clip === clip.name);
+  entry.usage = clipUsage;
+  reports.push(...clipUsage.map(u => ({ stage: "usage", ...u })));
+  entry.cost = cost(clipUsage);
   await writeFile(path.join(dir, "reports.json"), JSON.stringify(reports, null, 2));
   await save();
+  const writerModels = clipUsage
+    .filter(u => u.provider === "gemini" && (u.purpose === "commentate" || u.purpose === "recommentate"))
+    .map(u => `${u.purpose}:${u.model}`);
+  console.log(`[engine-run] ${clip.name} ${String(entry.status)} writer=${writerModels.join(",") || "not-recorded"}`);
 }
 console.log(`Done: ${path.join(outRoot, "summary.json")}`);
