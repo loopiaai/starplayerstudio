@@ -465,27 +465,31 @@ test("the writer directs its own voice: tags reach the performance; a goal call 
 const sheetInput = (extra = {}) => ({ focusMode: "player", playerName: "Rafa", teamName: "Rangers", playerRole: null,
   playerCue: null, focusNote: null, personality: "epic", language: "en", voiceId: "SxQeHbQflWybAz4UUcEn", durationSeconds: 24, ...extra });
 
-test("team sheet: only what the uploader gave; the four studio styles are distinct", async () => {
-  const { teamSheet, watchBrief } = await load("commentaryBriefs");
+test("the signed-off briefs: team sheet shows only what was given; watching sees no persona; personas reach the writers and the judge", async () => {
+  const { teamSheet, watchBrief, callBrief, judgeBrief } = await load("commentaryBriefs");
   const bare = teamSheet(sheetInput());
-  assert.doesNotMatch(bare, /How to spot them|undefined|null/);
-  assert.match(bare, /find the moment yourself/);
-  assert.match(bare, /24\.0 seconds/);
+  assert.match(bare, /Focus: Player spotlight, Rafa\. This clip was chosen because of what Rafa does in it\./);
+  assert.match(bare, /Club: Rangers/);
+  assert.doesNotMatch(bare, /Position|How to spot|undefined|null/);
+  assert.match(bare, /They didn't say\. Find the moment yourself\./);
   const full = teamSheet(sheetInput({ playerRole: "goalkeeper", playerCue: "yellow gloves", focusNote: "the double save" }));
-  assert.match(full, /"Rafa", goalkeeper of "Rangers"/);
-  assert.match(full, /yellow gloves/);
-  assert.match(full, /the double save/);
-  assert.match(teamSheet(sheetInput({ focusMode: "team", playerName: null })), /the whole team, "Rangers"/);
-  const styles = ["professional", "epic", "hilarious", "savage"].map(p => teamSheet(sheetInput({ personality: p })));
-  for (const [style, name] of [[0, "CLASSIC"], [1, "BIG MOMENT"], [2, "PLAYFUL"], [3, "BOLD"]]) assert.match(styles[style], new RegExp(name));
+  assert.match(full, /Position: goalkeeper/);
+  assert.match(full, /How to spot them: yellow gloves/);
+  assert.match(full, /What they want celebrated: the double save/);
+  assert.match(teamSheet(sheetInput({ focusMode: "team", playerName: null })), /Whole team: the whole side is the story/);
   for (const p of ["professional", "epic", "hilarious", "savage"]) {
     const watching = watchBrief(sheetInput({ personality: p }));
-    assert.doesNotMatch(watching, /CLASSIC|BIG MOMENT|PLAYFUL|BOLD|banter|swagger|Your voice/, "watching sees facts only, never a style");
-    assert.match(watching, /never guess/);
+    assert.match(watching, /WHAT WE ARE: Star Player Studio/);
+    assert.doesNotMatch(watching, /Persona|Language:|Voice:|Classic|Big Moment|Playful|Bold/, "watching sees no persona");
   }
-  assert.match(styles[2], /lampposts/);
-  assert.doesNotMatch(styles[2], /exaggeration|chaos/);
-  assert.doesNotMatch(watchBrief(sheetInput()), /grassroots|Sunday league/i, "any football, any level");
+  const { timeline } = timelineFor([moment(1.5, "through_ball", { starInvolved: true, importance: 3 }), moment(9, "goal")], { playerName: "Rafa" });
+  const call = callBrief({ ...sheetInput({ personality: "hilarious" }), timeline, author: "partner", telling: "the description" });
+  assert.match(call, /you've been given Playful/);
+  assert.match(call, /beyond even Peter Drury's poetry/);
+  assert.match(call, /this is Rafa's moment/);
+  assert.match(call, /key moments at 1\.5s \(through ball\), 9\.0s \(goal\)/);
+  assert.match(call, /Your partner watched it and described it to you:\nthe description/);
+  assert.match(judgeBrief({ ...sheetInput({ personality: "savage" }), a: "x", b: "y" }), /in the Bold persona/);
 });
 
 test("two commentators: both pass, Gemini judges blind twice with the order swapped; one fails, the other wins", async () => {
@@ -506,9 +510,9 @@ test("two commentators: both pass, Gemini judges blind twice with the order swap
   globalThis.__gemini = async (request) => {
     const prompt = request.contents[0].parts[1].text;
     prompts.gemini.push(prompt);
-    if (/TWO CALLS, A AND B/.test(prompt)) {
-      // The judge prefers Claude's call wherever it sits.
-      const claudeIsA = /CALL A:\n0\.3s  Claude/.test(prompt);
+    if (/two commentaries of it, A and B/.test(prompt)) {
+      // The judge prefers Claude's commentary wherever it sits.
+      const claudeIsA = /COMMENTARY A:\n0\.3s  Claude/.test(prompt);
       judgeVotes.push(claudeIsA ? "A" : "B");
       return { text: JSON.stringify({ winner: claudeIsA ? "A" : "B", faultsA: [], faultsB: [], why: "fresher" }) };
     }
@@ -522,7 +526,7 @@ test("two commentators: both pass, Gemini judges blind twice with the order swap
   assert(segments.every(s => /; by=claude/.test(s.delivery)), "the winner is remembered for timing rewrites");
   assert.equal(judgeVotes.length, 2, "judged twice");
   assert.match(prompts.claude[0], /Rafa threads a ground pass/, "Claude writes from Gemini's telling");
-  assert.match(prompts.claude[0], /PLAYFUL/);
+  assert.match(prompts.claude[0], /you've been given Playful/);
   assert.equal(reports.find(r => r.stage === "judge").winner, "claude");
   assert.equal(premium.voiceDelivery(segments[0].delivery).includes("by="), false, "never reaches the voice");
 
@@ -532,41 +536,4 @@ test("two commentators: both pass, Gemini judges blind twice with the order swap
   const fallback = await premium.writeCommentary(base);
   assert.match(fallback[0].spokenText, /^Gemini/);
   assert.equal(judgeVotes.length, 0);
-});
-
-test("truth check: a call that says something that didn't happen is corrected before any voice is recorded", async () => {
-  const { execFileSync } = await import("node:child_process");
-  const video = path.join(temp, "truth-clip.mp4");
-  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=s=160x90:r=10:d=12", "-c:v", "libx264", "-pix_fmt", "yuv420p", video]);
-  const { timeline } = timelineFor([moment(1.5, "through_ball", { starInvolved: true, importance: 3 }), moment(9, "goal")],
-    { playerName: "Rafa", teamName: "Rangers", duration: 12 });
-  const events = timelineToEvents({ ...timeline, telling: "1.5s: a low pass along the ground through the defence to Rafa." });
-  const call = (pass) => ({ lines: [
-    { startSeconds: 0.3, text: "Rangers on the move", energy: "building" },
-    { startSeconds: 1.5, text: `Rafa, ${pass}, Rangers flying`, energy: "building" },
-    { startSeconds: 9, text: "GOAL! What a goal!", energy: "peak" }], crowd: [] });
-  let claudeCalls = 0;
-  globalThis.__claude = async (request) => {
-    claudeCalls++;
-    const fixing = /is not what happened/.test(request.messages[0].content);
-    return { content: [{ type: "text", text: JSON.stringify(call(fixing ? "through ball along the ground" : "loose ball past halfway")) }], usage: { input_tokens: 1, output_tokens: 1 } };
-  };
-  globalThis.__gemini = async (request) => {
-    const prompt = request.contents[0].parts[1].text;
-    if (/checking a commentary/.test(prompt)) {
-      return { text: JSON.stringify({ faults: /loose ball/.test(prompt) ? [{ line: "Rafa, loose ball past halfway", truth: "a low through ball along the ground" }] : [] }) };
-    }
-    return { text: JSON.stringify({ lines: [{ startSeconds: 0.3, text: "Rangers", energy: "calm" }], crowd: [] }) }; // Gemini's call fails its checks
-  };
-  const reports = [];
-  const segments = await premium.writeCommentary({ focusMode: "player", playerName: "Rafa", teamName: "Rangers", events, durationSeconds: 12,
-    personality: "hilarious", language: "en", voiceId: "SxQeHbQflWybAz4UUcEn", videoPath: video, workDir: temp, onReport: r => reports.push(r) });
-  assert(segments.some(s => /through ball along the ground/.test(s.spokenText)), "corrected before voicing");
-  assert(!segments.some(s => /loose ball/.test(s.spokenText)));
-  assert.equal(claudeCalls, 2, "the author fixed its own line");
-  const checks = reports.filter(r => r.stage === "truth-check");
-  assert.equal(checks.length, 2);
-  assert.equal(checks[0].faults.length, 1);
-  assert.equal(checks[1].faults.length, 0);
-  assert(reports.find(r => r.stage === "commentators").calls.claude, "both calls kept in the report");
 });

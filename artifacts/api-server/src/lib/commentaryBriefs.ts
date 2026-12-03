@@ -1,10 +1,11 @@
 /**
- * THE BRIEFS. Two of the greatest football commentators in the world call the
- * clip: Gemini, who has watched every second, and Claude, its broadcast
- * partner, who hears everything Gemini saw. Gemini then judges the two calls
- * blind, truth first. The briefs give identity, full context and craft; the
- * only fixed things are the promises that protect customers. Hard checks stay
- * in code (premiumWriter.checkScript), never in the commentators' heads.
+ * THE BRIEFS, as signed off by the owner. Gemini watches and describes the
+ * clip; Gemini (with the video) and Claude (from the description) each write a
+ * commentary; Gemini judges. The briefs give the commentators what we are, who
+ * they are, the customer's team sheet and the clip: nothing that narrows them.
+ * Names spelled as typed, the goal timing and the fit to the clip are handled
+ * in code; only the return format (and one child-safety line) sits in a
+ * technical footer.
  */
 import type { CommentaryPersonality } from "@workspace/db";
 import type { CommentaryLanguage } from "./commentaryLanguage";
@@ -29,172 +30,122 @@ export function goalCrySeconds(voiceId: string): number {
   return getCommentaryVoicePerformance(voiceId).goalCrySeconds ?? 1.2;
 }
 
-/**
- * The four styles exactly as the customer picks them in the studio (Classic,
- * Big Moment, Playful, Bold). Each changes the shape of the call, not just its
- * tone, so two styles on the same clip sound like two different commentators.
- */
-const STYLE: Record<CommentaryPersonality, string> = {
-  professional: "CLASSIC, a straight match call with your voice's own energy. You are the finest broadcaster in the game: authority, precision and taste. You read the play and narrate it with calm command, every word earning its place, an eye for the detail that matters. No gimmicks: the football is the show, and when the moment comes your voice rises with it naturally.",
-  epic: "BIG MOMENT: build-up, then an explosive reaction. The whole call is one rising wave towards a single explosion: lower, tighter and more urgent as the danger grows, then you erupt on the instant and let it ring. Raw emotion and spine-tingling stakes; make the moment feel like destiny.",
-  hilarious: "PLAYFUL: warm, witty, made to smile. You are the wittiest voice in football and a true fan, full of quick banter about what really happens: defenders standing like lampposts as the through ball goes past them, the keeper left wondering where it went. The humour is in how you describe the real play, never in changing it. Warm, never at anyone's expense. When the big moment arrives you celebrate it with real joy.",
-  savage: "BOLD: loud, sharp, full of swagger. A big personality with confident banter and punchy lines about what really happens: the defender left on the floor, the keeper with no chance. The attitude is in how you say it, never in what happened, and never insulting a person. You call it loud and with style, and the big moment gets a full-blooded roar.",
+const WHAT_WE_ARE = "WHAT WE ARE: Star Player Studio turns anyone's ordinary football clip, with no commentary and no crowd, into a highlight with world-class commentary and a stadium crowd that bring it to life. People upload clips of themselves, their children, their mates or their team, and the moment can be anything: a screamer, a wonder save, a crunching tackle, an open-goal howler, two players squaring up, a piece of pure comedy. The commentary is what they pay for, replay and share with everyone they know.";
+
+const PERSONA_NAME: Record<CommentaryPersonality, string> = {
+  professional: "Classic", epic: "Big Moment", hilarious: "Playful", savage: "Bold",
 };
 
-const TRADITION: Record<CommentaryLanguage, string> = {
-  en: "English, in the great British broadcast tradition: crisp and vivid, understatement that explodes into the iconic call, rhythm and wordplay.",
-  es: "Spanish, in the great Hispanic commentary tradition: relentless rhythmic narration, rising fervour, lyrical praise, and the goal cry that soars. Write it natively, never translated from English.",
-  "pt-BR": "Brazilian Portuguese, in the great Brazilian tradition: musical, exuberant narration, flair celebrated, the goal cry as an act of pure joy. Write it natively, never translated from English.",
-  ar: "Arabic, in the great Arabic commentary tradition: poetic, rhythmic and melodic, rich imagery and soaring praise, a celebration that is almost sung. Write it natively, never translated from English.",
+const PERSONAS = [
+  "- Classic: everything the great broadcast voices have, taken further than they ever went.",
+  "- Big Moment: build-up and eruption beyond even Peter Drury's poetry.",
+  "- Playful: wit and warmth beyond Ray Hudson's.",
+  "- Bold: more fearless, sharper and more confident than any commentator has ever dared to be.",
+].join("\n");
+
+const LANGUAGE: Record<CommentaryLanguage, string> = {
+  en: "English, beyond the great British broadcast voices",
+  es: "Spanish, beyond the fire of Andrés Cantor",
+  "pt-BR": "Brazilian Portuguese, beyond the joy of Galvão Bueno",
+  ar: "Arabic, beyond the drama of Essam Chawali",
 };
 
-const CRAFT = "What makes the greats: they say what only this moment deserves, the detail nobody else noticed, the image nobody expected, the line people quote for years. They read the play before it happens and let the build-up breathe; they quicken as danger grows, explode on the instant, and know when one word, or silence, says more than ten. They raise the stakes until any moment on any pitch feels like a final. Every word is chosen. Nothing is filler. Nothing repeats except the cry that deserves it.";
-
-/** Only what the uploader gave: empty boxes never appear. */
-export function teamSheet(input: TeamSheetInput): string {
-  const voice = getCommentaryVoicePerformance(input.voiceId);
-  const sheet = ["YOUR TEAM SHEET (only what the uploader gave you):"];
+/** The team sheet: only what the customer filled in. With style, language and voice for the commentators and judge. */
+export function teamSheet(input: TeamSheetInput, full = true): string {
+  const sheet = ["THE TEAM SHEET:"];
+  sheet.push(input.focusMode === "player" && input.playerName
+    ? `- Focus: Player spotlight, ${input.playerName}. This clip was chosen because of what ${input.playerName} does in it.`
+    : "- Focus: Whole team: the whole side is the story.");
+  if (input.teamName) sheet.push(`- Club: ${input.teamName}`);
   if (input.focusMode === "player" && input.playerName) {
-    sheet.push(`- The star: ${JSON.stringify(input.playerName)}${input.playerRole && input.playerRole !== "unspecified" ? `, ${input.playerRole}` : ""}${input.teamName ? ` of ${JSON.stringify(input.teamName)}` : ""}.`);
-    if (input.playerCue) sheet.push(`- How to spot them: ${JSON.stringify(input.playerCue)}.`);
-  } else {
-    sheet.push(`- The star: the whole team${input.teamName ? `, ${JSON.stringify(input.teamName)}` : ""}. Celebrate the move and the moment together.`);
+    if (input.playerRole && input.playerRole !== "unspecified") sheet.push(`- Position: ${input.playerRole}`);
+    if (input.playerCue) sheet.push(`- How to spot them: ${input.playerCue}`);
   }
-  sheet.push(input.focusNote
-    ? `- What they want celebrated: ${JSON.stringify(input.focusNote)}.`
-    : "- They didn't say what to celebrate: find the moment yourself; you know a great moment when you see one.");
-  sheet.push(`- Your style: ${STYLE[input.personality]}`);
-  sheet.push(`- Your language: ${TRADITION[input.language]} Say the names exactly as written, in their original letters.`);
-  sheet.push(`- Your voice: ${voice.direction} It speaks about ${voicePace(input.voiceId, input.language)} words a second, and its held goal cry lasts about ${goalCrySeconds(input.voiceId)} seconds.`);
-  sheet.push(`- The clip lasts ${input.durationSeconds.toFixed(1)} seconds.`);
+  sheet.push(`- What they want celebrated: ${input.focusNote || "They didn't say. Find the moment yourself."}`);
+  if (full) {
+    sheet.push(`- Persona: ${PERSONA_NAME[input.personality]}`);
+    sheet.push(`- Language: ${LANGUAGE[input.language].split(",")[0]}`);
+    sheet.push(`- Voice: ${getCommentaryVoicePerformance(input.voiceId).direction}`);
+  }
   return sheet.join("\n");
 }
 
-const WHO = "WHO YOU ARE: the greatest football commentator in the world. You don't just see a game; you read it, feel it, and find words for it that nobody else would have found. People don't just listen to you; they replay you.";
+const FORMAT_SAFETY = "Never comment on anyone's looks or body: players may be children.";
 
-const PROMISES = (input: TeamSheetInput) => [
-  "YOUR PROMISES:",
-  "- A goal gets its call the instant the ball crosses the line, and you never call a goal that didn't happen.",
-  input.focusMode === "player" && input.playerName
-    ? `- Say ${JSON.stringify(input.playerName)} exactly as written. If you're not sure which player is ${JSON.stringify(input.playerName)}, dedicate the moment to them rather than credit them with something they might not have done.`
-    : `- Say ${input.teamName ? JSON.stringify(input.teamName) : "the team's name"} exactly as written.`,
-  "- Never comment on anyone's looks or body: players may be children.",
-  "- Everything you say finishes before the clip ends.",
-].join("\n");
-
-/** What to look for: the facts of the team sheet only (no style, voice or language). */
-function whatToWatch(input: TeamSheetInput): string {
-  const lines = ["WHAT TO LOOK FOR (only what the uploader gave):"];
-  if (input.focusMode === "player" && input.playerName) {
-    lines.push(`- The star: ${JSON.stringify(input.playerName)}${input.playerRole && input.playerRole !== "unspecified" ? `, ${input.playerRole}` : ""}${input.teamName ? ` of ${JSON.stringify(input.teamName)}` : ""}.`);
-    if (input.playerCue) lines.push(`- How to spot them: ${JSON.stringify(input.playerCue)}.`);
-  } else {
-    lines.push(`- The star: the whole team${input.teamName ? `, ${JSON.stringify(input.teamName)}` : ""}.`);
-  }
-  lines.push(input.focusNote
-    ? `- What the uploader wants celebrated: ${JSON.stringify(input.focusNote)}.`
-    : "- They didn't say what to celebrate: find the star moment yourself.");
-  return lines.join("\n");
-}
-
-/**
- * Gemini watches as the world's finest football eye and writes the match
- * report its broadcast partner will call from: facts only. No style, voice or
- * language here; flair belongs to the calls, never to the facts.
- */
+/** 1. Gemini watches and describes the clip for its partner. */
 export function watchBrief(input: TeamSheetInput): string {
   return [
-    "WHO YOU ARE: the finest eye in football. You see every touch and know exactly what happened. Right now you are not commentating: you are writing the match report your broadcast partner will call from, so every word must be exactly true.",
+    WHAT_WE_ARE,
     "",
-    `THE CLIP: ${input.durationSeconds.toFixed(1)} seconds of football. Someone uploaded it because something in it means the world to them. Watch every second, with the sound on.`,
+    "WHO YOU ARE: the greatest football commentator in the world, on our commentary team with your broadcast partner.",
     "",
-    whatToWatch(input),
+    teamSheet(input, false),
     "",
-    "The star moment can be anything: a save, a tackle, a run past three players, the pass that splits a defence, a goal, or a clip with no goal at all.",
+    `YOUR JOB NOW: watch this ${input.durationSeconds.toFixed(1)}-second clip, every second, with the sound on. Then describe what happens, second by second, so vividly and precisely that your partner, who hasn't seen it, can picture every moment and commentate on it as if they had.`,
     "",
-    "THE MATCH REPORT: in plain English, beat by beat with the times, report exactly what happens: who has the ball, every touch, how each pass and shot is played (along the ground or in the air, through the defence or over it, first time or after a touch, which foot or a header when you can see it), the movement, how defenders and the keeper react, and why the star's moment is special. Plain facts, no commentary phrases. Where you can't see something clearly, say so: never guess or fill a gap.",
+    "Everything we create is built on your description.",
     "",
-    "THE KEY MOMENTS: list them with exact times (a goal is the instant the ball crosses the line) and how sure you are of each and of the star. Your report and your moments describe the same play, so they always agree.",
-    "If this is not football at all (a blank, unrelated or unwatchable video), say isFootball false.",
-    "",
-    "Reply in JSON only:",
-    `{"isFootball":true,"telling":"the match report","story":"one sentence","star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"goal|save|tackle|interception|block|skill|dribble|through_ball|assist|pass|cross|shot|near_miss|header|build_up|celebration","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
+    "RETURN FORMAT (technical):",
+    "Reply in JSON only. \"telling\" is your description. Also list the key moments with the exact second each happens (a goal is the instant the ball crosses the line), say who the star is and how sure you are, and set isFootball false if this is not football at all.",
+    `{"isFootball":true,"telling":"...","story":"one sentence","star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"goal|save|tackle|interception|block|skill|dribble|through_ball|assist|pass|cross|shot|near_miss|header|build_up|celebration","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
     "importance: 3 = the star's or decisive moment, 2 = a key contribution, 1 = build-up.",
   ].join("\n");
 }
 
-const keyMoments = (timeline: SharedTimeline) => JSON.stringify(timeline.moments.map(m => ({
-  at: m.atSeconds, what: m.kind, note: m.description, star: m.starInvolved,
-  ...(m.required ? { call: m.kind === "goal" ? "the goal: call it the instant it crosses the line" : "the star's moment: call it as it happens" } : {}),
-})));
+const keyMomentTimes = (timeline: SharedTimeline) =>
+  timeline.moments.filter(m => m.importance >= 2 || m.required)
+    .map(m => `${m.atSeconds.toFixed(1)}s (${m.kind.replace(/_/g, " ")})`).join(", ") || "as described";
 
-const SCRIPT_FORMAT = [
-  "Return JSON only: your commentary as timed lines.",
-  `{"lines":[{"startSeconds":0.3,"text":"...","energy":"calm|building|peak","voice":[]}],"crowd":[{"atSeconds":0.0,"kind":"swell|ooh|roar|applause"}]}`,
-  `"voice" may direct the delivery of a line (up to two of: whispers, curious, excited, shouts, laughs, sighs, mischievously); "crowd" may direct the stadium. Both only where they help the moment.`,
-].join("\n");
-
-/**
- * The call. Gemini writes it with the video in front of it; Claude writes it
- * from Gemini's telling. Same identity, same team sheet, same freedom.
- */
+/** 2. Both commentators commentate: Gemini with the clip in front of it, Claude from Gemini's description. */
 export function callBrief(input: TeamSheetInput & {
   timeline: SharedTimeline; author: "watcher" | "partner"; telling?: string;
 }): string {
+  const whose = input.focusMode === "player" && input.playerName ? input.playerName : input.teamName || "the team";
   return [
-    WHO,
+    WHAT_WE_ARE,
+    "",
+    "WHO YOU ARE: the greatest football commentator in the world, beyond anyone who has ever held a microphone. Your wordplay, wit and articulation take any moment somewhere no broadcaster has ever been.",
     "",
     input.author === "watcher"
-      ? `TODAY'S MATCH: the ${input.durationSeconds.toFixed(1)}-second clip in front of you. Watch it again, every second, and call it.`
-      : `TODAY'S MATCH: a ${input.durationSeconds.toFixed(1)}-second football clip you haven't seen. Your partner, the finest eye in the game, watched every second and wrote you the match report. Trust it completely: say what it reports, and nothing it doesn't.\n\nTHE MATCH REPORT:\n${input.telling?.trim() || input.timeline.story}`,
-    "",
-    `THE KEY MOMENTS (seconds into the clip): ${keyMoments(input.timeline)}`,
-    input.timeline.goalIds.length ? "" : "There is no goal in this clip: the star moment is the story.",
+      ? "The clip is in front of you."
+      : `Your partner watched it and described it to you:\n${input.telling?.trim() || input.timeline.story}`,
     "",
     teamSheet(input),
     "",
-    CRAFT,
+    `YOUR JOB NOW: this is ${whose}'s moment. Commentate on it so it lives forever.`,
     "",
-    `YOUR CALL: write the commentary for this clip, timed to it, so it rises with the play, lands on the moment and finishes before the clip ends. You know your voice's pace and cry, so write to fit, like a professional. Make it unmistakably yours.`,
-    "Your style changes how you say it, never what happened.",
+    `YOUR PERSONA: our customers choose from four, and you've been given ${PERSONA_NAME[input.personality]}:`,
+    PERSONAS,
     "",
-    PROMISES(input),
+    `YOUR LANGUAGE: ${LANGUAGE[input.language]}.`,
     "",
-    SCRIPT_FORMAT,
-  ].filter((line, index, all) => line !== "" || all[index - 1] !== "").join("\n");
-}
-
-/** Gemini judges the two calls blind, truth first. */
-export function judgeBrief(input: TeamSheetInput & { a: string; b: string }): string {
-  return [
-    "WHO YOU ARE: the greatest football commentator in the world, judging two calls of the clip you are watching.",
+    `YOUR CLIP: ${input.durationSeconds.toFixed(1)} seconds, with the key moments at ${keyMomentTimes(input.timeline)}. Your voice speaks about ${voicePace(input.voiceId, input.language)} words a second, and its goal cry lasts about ${goalCrySeconds(input.voiceId)} seconds. Fill the clip from the first second to the last, landing each moment as it happens. You know your pace, so write exactly the words that fit.`,
     "",
-    teamSheet(input),
+    "It's yours. Make it unforgettable.",
     "",
-    "TWO CALLS, A AND B. You don't know who wrote which.",
-    `CALL A:\n${input.a}`,
-    `CALL B:\n${input.b}`,
-    "",
-    "JUDGE IN THIS ORDER:",
-    "1. Truth: check every line against the video. Anything that didn't happen, or happened differently, is a fault. A call with a fault cannot win if the other has none.",
-    "2. The moments: is the star's moment called as it happens, the goal on the instant, the right player named?",
-    "3. The magic: which would make the uploader replay it and send it to everyone they know: goosebumps for Big Moment, a smile for Playful, swagger for Bold, quality for Classic? Which is truer to this clip, this player and the chosen style, and which line would they quote?",
-    "",
-    'Reply in JSON only: {"winner":"A","faultsA":["..."],"faultsB":["..."],"why":"one sentence"}',
+    "RETURN FORMAT (technical):",
+    FORMAT_SAFETY,
+    `Reply in JSON only: {"lines":[{"startSeconds":0.3,"text":"...","energy":"calm|building|peak","voice":[]}],"crowd":[{"atSeconds":0.0,"kind":"swell|ooh|roar|applause"}]}`,
+    `"voice" may direct a line's delivery (up to two of: whispers, curious, excited, shouts, laughs, sighs, mischievously); "crowd" may direct the stadium.`,
   ].join("\n");
 }
 
-/** Gemini checks the chosen call against the video before any voice is recorded. */
-export function truthBrief(input: TeamSheetInput & { call: string }): string {
+/** 3. Gemini judges: which commentary we deliver. */
+export function judgeBrief(input: TeamSheetInput & { a: string; b: string }): string {
   return [
-    "WHO YOU ARE: the finest eye in football, checking a commentary against the clip you are watching before it goes out.",
+    WHAT_WE_ARE,
     "",
-    whatToWatch(input),
+    "WHO YOU ARE: the greatest football commentator in the world, choosing which commentary we deliver to our customer.",
     "",
-    `THE COMMENTARY:\n${input.call}`,
+    teamSheet(input),
     "",
-    "Check every line against the video. List anything that didn't happen, happened differently (how a ball was played, who did it, when), or names the wrong player. Style, jokes and opinion are not faults; only facts are.",
+    `YOUR JOB NOW: watch the clip. Here are two commentaries of it, A and B; the authors are unknown. Choose the one that best brings this moment alive in the ${PERSONA_NAME[input.personality]} persona: the one the uploader would replay and share with everyone. Tell us why.`,
     "",
-    'Reply in JSON only: {"faults":[{"line":"the words","truth":"what actually happened"}]}',
+    `COMMENTARY A:\n${input.a}`,
+    "",
+    `COMMENTARY B:\n${input.b}`,
+    "",
+    "RETURN FORMAT (technical):",
+    'Reply in JSON only: {"winner":"A","why":"..."}',
   ].join("\n");
 }
