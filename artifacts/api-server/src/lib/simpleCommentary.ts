@@ -53,7 +53,7 @@ export function simpleCommentaryEnabled(): boolean {
 export { crowdKinds, type CrowdKind };
 
 /** Inline video limit is 8 MB; step quality down until the clip fits (30s clips always do). */
-async function watchableCopy(videoPath: string, workDir: string): Promise<Buffer> {
+export async function watchableCopy(videoPath: string, workDir: string): Promise<Buffer> {
   const out = path.join(workDir, "premium-watch.mp4");
   for (const [height, crf, audio] of [[720, 28, "96k"], [540, 30, "96k"], [432, 33, "64k"], [360, 36, "48k"]] as const) {
     await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", videoPath,
@@ -78,7 +78,7 @@ const parseJson = (text: string): unknown =>
  */
 export const WATCH_FPS = { see: 5, goalCheck: 10, finalCheck: 5 } as const;
 
-async function askGemini(prompt: string, video: Buffer, fps: number, purpose = "watch"): Promise<unknown> {
+export async function askGemini(prompt: string, video: Buffer, fps: number, purpose = "watch"): Promise<unknown> {
   return resilientCall("gemini:premium", async (signal) => {
     const response = await ai.models.generateContent({
       model: SEE_MODEL,
@@ -88,7 +88,7 @@ async function askGemini(prompt: string, video: Buffer, fps: number, purpose = "
           ...(process.env.GEMINI_WATCH_FPS === "default" ? {} : { videoMetadata: { fps } }) },
         { text: prompt },
       ] }],
-      config: { responseMimeType: "application/json", maxOutputTokens: 8192, abortSignal: signal },
+      config: { responseMimeType: "application/json", maxOutputTokens: 24576, abortSignal: signal },
     });
     const usage = response.usageMetadata;
     recordProviderUsage({ provider: "gemini", model: SEE_MODEL, purpose,
@@ -98,7 +98,7 @@ async function askGemini(prompt: string, video: Buffer, fps: number, purpose = "
   }, { attempts: 3, timeoutMs: 120_000 });
 }
 
-async function askClaude(prompt: string): Promise<unknown> {
+export async function askClaude(prompt: string): Promise<unknown> {
   return resilientCall("claude:premium", async (signal) => {
     const message = await anthropic.messages.create({
       // Room for the writer's thinking (draft, critique, improve) plus the script.
@@ -318,6 +318,8 @@ export function essentialProblems(segments: CommentarySegment[], tracks: VoicedT
 }
 
 const MAX_TEMPO = 1.15;
+/** The last placement pass never fails a clip: it may speed a line up a little more. */
+const RELAXED_MAX_TEMPO = 1.25;
 const GAP = 0.1;
 export type MeasuredLine = {
   segment: CommentarySegment; duration: number; path: string;
@@ -330,9 +332,10 @@ export type MeasuredLine = {
  * crossing; other calls on their moment); other lines wait a beat, speed up
  * at most 15%, or are left out. An essential line that cannot fit throws.
  */
-export function placeLines(measured: MeasuredLine[], clipDuration: number):
+export function placeLines(measured: MeasuredLine[], clipDuration: number, relaxed = false):
   Array<{ index: number; startSeconds: number; tempo: number }> {
   const end = clipDuration - 0.05;
+  const maxTempo = relaxed ? RELAXED_MAX_TEMPO : MAX_TEMPO;
   const anchorStart = (m: MeasuredLine, tempo = 1) => {
     const call = mustCall(m.segment)!;
     return call.kind === "goal" && m.goalWordOffset !== undefined
@@ -348,8 +351,11 @@ export function placeLines(measured: MeasuredLine[], clipDuration: number):
     if (isRequired(m.segment)) {
       let start = anchorStart(m);
       let tempo = Math.max(1, m.duration / Math.max(0.01, limit - start));
-      if (tempo > MAX_TEMPO || start < cursor - 0.01 || start < 0) throw new Error("PREMIUM_REQUIRED_CALL_DOES_NOT_FIT");
-      start = anchorStart(m, tempo);
+      if (!relaxed && (tempo > MAX_TEMPO || start < cursor - 0.01 || start < 0)) throw new Error("PREMIUM_REQUIRED_CALL_DOES_NOT_FIT");
+      // Relaxed (the last pass, never a failure): a touch faster, and the call
+      // may start a moment late rather than cut what came before or the clip.
+      tempo = Math.min(tempo, maxTempo);
+      start = Math.max(anchorStart(m, tempo), relaxed ? cursor : 0, 0);
       placed.push({ index, startSeconds: Math.max(0, start), tempo: Math.round(tempo * 1000) / 1000 });
       cursor = start + m.duration / tempo + GAP;
       continue;
@@ -357,12 +363,37 @@ export function placeLines(measured: MeasuredLine[], clipDuration: number):
     const start = Math.max(m.segment.startSeconds - m.speechOffset, cursor);
     if (start + m.speechOffset - m.segment.startSeconds > 1.25) continue;
     const room = limit - start;
-    if (room <= 0 || m.duration / room > MAX_TEMPO) continue;
+    if (room <= 0 || m.duration / room > maxTempo) continue;
     const tempo = Math.max(1, m.duration / room);
     placed.push({ index, startSeconds: start, tempo: Math.round(tempo * 1000) / 1000 });
     cursor = start + m.duration / tempo + GAP;
   }
   return placed;
+}
+
+/** The goal cry the writer marked on its goal line. */
+function markedGoalWord(segment: CommentarySegment): string | undefined {
+  return segment.delivery.match(/;\s*goalword=([^;]+)/)?.[1].trim() || undefined;
+}
+
+/**
+ * When the provider's text differs slightly from ours (punctuation, Arabic
+ * marks, number forms), estimate where speech and the goal word fall from
+ * their position in the line instead of losing the take.
+ */
+function estimateTiming(alignment: Alignment, phrase: string, goalWord?: string):
+  { speechStart: number; speechEnd: number; goalWordOffset?: number } | undefined {
+  const starts = alignment.character_start_times_seconds;
+  const ends = alignment.character_end_times_seconds;
+  const spoken = alignment.characters.map((c, i) => ({ c, i })).filter(({ c }) => c.trim() && !/^\[|\]$/.test(c));
+  if (!spoken.length) return undefined;
+  const speechStart = starts[spoken[0].i];
+  const speechEnd = ends[spoken[spoken.length - 1].i];
+  if (!(speechEnd > speechStart)) return undefined;
+  if (!goalWord) return { speechStart, speechEnd };
+  const at = phrase.toLocaleLowerCase().indexOf(goalWord.toLocaleLowerCase());
+  const share = at >= 0 ? at / Math.max(1, phrase.length) : 0;
+  return { speechStart, speechEnd, goalWordOffset: share * (speechEnd - speechStart) };
 }
 
 export type Synthesize = (input: {
@@ -400,7 +431,7 @@ export function chooseGoalTake(takes: GoalTake[], goalAt: number, nextStart: num
 
 async function voiceLineByLine({
   segments, clipDuration, workDir, voiceId, personality, language, synthesize, probeDuration, changeTempo,
-  measureLoudness, generation, onSilent, onMeasured, onReport,
+  measureLoudness, generation, onSilent, onMeasured, onReport, relaxed = false,
 }: {
   segments: CommentarySegment[]; clipDuration: number; workDir: string; voiceId: string;
   personality: CommentaryPersonality; language: CommentaryLanguage; synthesize: Synthesize;
@@ -412,13 +443,14 @@ async function voiceLineByLine({
   /** Every recorded line's real duration, reported even if placement then fails. */
   onMeasured: (lines: Array<{ segment: CommentarySegment; seconds: number }>) => void;
   onReport?: Report;
+  relaxed?: boolean;
 }): Promise<VoicedTrack[]> {
   const { goalCallStyle } = getCommentaryVoicePerformance(voiceId);
   const measured: Array<MeasuredLine & { maxVolumeDb: number }> = [];
   for (const [index, segment] of segments.entries()) {
     const { text, phrases } = buildOneTakeScript([segment], personality, goalCallStyle);
     const call = mustCall(segment);
-    const goalWord = call?.kind === "goal" ? goalCry(phrases[0], language) : undefined;
+    const goalWord = call?.kind === "goal" ? (markedGoalWord(segment) ?? goalCry(phrases[0], language)) : undefined;
     // The goal call is where takes differ most: voice it twice and keep the better one.
     const takeCount = call?.kind === "goal" ? goalLineTakes() : 1;
     const takes: GoalTake[] = [];
@@ -426,7 +458,7 @@ async function voiceLineByLine({
       const { audio, alignment } = await synthesize({ voiceId, text, personality, language });
       const filePath = path.join(workDir, `premium-g${generation}-line-${index}${take ? `-take${take + 1}` : ""}.mp3`);
       await writeFile(filePath, audio);
-      const timing = locatePhrases(alignment, phrases, [goalWord])?.[0];
+      const timing = locatePhrases(alignment, phrases, [goalWord])?.[0] ?? estimateTiming(alignment, phrases[0], goalWord);
       takes.push({ path: filePath, duration: await probeDuration(filePath), maxVolumeDb: await measureLoudness(filePath),
         speechOffset: timing?.speechStart ?? 0,
         ...(timing?.goalWordOffset !== undefined ? { goalWordOffset: timing.speechStart + timing.goalWordOffset } : {}) });
@@ -449,7 +481,7 @@ async function voiceLineByLine({
   }
   onMeasured(measured.map(m => ({ segment: m.segment, seconds: m.duration })));
   const tracks: VoicedTrack[] = [];
-  for (const { index, startSeconds, tempo } of placeLines(measured, clipDuration)) {
+  for (const { index, startSeconds, tempo } of placeLines(measured, clipDuration, relaxed)) {
     const m = measured[index];
     let trackPath = m.path;
     let maxVolumeDb = m.maxVolumeDb;
@@ -490,11 +522,17 @@ export async function performCommentary(input: Subject & {
   changeTempo: (input: string, output: string, factor: number) => Promise<void>;
   measureLoudness: (filePath: string) => Promise<number>;
   onReport?: Report;
+  /** Rewrites with the measured timings before the last pass (the launch path: 1). */
+  fitRewrites?: number;
+  /** End with a relaxed placement pass instead of failing the clip over timing. */
+  relaxedFinal?: boolean;
+  /** Fail the clip if a supplied name doesn't survive placement (the launch path). */
+  requireNames?: boolean;
 }): Promise<{ tracks: VoicedTrack[]; segments: CommentarySegment[] }> {
   let segments = input.segments;
   const pace = voicePace(input.voiceId, input.language);
-  const names = suppliedNames(input.playerName, input.teamName);
-  const voice = async (generation: number) => {
+  const names = input.requireNames === false ? [] : suppliedNames(input.playerName, input.teamName);
+  const voice = async (generation: number, relaxed = false) => {
     const silent: Array<{ line: string; maxVolumeDb: number }> = [];
     let measured: Array<{ segment: CommentarySegment; seconds: number }> = [];
     let tracks: VoicedTrack[] | null;
@@ -504,7 +542,7 @@ export async function performCommentary(input: Subject & {
       method = "one-take";
       tracks = await input.oneTake(segments, d => Object.assign(details, d));
     } else {
-      tracks = await voiceLineByLine({ ...input, segments, generation,
+      tracks = await voiceLineByLine({ ...input, segments, generation, relaxed,
         onSilent: (line, maxVolumeDb) => silent.push({ line, maxVolumeDb }),
         onMeasured: lines => { measured = lines; } })
         .catch((error: unknown) => {
@@ -523,33 +561,38 @@ export async function performCommentary(input: Subject & {
     if (!measured.length && tracks) measured = tracks.map(t => ({ segment: t.segment, seconds: t.segment.targetDurationSeconds }));
     return { tracks, problems, omitted, measured };
   };
+  const fitNotes = (last: { problems: string[]; measured: Array<{ segment: CommentarySegment; seconds: number }> }) => [
+    ...last.problems,
+    `This voice speaks at about ${pace} words per second (an estimate from its own recordings; the measured times below are what really happened).`,
+    ...last.measured.map(({ segment, seconds }) => {
+      const index = segments.findIndex(s => s.delivery === segment.delivery && s.spokenText === segment.spokenText);
+      const nextStart = segments[index + 1]?.startSeconds ?? input.clipDuration;
+      const call = mustCall(segment);
+      const from = call?.kind === "goal" ? call.at : segment.startSeconds;
+      const available = Math.max(0, Math.min(nextStart, input.clipDuration - 0.05) - from);
+      return `Measured: "${segment.spokenText}" took ${seconds.toFixed(2)}s when spoken; it has ${available.toFixed(2)}s available${index + 1 >= segments.length ? " before the clip ends" : " before the next line"}.`;
+    }),
+  ];
 
-  const first = await voice(1);
-  if (first.tracks?.length && !first.problems.length) return { tracks: first.tracks, segments };
-
-  if (input.rewrite) {
-    const notes = [
-      ...first.problems,
-      `This voice speaks at about ${pace} words per second (an estimate from its own recordings; the measured times below are what really happened).`,
-      // Real recorded durations against the real time each line has (kept even when placement failed).
-      ...first.measured.map(({ segment, seconds }) => {
-        const index = segments.findIndex(s => s.delivery === segment.delivery && s.spokenText === segment.spokenText);
-        const nextStart = segments[index + 1]?.startSeconds ?? input.clipDuration;
-        const call = mustCall(segment);
-        const from = call?.kind === "goal" ? call.at : segment.startSeconds;
-        const available = Math.max(0, Math.min(nextStart, input.clipDuration - 0.05) - from);
-        return `Measured: "${segment.spokenText}" took ${seconds.toFixed(2)}s when spoken; it has ${available.toFixed(2)}s available${index + 1 >= segments.length ? " before the clip ends" : " before the next line"}.`;
-      }),
-    ];
+  let last = await voice(1);
+  if (last.tracks?.length && !last.problems.length) return { tracks: last.tracks, segments };
+  let generation = 1;
+  for (let attempt = 0; input.rewrite && attempt < (input.fitRewrites ?? 1); attempt++) {
     try {
-      segments = await input.rewrite(segments, notes);
+      segments = await input.rewrite(segments, fitNotes(last));
       await input.onNewScript?.(segments);
-      const second = await voice(2);
-      if (second.tracks?.length && !second.problems.length) return { tracks: second.tracks, segments };
+      last = await voice(++generation);
+      if (last.tracks?.length && !last.problems.length) return { tracks: last.tracks, segments };
     } catch (error) {
-      input.onReport?.({ stage: "voice", generation: 2, outcome: "rewrite_failed",
+      input.onReport?.({ stage: "voice", generation: generation + 1, outcome: "rewrite_failed",
         errorName: error instanceof Error ? error.message : "UnknownError" });
+      break;
     }
+  }
+  if (input.relaxedFinal) {
+    // The last pass never fails the clip over timing: relaxed placement of the latest script.
+    const final = await voice(++generation, true);
+    if (final.tracks?.length) return { tracks: final.tracks, segments };
   }
   throw new Error("PREMIUM_REQUIRED_CALL_DOES_NOT_FIT");
 }

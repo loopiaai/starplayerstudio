@@ -23,6 +23,7 @@ const stubs = {
   "./footballAnalysis": "export const RELAXED_EVENT_CONFIDENCE=0.35;",
   "./simpleCommentary": noopExports(["crowdCuesFromTracks", "goalTimesFromEvents", "keyMomentTimesFromEvents", "listenToFinishedClip", "performCommentary", "rewriteForTiming", "seeClip", "simpleCommentaryEnabled", "writeCommentary"]),
   "./oneTakeVoice": noopExports(["renderOneTakeVoice"]),
+  "./commentaryEngine": noopExports(["commentate", "recommentateToFit"]),
   "./premiumListen": noopExports(["premiumListenEnabled"]),
   "./commentaryAi": `
     ${noopExports(["analyzeFootballFrames", "generateCommentarySegments", "listAvailableVoices"])}

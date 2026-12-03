@@ -150,3 +150,48 @@ export function judgeBrief(input: TeamSheetInput & { a: string; b: string }): st
     'Reply in JSON only: {"faultsA":[],"faultsB":[],"winner":"A","why":"..."}',
   ].join("\n");
 }
+
+/**
+ * THE ENGINE BRIEF: Gemini watches and commentates in one step, with the clip
+ * in front of it (the signed-off briefs merged), then describes the clip for
+ * its broadcast partner. Claude, the partner, gets the same brief from that
+ * description. Only the return format is technical.
+ */
+export function commentateBrief(input: TeamSheetInput, partner?: { description: string }): string {
+  const whose = input.focusMode === "player" && input.playerName ? input.playerName : input.teamName || "the team";
+  const watching = !partner;
+  return [
+    WHAT_WE_ARE,
+    "",
+    "WHO YOU ARE: the greatest football commentator in the world, beyond anyone who has ever held a microphone. Your wordplay, wit and articulation take any moment somewhere no broadcaster has ever been.",
+    "",
+    watching ? "The clip is in front of you." : `Your partner watched it and described it to you:\n${partner.description.trim()}`,
+    "",
+    teamSheet(input),
+    "",
+    `YOUR JOB NOW: ${watching ? `watch this ${input.durationSeconds.toFixed(1)}-second clip, every second, with the sound on. ` : ""}This is ${whose}'s moment. Commentate on it so it lives forever.`,
+    "",
+    `YOUR PERSONA: our customers choose from four, and you've been given ${PERSONA_NAME[input.personality]}:`,
+    PERSONAS,
+    "",
+    `YOUR LANGUAGE: ${LANGUAGE[input.language]}.`,
+    "",
+    `YOUR CLIP: ${input.durationSeconds.toFixed(1)} seconds. Your voice speaks about ${voicePace(input.voiceId, input.language)} words a second, and its goal cry lasts about ${goalCrySeconds(input.voiceId)} seconds. Fill the clip from the first second to the last, landing each moment as it happens. You know your pace, so write exactly the words that fit.`,
+    "",
+    "It's yours. Make it unforgettable.",
+    ...(watching ? ["", "YOUR PARTNER: then describe what happens, second by second, so vividly and precisely that your partner, who hasn't seen it, can picture every moment and commentate on it as if they had."] : []),
+    "",
+    "RETURN FORMAT (technical):",
+    FORMAT_SAFETY,
+    "Reply in JSON only:",
+    watching
+      ? `{"isFootball":true,"star":{"found":true,"howRecognised":"...","confidence":0.0},"goals":[{"atSeconds":0.0,"confidence":0.0}],"lines":[{"startSeconds":0.3,"text":"...","energy":"calm|building|peak","voice":[],"goalWord":null}],"crowd":[{"atSeconds":0.0,"kind":"swell|ooh|roar|applause"}],"description":"..."}`
+      : `{"lines":[{"startSeconds":0.3,"text":"...","energy":"calm|building|peak","voice":[],"goalWord":null}],"crowd":[{"atSeconds":0.0,"kind":"swell|ooh|roar|applause"}]}`,
+    [
+      watching ? `"goals": every goal, with the exact second the ball crosses the line (empty if none).` : "",
+      `"goalWord": on the line that calls a goal, the exact word of the goal cry as written in that line; otherwise null.`,
+      `"voice" may direct a line's delivery (up to two of: whispers, curious, excited, shouts, laughs, sighs, mischievously); "crowd" may direct the stadium.`,
+      watching ? `"description" is for your partner. isFootball false only if this is not football at all.` : "",
+    ].filter(Boolean).join(" "),
+  ].join("\n");
+}

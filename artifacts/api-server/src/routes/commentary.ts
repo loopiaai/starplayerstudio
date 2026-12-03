@@ -463,7 +463,7 @@ router.post("/commentary-jobs", resolveOwner("required"), async (request, respon
     const voice = voices.find((item) => item.voiceId === body.voiceId);
     if (!voice) {
       response.status(400).json({
-        message: "Choose a voice available in the connected ElevenLabs account.",
+        message: "That commentator voice isn't available right now. Please pick another voice.",
       });
       return;
     }
@@ -729,9 +729,9 @@ router.post(
       });
       return;
     }
-    if (job.processingAttempts >= 3) {
+    if (job.processingAttempts >= 6) { // MAX_PROCESSING_ATTEMPTS in commentaryPipeline.ts
       response.status(409).json({
-        message: "This clip has reached its retry limit. Start a new clip to try again.",
+        message: "This clip has reached its retry limit. Please get in touch and we'll sort it out.",
       });
       return;
     }
@@ -751,7 +751,7 @@ router.post(
         eq(commentaryJobsTable.ownerId, authenticatedOwner(request)),
         eq(commentaryJobsTable.status, "failed"),
         sql`${commentaryJobsTable.paidAt} IS NOT NULL`,
-        lt(commentaryJobsTable.processingAttempts, 3),
+        lt(commentaryJobsTable.processingAttempts, 6),
       ))
       .returning({ id: commentaryJobsTable.id });
     if (!requeued) {

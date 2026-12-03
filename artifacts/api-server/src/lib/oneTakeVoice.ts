@@ -86,7 +86,7 @@ export function buildOneTakeScript(
 ): { text: string; phrases: string[] } {
   const phrases = segments.map(segment => cleanText(segment.spokenText));
   const text = segments.map((segment, index) =>
-    [...performanceTags({ personality, delivery: segment.delivery.replace(/;\s*(must|crowd)=[^;]*/g, ""), goalCallStyle }),
+    [...performanceTags({ personality, delivery: segment.delivery.replace(/;\s*(must|crowd|goalword|by)=[^;]*/g, ""), goalCallStyle }),
       phrases[index]].join(" "))
     .join(" ");
   return { text, phrases };

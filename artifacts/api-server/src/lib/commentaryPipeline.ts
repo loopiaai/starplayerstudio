@@ -61,6 +61,7 @@ import {
   uploadSourceToShotstack,
 } from "./shotstack";
 
+import { commentate, recommentateToFit } from "./commentaryEngine";
 import { brandLogoPath, crowdSoundPath, goalRoarPaths, seededIndex, serverAudioAssetPath, stadiumBed } from "./serverAssets";
 import { RELAXED_EVENT_CONFIDENCE } from "./footballAnalysis";
 import { withDeadline } from "./providerResilience";
@@ -68,7 +69,8 @@ import { withDeadline } from "./providerResilience";
 const ROOT = path.resolve(process.cwd(), ".data", "matchday-ai");
 const WORKER_POLL_MS = 2_500;
 const LEASE_MS = 2 * 60 * 1000;
-const MAX_PROCESSING_ATTEMPTS = 3;
+/** Free tries per paid clip; restarts and our own failures must never strand a customer. */
+const MAX_PROCESSING_ATTEMPTS = 6;
 const MIN_CONFIDENCE = 0.55;
 /** Hard ceiling for one processing attempt; every provider call is also bounded. */
 const JOB_ATTEMPT_DEADLINE_MS = 45 * 60 * 1000;
@@ -371,6 +373,19 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
     // Voice reports include text-free placedAudioTiming evidence. Keep the
     // nested object intact: workDir audio is deleted after delivery.
     const premiumReport = (report: Record<string, unknown>) => logger.info({ jobId, ...report }, "Premium commentary");
+    const engineInput = () => ({
+      ...subject, videoPath: sourcePath, workDir, durationSeconds: loaded.upload.durationSeconds, onReport: premiumReport,
+      personality: loaded.job.personality as "professional" | "epic" | "hilarious" | "savage",
+      language: commentaryLanguage(loaded.job.language), voiceId: loaded.job.voiceId,
+    });
+    if (engineEnabled() && (loaded.job.stage === "analysis" || loaded.job.stage === "commentary" ||
+      loaded.job.events.length === 0 || loaded.job.segments.length === 0) && !loaded.job.shotstackRenderId) {
+      // THE ENGINE: Gemini watches and commentates in one step (Claude's version and Gemini's pick optional).
+      await setStage(jobId, "analysis", 10);
+      const { events, segments } = await commentate(engineInput());
+      await updateJob(jobId, { events, segments, stage: "voice", progress: 42 });
+      loaded = await requireJob(jobId);
+    }
     if (simpleCommentaryEnabled() && (loaded.job.stage === "analysis" || loaded.job.events.length === 0)) {
       // SEE: Gemini watches the clip after payment.
       await setStage(jobId, "analysis", 10);
@@ -503,11 +518,15 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
         },
         // Customers: line by line (the approved reference path).
         voicePath: "line-by-line",
-        rewrite: (previous, notes) => rewriteForTiming({
-          ...subject, previous, notes, events: loaded.job.events,
-          durationSeconds: loaded.upload.durationSeconds, personality, language,
-          voiceId: loaded.job.voiceId, onReport: premiumReport, videoPath: sourcePath, workDir,
-        }),
+        rewrite: (previous, notes) => engineEnabled()
+          ? recommentateToFit({ ...engineInput(), previous, notes, events: loaded.job.events })
+          : rewriteForTiming({
+            ...subject, previous, notes, events: loaded.job.events,
+            durationSeconds: loaded.upload.durationSeconds, personality, language,
+            voiceId: loaded.job.voiceId, onReport: premiumReport, videoPath: sourcePath, workDir,
+          }),
+        // The engine adapts instead of failing: three fits with the measured timings, then a relaxed last pass.
+        ...(engineEnabled() ? { fitRewrites: 3, relaxedFinal: true, requireNames: false } : {}),
         onNewScript: async (segments) => { await updateJob(jobId, { segments }); },
         probeDuration: probeAudioDuration,
         changeTempo: changeAudioTempo,
@@ -653,7 +672,8 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
             suppliedNames(loaded.job.playerName, loaded.job.teamName));
           logger.info({ jobId, pass: verdict?.pass ?? null, problems: verdict?.problems ?? null,
             transcript: verdict?.transcript ?? null }, "Premium final check");
-          if (verdict && !verdict.pass) {
+          // With the engine the final listen is a report, never a reason to redo a clip.
+          if (verdict && !verdict.pass && !engineEnabled()) {
             await rm(resultPath, { force: true }).catch(() => undefined);
             // A free retry writes a fresh script and renders again.
             await updateJob(jobId, { segments: [], stage: "commentary", shotstackRenderId: null }).catch(() => undefined);
@@ -697,6 +717,11 @@ async function processJob(claim: JobClaim, signal: AbortSignal): Promise<void> {
 }
 
 const VOICE_CACHE_VERSION = BROADCAST_VOICE_VERSION;
+
+/** The simple engine (default with premium commentary). COMMENTARY_ENGINE=off returns to the staged flow. */
+function engineEnabled(env = process.env): boolean {
+  return simpleCommentaryEnabled() && env.COMMENTARY_ENGINE?.trim().toLowerCase() !== "off";
+}
 const MAX_SHORTEN_ATTEMPTS = 2;
 
 type FittedLine = {
@@ -1203,22 +1228,22 @@ function safeFailureMessage(error: unknown): string {
     return "No clear football action could be verified. Try a clip with more visible play.";
   }
   if (code === "NO_COMMENTARY_SEGMENTS") {
-    return "The verified moments were too brief to commentate safely. Try another clip.";
+    return "The commentary needs another take. Your payment is safe; tap Try again at no extra cost.";
   }
   if (code === "ELEVENLABS_VOICE_NOT_AVAILABLE") {
-    return "That voice is no longer available in the connected voice account.";
+    return "That commentator voice is temporarily unavailable. Please pick another voice and try again.";
   }
   if (code === "ELEVENLABS_VOICES_PERMISSION_MISSING") {
-    return "ElevenLabs denied voice access. Update the connected key with voices_read permission.";
+    return "Our commentator voices are temporarily unavailable. Your payment is safe; tap Try again at no extra cost.";
   }
   if (code === "SIGNED_MEDIA_DELIVERY_NOT_CONFIGURED") {
-    return "The video renderer cannot reach this private test server. Check the project’s preview domain.";
+    return "Our video studio is temporarily unavailable. Your payment is safe; tap Try again at no extra cost.";
   }
   if (code.startsWith("ELEVENLABS_HTTP_")) {
-    return "ElevenLabs could not generate the selected voice. Check its account access and retry.";
+    return "The commentator's voice hit a snag. Your payment is safe; tap Try again at no extra cost.";
   }
   if (code.startsWith("SHOTSTACK_HTTP_") || code.startsWith("SHOTSTACK_")) {
-    return "Shotstack could not render this video. Check its account access and retry.";
+    return "Your video hit a snag while it was being finished. Your payment is safe; tap Try again at no extra cost.";
   }
   if (code === "SERVER_AUDIO_ASSETS_MISSING") {
     return "Our crowd audio is temporarily unavailable. Your payment is safe; retry shortly at no extra cost.";
@@ -1230,26 +1255,26 @@ function safeFailureMessage(error: unknown): string {
     return "We couldn't make this commentary perfect, so we haven't delivered it. Your payment is safe; tap Try again at no extra cost for a fresh take.";
   }
   if (code === "VOICE_NO_LINES_FIT") {
-    return "None of the commentary lines fit this clip's timing. Try a longer clip.";
+    return "The commentary needs another take to fit this clip. Your payment is safe; tap Try again at no extra cost.";
   }
   if (code === "PERSONALISATION_DID_NOT_FIT") {
-    return "We could not fit all the names clearly into this clip, even after rearranging the commentary. Your original video is safe.";
+    return "The commentary needs another take to fit the names in clearly. Your payment is safe; tap Try again at no extra cost.";
   }
   if (code === "VOICE_GOAL_DID_NOT_FIT") {
-    return "We could not fit a clear goal call at the right moment. Your original video is safe.";
+    return "The goal call needs another take to land on the moment. Your payment is safe; tap Try again at no extra cost.";
   }
   if (code === "VOICE_TIMELINE_OVERLAP") {
-    return "The commentary timing needs another try. Your original video is safe.";
+    return "The commentary timing needs another take. Your payment is safe; tap Try again at no extra cost.";
   }
   if (code.startsWith("VOICE_") || code.startsWith("COMMENTARY_")) {
-    return "The commentary could not fit the available speaking time. Retry to generate a new version.";
+    return "The commentary needs another take. Your payment is safe; tap Try again at no extra cost.";
   }
   if (code.startsWith("GEMINI_") || code.startsWith("MODEL_")) {
-    return "Gemini could not analyze this clip. Check integration access and retry.";
+    return "Our commentators couldn't watch this clip just now. Your payment is safe; tap Try again at no extra cost.";
   }
   if (code.startsWith("ANTHROPIC_")) {
-    return "Claude could not create the commentary. Check integration access and retry.";
+    return "Our commentators couldn't finish this one just now. Your payment is safe; tap Try again at no extra cost.";
   }
-  return "Processing stopped before the video was finished. Check service access and retry.";
+  return "Your video stopped before it was finished. Your payment is safe; tap Try again at no extra cost.";
 }
 
