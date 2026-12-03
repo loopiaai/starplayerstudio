@@ -1116,3 +1116,73 @@ mtime_ms = 1796253121407
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/8821bc0e-f219-41d8-9c5d-85e03262c5fb/a90dd140-8a02-4c52-abe1-040d460321e5"
 storage_version_token = "1796253136327836"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "c8eh3DgqZTJ84_pnrAutl"
+uri = "file://generated-artifacts/quality-1bed020-peter-four-styles/Peter-four-persona-review.zip"
+type = "unspecified"
+title = "Download Peter review pack — videos and judge verdicts"
+description = "Download and unzip, then open index.html in Chrome or Safari. Contains the three completed MP4s, standalone players and all four script/judge reports. Classic failed voice timing and has no new video."
+logical_id = "6ea0bff3-a159-4f39-9b93-cda20bc5d8c2"
+content_hash = "sha256:6adf0872f18e2befbe545b498bec6e44c613946c9b5863235aa643e3caaaa6d7"
+size = 41324421
+mtime_ms = 1796259322515
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/6ea0bff3-a159-4f39-9b93-cda20bc5d8c2/9944327e-0e4c-4d08-8747-1e79252db4b3"
+storage_version_token = "1796259362093553"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "-ZnobQhUTj5qY61SZOSqS"
+uri = "file://generated-artifacts/quality-1bed020-peter-four-styles/delivery/Peter-Big-Moment.mp4"
+type = "video"
+title = "Peter — Big Moment · Max"
+description = "New-script render using the revised briefs and judge. Gemini won after Claude’s keeper-action error was recorded."
+logical_id = "6eddd870-f403-40cc-9e91-065cc96cbc18"
+content_hash = "sha256:a29fe456778426aa152326b06dde7cd5ea90144756edce20bc06fd417904325b"
+size = 4567764
+mtime_ms = 1796259319455
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/6eddd870-f403-40cc-9e91-065cc96cbc18/af306cef-8d22-4e26-9d24-ca80632ee928"
+storage_version_token = "1796259388624728"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "c4IUqcBflymKFCGzNkeA8"
+uri = "file://generated-artifacts/quality-1bed020-peter-four-styles/delivery/Peter-Playful.mp4"
+type = "video"
+title = "Peter — Playful · Toby"
+description = "New-script render. Claude was the only passing candidate, so no head-to-head judge verdict was produced."
+logical_id = "fde94beb-aba9-4139-a872-917c28cf1b11"
+content_hash = "sha256:d7d7c0a0b17a4fd30c1503c0837a299da0f997c9f30ad80bdbedbbe2667943ca"
+size = 4566959
+mtime_ms = 1796259319927
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/fde94beb-aba9-4139-a872-917c28cf1b11/f7024c30-d59e-499d-932d-50f7abf2013d"
+storage_version_token = "1796259390035470"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "YFYzWGv5LtPnx-6PDZ3r7"
+uri = "file://generated-artifacts/quality-1bed020-peter-four-styles/delivery/Peter-Bold.mp4"
+type = "video"
+title = "Peter — Bold · Elliot"
+description = "New-script render. Claude won both blind judging rounds with zero factual faults recorded."
+logical_id = "f4ff902d-3704-4c7a-8c82-e6a6c3946865"
+content_hash = "sha256:746a4fb00572ffa13ae1eff13aa741acb31124742c72a6ea1d0034308b5c9087"
+size = 4570239
+mtime_ms = 1796259320472
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/f4ff902d-3704-4c7a-8c82-e6a6c3946865/d7b4baa4-4435-4f35-bc92-87fc5f12c8c1"
+storage_version_token = "1796259391398382"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "-_ESljXs_FZSADuA9WCp4"
+uri = "file://generated-artifacts/quality-1bed020-peter-four-styles/delivery/Peter-judge-verdicts.html"
+type = "html"
+title = "Peter — complete judge verdicts and scripts"
+description = "Exact commentator and judge entries for all four personas, with the selected scripts and Classic’s missing-video explanation."
+logical_id = "ab266bdc-e338-4d51-a9c1-d3377b881b58"
+content_hash = "sha256:504e7d921da39ec8dd166ac2038b698ce4bee3038858019c19dce500427f6b68"
+size = 16410
+mtime_ms = 1796259374494
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/ab266bdc-e338-4d51-a9c1-d3377b881b58/091aa475-ec7d-4347-9151-5871e8967cc1"
+storage_version_token = "1796259392728386"
+content_type = "text/html"
