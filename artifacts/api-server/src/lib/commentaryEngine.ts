@@ -11,7 +11,7 @@
  * pieces are tidied or dropped. Only "not football" ends a clip.
  */
 import type { CommentaryPersonality, CommentarySegment, SportEvent } from "@workspace/db";
-import { commentateBrief, watchBrief, type TeamSheetInput } from "./commentaryBriefs";
+import { commentateBrief, watchBrief, type KeyMoment, type TeamSheetInput } from "./commentaryBriefs";
 import type { CommentaryLanguage } from "./commentaryLanguage";
 import { goalCry } from "./goalPerformance";
 import { goalCheckPrompt, goalCheckSchema } from "./premiumTimeline";
@@ -38,7 +38,7 @@ export type EngineInput = {
 
 export type EngineLine = { startSeconds: number; text: string; energy: "calm" | "building" | "peak"; voice: string[]; goalWord: string | null };
 export type EngineCrowd = { atSeconds: number; kind: "swell" | "ooh" | "roar" | "applause" };
-export type Notes = { isFootball: boolean; notes: string; story: string; star: { found: boolean; howRecognised: string; confidence: number } };
+export type Notes = { isFootball: boolean; notes: string; story: string; moment: KeyMoment | null; star: { found: boolean; howRecognised: string; confidence: number } };
 export type Commentary = { goals: Array<{ atSeconds: number; confidence: number }>; lines: EngineLine[]; crowd: EngineCrowd[] };
 
 /** Goals Gemini is this sure of are taken as seen; below it, one focused closer look. */
@@ -60,6 +60,19 @@ const share = (value: unknown, fallback: number): number => {
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const object = (value: unknown) => (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
 
+/** The moment the clip exists for: as the watcher named it, else its most important listed moment. */
+function readMoment(reply: Record<string, unknown>): KeyMoment | null {
+  const named = object(reply.theMoment);
+  const at = num(named.atSeconds);
+  const what = text(named.what, 600) || text(named.description, 600);
+  if (at !== null && at >= 0 && what) return { atSeconds: Math.round(at * 100) / 100, what };
+  const listed = (Array.isArray(reply.moments) ? reply.moments : []).map(object)
+    .map(m => ({ at: num(m.atSeconds), what: text(m.description, 600), importance: num(m.importance) ?? 1, star: m.starInvolved === true }))
+    .filter(m => m.at !== null && m.at >= 0 && m.what)
+    .sort((a, b) => b.importance - a.importance || Number(b.star) - Number(a.star))[0];
+  return listed ? { atSeconds: Math.round(listed.at! * 100) / 100, what: listed.what } : null;
+}
+
 /** Step 1's reply, read leniently. */
 export function readNotes(raw: unknown): Notes {
   const reply = object(raw);
@@ -68,6 +81,7 @@ export function readNotes(raw: unknown): Notes {
     isFootball: reply.isFootball !== false,
     notes: text(reply.telling, 12000) || text(reply.description, 12000),
     story: text(reply.story, 3000),
+    moment: readMoment(reply),
     star: { found: star.found !== false, howRecognised: text(star.howRecognised, 400), confidence: share(star.confidence, 0.7) },
   };
 }
@@ -146,6 +160,7 @@ export function toEvents(notes: Notes, goals: number[]): SportEvent[] {
     { kind: "story", timestampSeconds: 0, description: notes.story || notes.notes.split(/(?<=[.!?])\s/)[0]?.slice(0, 3000) || "", confidence: 1 },
     { kind: "star", timestampSeconds: 0, description: notes.star.howRecognised, confidence: notes.star.found ? notes.star.confidence : 0 },
     ...(notes.notes ? [{ kind: "telling", timestampSeconds: 0, description: notes.notes, confidence: 1 }] : []),
+    ...(notes.moment ? [{ kind: "the_moment", timestampSeconds: notes.moment.atSeconds, description: notes.moment.what, confidence: 1 }] : []),
     ...goals.map(at => ({ kind: "goal", timestampSeconds: at, description: "goal", confidence: 0.95,
       actorRole: "featured" as const, attributionConfidence: 1 })),
   ];
@@ -184,17 +199,17 @@ export async function commentate(input: EngineInput): Promise<{ events: SportEve
   const sheet = sheetOf(input);
   const video = await watchableCopy(input.videoPath, input.workDir);
 
-  // 1. WATCH: second by second, from the first frame, no persona.
+  // 1. WATCH: the best eyes in football, plain and exact, from the first frame; no persona.
   let notes = readNotes(await askGemini(watchBrief(sheet), video, WATCH_FPS.see, "watch"));
   if (!notes.isFootball) throw new Error("NOT_FOOTBALL");
   if (!notes.notes) {
     notes = readNotes(await askGemini(watchBrief(sheet), video, WATCH_FPS.see, "watch"));
     if (!notes.isFootball) throw new Error("NOT_FOOTBALL");
   }
-  input.onReport?.({ stage: "watch", star: notes.star, notes: notes.notes });
+  input.onReport?.({ stage: "watch", star: notes.star, notes: notes.notes, moment: notes.moment });
 
-  // 2. COMMENTATE: with the clip and its own notes.
-  const brief = commentateBrief({ ...sheet, notes: notes.notes || notes.story });
+  // 2. COMMENTATE: with the clip, its own notes and the moment the clip exists for.
+  const brief = commentateBrief({ ...sheet, notes: notes.notes || notes.story, moment: notes.moment });
   let commentary = readCommentary(await askGemini(brief, video, WATCH_FPS.see, "commentate", WRITE_MODEL()), input.durationSeconds);
   if (!commentary.lines.length) {
     // An empty commentary is a hiccup, not a verdict: one more go.
@@ -221,9 +236,11 @@ export async function recommentateToFit(input: EngineInput & { previous: Comment
   const goals = goalTimesFromEvents(input.events);
   const watched = input.events.find(e => e.kind === "telling")?.description
     ?? input.events.find(e => e.kind === "story")?.description ?? "";
+  const named = input.events.find(e => e.kind === "the_moment");
+  const moment = named ? { atSeconds: named.timestampSeconds, what: named.description } : null;
   const previous = input.previous.map(s => `${s.startSeconds.toFixed(1)}s  ${s.spokenText}`).join("\n");
   const ask = [
-    commentateBrief({ ...sheet, notes: watched }), "",
+    commentateBrief({ ...sheet, notes: watched, moment }), "",
     "YOUR COMMENTARY AS RECORDED (data):", previous, "",
     "When your voice recorded it:", ...input.notes.map(n => `- ${n}`), "",
     "Rewrite it so it fits the clip exactly, keeping everything that was great about it.",

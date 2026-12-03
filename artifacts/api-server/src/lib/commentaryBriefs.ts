@@ -1,8 +1,9 @@
 /**
- * THE BRIEFS, as signed off by the owner. Gemini watches and describes the
- * clip; Gemini (with the video) and Claude (from the description) each write a
- * commentary; Gemini judges. The briefs give the commentators what we are, who
- * they are, the customer's team sheet and the clip: nothing that narrows them.
+ * THE BRIEFS, as signed off by the owner. Gemini watches the clip with the
+ * best eyes in football and writes it down like a scout (plain, exact, no
+ * persona), naming the moment the clip exists for; then Gemini commentates
+ * with the clip, its own notes and that moment in front of it. The briefs give
+ * direction, not rules. (callBrief/judgeBrief serve the old flow.)
  * Names spelled as typed, the goal timing and the fit to the clip are handled
  * in code; only the return format (and one child-safety line) sits in a
  * technical footer.
@@ -72,24 +73,31 @@ export function teamSheet(input: TeamSheetInput, full = true): string {
 
 const FORMAT_SAFETY = "Never comment on anyone's looks or body: players may be children.";
 
-/** 1. Gemini watches and describes the clip for its partner. */
+/** The moment the clip exists for, as the watcher named it. */
+export type KeyMoment = { atSeconds: number; what: string };
+
+/** 1. WATCHING: the best eyes in football, writing it down like a scout. No persona, no colour. */
 export function watchBrief(input: TeamSheetInput): string {
   return [
     WHAT_WE_ARE,
     "",
-    "WHO YOU ARE: the greatest football commentator in the world, about to commentate on this clip.",
+    "WHO YOU ARE: the best eyes in football. You see exactly what a touch is and exactly where the ball goes, and you write it down the way a scout does: plain, exact, in order. No commentary and no colour yet: the commentator comes next, and everything they say is built on what you write here. The adjectives are theirs; the facts are yours.",
     "",
     teamSheet(input, false),
     "",
-    `YOUR JOB NOW: watch this ${input.durationSeconds.toFixed(1)}-second clip, every second, from the very first frame to the last, with the sound on. Then describe what happens, second by second, so vividly and precisely that a commentator who hasn't seen it could picture every moment and commentate on it as if they had.`,
+    `YOUR JOB NOW: watch this ${input.durationSeconds.toFixed(1)}-second clip, every second, from the very first frame to the last, with the sound on. Write down what happens, as it happens, with the second it happens.`,
     "",
-    "Captions, text and buttons on the screen, and a loop back to the start, are part of the recording, not the play.",
+    "Follow the ball first: where it is and where it goes, on every touch, from the first kick of the clip to the last. Then who touches it (the team sheet tells you who to look for) and what they do with it, named exactly. Look at the feet and the body before you name a touch: a Rabona, a nutmeg, a chip, a volley, a backheel, a step-over, a slide tackle, a diving save are all different things, and the difference is the whole point. Look at where the ball ends up before you name an outcome: driven low, curled, lofted, deflected, off the woodwork, saved, wide, in the net. The player in front of the goal with nobody behind them is the keeper, whatever the kit looks like from here.",
     "",
-    "Everything we create is built on your description.",
+    "Only the football: the ball, the players, the goal. Not the weather, the pitch, the stands or anything drawn on the screen. Captions, text and buttons, and a loop back to the start, are part of the recording, not the play.",
+    "",
+    "Where you can't see, write [unclear] and move on. A gap is fine. A guess is not, because everything we create is built on your notes.",
+    "",
+    "Then name the moment this clip exists for: the one thing in it the uploader wants the world to see, and the exact second it happens.",
     "",
     "RETURN FORMAT (technical):",
-    "Reply in JSON only. \"telling\" is your description. Also list the key moments with the exact second each happens (a goal is the instant the ball crosses the line), say who the star is and how sure you are, and set isFootball false if this is not football at all.",
-    `{"isFootball":true,"telling":"...","story":"one sentence","star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"goal|save|tackle|interception|block|skill|dribble|through_ball|assist|pass|cross|shot|near_miss|header|build_up|celebration","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
+    "Reply in JSON only. \"telling\" is your notes; \"theMoment\" is the moment the clip exists for. Also list the key moments with the exact second each happens (a goal is the instant the ball crosses the line), say who the star is and how sure you are, and set isFootball false if this is not football at all.",
+    `{"isFootball":true,"telling":"...","story":"one sentence","theMoment":{"atSeconds":0.0,"what":"..."},"star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"goal|save|tackle|interception|block|skill|dribble|through_ball|assist|pass|cross|shot|near_miss|header|build_up|celebration","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
     "importance: 3 = the star's or decisive moment, 2 = a key contribution, 1 = build-up.",
   ].join("\n");
 }
@@ -154,11 +162,11 @@ export function judgeBrief(input: TeamSheetInput & { a: string; b: string }): st
 }
 
 /**
- * THE COMMENTARY BRIEF: Gemini commentates with the clip in front of it and
- * its own second-by-second description (the signed-off briefs). Only the
- * return format is technical.
+ * THE COMMENTARY BRIEF: Gemini commentates with the clip, its own notes and
+ * the moment the clip exists for in front of it. Only the return format is
+ * technical.
  */
-export function commentateBrief(input: TeamSheetInput & { notes: string }): string {
+export function commentateBrief(input: TeamSheetInput & { notes: string; moment?: KeyMoment | null }): string {
   const whose = input.focusMode === "player" && input.playerName ? input.playerName : input.teamName || "the team";
   return [
     WHAT_WE_ARE,
@@ -167,10 +175,13 @@ export function commentateBrief(input: TeamSheetInput & { notes: string }): stri
     "",
     "The clip is in front of you, and here is what you noted as you watched it, second by second:",
     input.notes.trim(),
+    ...(input.moment ? ["", `THE MOMENT this clip exists for, from your notes: at ${input.moment.atSeconds.toFixed(1)} seconds, ${input.moment.what}`] : []),
     "",
     teamSheet(input),
     "",
     `YOUR JOB NOW: this is ${whose}'s moment. Commentate on it so it lives forever.`,
+    "",
+    "A great commentary has a shape. It is already talking as the clip opens. It builds as the play builds. It explodes on the moment this clip exists for, and in that moment it calls exactly what happened, as your notes have it, in the words a football person would use for it: the emotion comes from naming the thing, not from the adjective. Then it gives them the line they will quote to everyone they know. Your notes are your eyes: what they saw, you call; what they marked [unclear], you leave alone.",
     "",
     `YOUR PERSONA: our customers choose from four, and you've been given ${PERSONA_NAME[input.personality]}:`,
     PERSONAS,

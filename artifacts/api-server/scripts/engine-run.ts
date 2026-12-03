@@ -88,6 +88,7 @@ for (const clip of clips) {
       video: path.join(dir, mixes.final.video),
       commentary: voiced.segments.map(s => `${s.startSeconds.toFixed(1)}s  ${s.spokenText}`),
       notes: reports.find(r => r.stage === "watch")?.notes ?? null,
+      moment: reports.find(r => r.stage === "watch")?.moment ?? null,
       firstDraft: reports.find(r => r.stage === "commentate")?.lines ?? null,
       goals: goalTimesFromEvents(events),
       voice: reports.filter(r => r.stage === "voice"),

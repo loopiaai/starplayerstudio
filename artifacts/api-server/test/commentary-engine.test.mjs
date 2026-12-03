@@ -35,6 +35,7 @@ const base = { focusMode: "player", playerName: "Peter", teamName: "Rangers", pe
   voiceId: "SxQeHbQflWybAz4UUcEn", durationSeconds: 15, videoPath: video, workDir: temp };
 const NOTES = "0.0s: the keeper in yellow kicks it long. 1.5s: a low through ball along the ground to Peter. 6.8s: he finishes low into the corner.";
 const watchReply = (extra = {}) => ({ isFootball: true, telling: NOTES, story: "Peter scores from a through ball.",
+  theMoment: { atSeconds: 6.8, what: "Peter's low first-time finish into the corner" },
   star: { found: true, howRecognised: "yellow boots", confidence: 0.9 }, ...extra });
 const commentaryReply = (extra = {}) => ({
   goals: [{ atSeconds: 6.8, confidence: 0.95 }],
@@ -45,8 +46,18 @@ const commentaryReply = (extra = {}) => ({
     { startSeconds: 10, text: "Rangers will be dining out on that one", energy: "calm", voice: [] }],
   crowd: [{ atSeconds: 1, kind: "swell" }, { atSeconds: 6.8, kind: "roar" }], ...extra });
 const ok = (json) => ({ text: JSON.stringify(json) });
-const isWatch = (prompt) => /describe what happens, second by second/.test(prompt);
+const isWatch = (prompt) => /Write down what happens, as it happens/.test(prompt);
 const isCommentate = (prompt) => /Commentate on it so it lives forever/.test(prompt);
+
+test("the moment the clip exists for: named by the watcher, else its most important listed moment, else none", () => {
+  assert.deepEqual(engine.readNotes(watchReply()).moment, { atSeconds: 6.8, what: "Peter's low first-time finish into the corner" });
+  const listed = engine.readNotes(watchReply({ theMoment: null, moments: [
+    { atSeconds: 1.5, kind: "through_ball", description: "the through ball", importance: 2 },
+    { atSeconds: 6.8, kind: "goal", description: "the finish", importance: 3, starInvolved: true }] }));
+  assert.deepEqual(listed.moment, { atSeconds: 6.8, what: "the finish" });
+  assert.equal(engine.readNotes(watchReply({ theMoment: { atSeconds: "x" }, moments: [] })).moment, null);
+  assert(engine.toEvents(listed, [6.8]).some(e => e.kind === "the_moment" && e.timestampSeconds === 6.8));
+});
 
 test("replies are read leniently: bad pieces are tidied or dropped, never fail the clip", () => {
   const c = engine.readCommentary({
@@ -97,8 +108,9 @@ test("watch first, then commentate from the notes with the clip in front of it; 
   assert(isWatch(prompts[0]) && isCommentate(prompts[1]), "in that order");
   assert.doesNotMatch(prompts[0], /Persona|Playful|Language:|Voice:/, "watching never sees the persona");
   assert.match(prompts[0], /from the very first frame/);
-  assert.match(prompts[0], /Captions, text and buttons on the screen, and a loop back to the start, are part of the recording, not the play/);
+  assert.match(prompts[0], /Captions, text and buttons, and a loop back to the start, are part of the recording, not the play/);
   assert.match(prompts[1], /here is what you noted as you watched it, second by second:\n0\.0s: the keeper in yellow/, "commentates from its own notes");
+  assert.match(prompts[1], /THE MOMENT this clip exists for, from your notes: at 6\.8 seconds, Peter's low first-time finish into the corner/, "the watcher's moment reaches the writer");
   assert.match(prompts[1], /you've been given Playful/);
   assert.match(prompts[1], /WHAT WE ARE: Star Player Studio/);
   assert.match(segments[0].spokenText, /^The keeper launches it/);
@@ -194,7 +206,17 @@ test("the briefs: the team sheet shows only what was given; the commentary brief
   assert.match(full, /How to spot them: yellow gloves/);
   assert.match(full, /What they want celebrated: the double save/);
   assert.match(briefs.teamSheet({ ...sheet, focusMode: "team", playerName: null }), /Whole team: the whole side is the story/);
-  const c = briefs.commentateBrief({ ...sheet, personality: "savage", notes: NOTES });
+  const w = briefs.watchBrief(sheet);
+  assert.match(w, /the best eyes in football/);
+  assert.match(w, /Follow the ball first/);
+  assert.match(w, /write \[unclear\] and move on/);
+  assert.match(w, /name the moment this clip exists for/);
+  assert.doesNotMatch(w, /commentator in the world|Persona|Classic|Big Moment|Playful|Bold/, "watching has eyes, not a persona");
+  const c = briefs.commentateBrief({ ...sheet, personality: "savage", notes: NOTES, moment: { atSeconds: 2.9, what: "the double save" } });
+  assert.match(c, /THE MOMENT this clip exists for, from your notes: at 2\.9 seconds, the double save/);
+  assert.match(c, /A great commentary has a shape/);
+  assert.match(c, /calls exactly what happened, as your notes have it/);
+  assert.doesNotMatch(briefs.commentateBrief({ ...sheet, notes: NOTES }), /THE MOMENT/, "no moment named, no line");
   assert.match(c, /you've been given Bold/);
   assert.match(c, /beyond even Peter Drury's poetry/);
   assert.match(c, /Your voice speaks about [\d.]+ words a second/);
