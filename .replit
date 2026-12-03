@@ -27,3 +27,6 @@ packages = ["ffmpeg"]
 
 [userenv.development]
 STRIPE_DEVELOPMENT_CONNECTION_ID = "conn_stripe_01M8M66FB81C3C498S5YE8J674"
+
+[userenv.production]
+COMMENTARY_WRITE_MODEL = "gemini-3.1-pro-preview"
