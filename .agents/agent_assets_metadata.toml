@@ -1186,3 +1186,311 @@ mtime_ms = 1796259374494
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/ab266bdc-e338-4d51-a9c1-d3377b881b58/091aa475-ec7d-4347-9151-5871e8967cc1"
 storage_version_token = "1796259392728386"
 content_type = "text/html"
+
+[[outputs]]
+id = "BncEsz-XcYzKqzpJrVHXJ"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/summary.json"
+type = "unspecified"
+title = "summary.json — all 20 engine runs"
+description = "Raw run summary: Gemini’s notes and commentary, detected goals, voice attempts and provider cost for every case."
+logical_id = "572c1f29-d824-4752-9080-60c584b2de58"
+content_hash = "sha256:be3b4a362c97c223b6eff82e0758638010aac9cc1c46bac93c96b24f78e2cdca"
+size = 59223
+mtime_ms = 1796294026920
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/572c1f29-d824-4752-9080-60c584b2de58/a3e83ff9-ffbb-4ee6-bf43-d1216df38710"
+storage_version_token = "1796294165727782"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Brmq-jqFhY7jP4SnB-iDW"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/clips.json"
+type = "unspecified"
+title = "clips.json — test settings"
+description = "The 20 configurations: four distinct source clips, each tested with the same five persona/voice/language setups."
+logical_id = "ae41b98d-510f-4250-979d-1b8dd0656ff4"
+content_hash = "sha256:aac0be3bbbe94e822d4144d3e93d2ad542186ef1a32725e3e5496e79bad8312c"
+size = 6289
+mtime_ms = 1796292563223
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/ae41b98d-510f-4250-979d-1b8dd0656ff4/11489c0d-d047-4370-b05d-755a22d89bea"
+storage_version_token = "1796294167075384"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Mq8z5rlYLAgyT3FkQW5EU"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/rafa-team-classic-daniel/rafa-team-classic-daniel-final.mp4"
+type = "video"
+title = "Team-goal clip — Classic · Daniel"
+description = "English; Team: real madrid. Goal timestamps: 17.6s. Recorded provider cost: $0.1159."
+logical_id = "7beba815-eff9-4d1c-9333-4c42fb197304"
+content_hash = "sha256:98314d74f157a7d68bf6a229aa10f0c01a80c572bde574a70c9b4fd335c9e7f7"
+size = 13317486
+mtime_ms = 1796292711959
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/7beba815-eff9-4d1c-9333-4c42fb197304/0d6c69f6-ce48-4709-9d86-8bd0a538abdd"
+storage_version_token = "1796294168549933"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "dd57e83ERyPKrIXSeiUfX"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/rafa-team-big-moment-max/rafa-team-big-moment-max-final.mp4"
+type = "video"
+title = "Team-goal clip — Big Moment · Max"
+description = "English; Team: real madrid. Goal timestamps: 17.5s. Recorded provider cost: $0.0571."
+logical_id = "f30e7c5a-7e64-49cd-a46b-a5abe538fdfc"
+content_hash = "sha256:84646da0b763043d8436964ec580eeb0ea0e4dcdb8532a3f078d37b9ac5cf43e"
+size = 13312307
+mtime_ms = 1796292796271
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/f30e7c5a-7e64-49cd-a46b-a5abe538fdfc/8991fcda-e5bd-475d-990a-cde267cc9f31"
+storage_version_token = "1796294170065539"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "I2ZGRNCkCm-mbEBR-4txt"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/rafa-team-playful-toby/rafa-team-playful-toby-final.mp4"
+type = "video"
+title = "Team-goal clip — Playful · Toby"
+description = "English; Team: real madrid. Goal timestamps: 17.4s. Recorded provider cost: $0.0550."
+logical_id = "cbbca382-b4d2-478f-aac9-c1e447f3eada"
+content_hash = "sha256:b251cdb48d8f628acce99b4a143e6248b78f6e41a382b6b4f5176224d0949626"
+size = 13325356
+mtime_ms = 1796292877987
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/cbbca382-b4d2-478f-aac9-c1e447f3eada/3f5880fe-0b04-4b29-91eb-7bfb4448d357"
+storage_version_token = "1796294171585571"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "rmHaK25Da6Th4hgH0rkmI"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/rafa-team-bold-elliot/rafa-team-bold-elliot-final.mp4"
+type = "video"
+title = "Team-goal clip — Bold · Elliot"
+description = "English; Team: real madrid. Goal timestamps: 17.5s. Recorded provider cost: $0.0582."
+logical_id = "68c807f9-e5d8-42f7-ae8a-2ed3b0768252"
+content_hash = "sha256:54adcff965a36732d94f2b8ae2547311a82bb520ed7f547e8b9ab6e0bb81688b"
+size = 13318736
+mtime_ms = 1796292967763
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/68c807f9-e5d8-42f7-ae8a-2ed3b0768252/7b1c43ff-633a-48b8-83b1-c0f6347d0ec4"
+storage_version_token = "1796294173077521"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "YJcHxCk3T6oq1JEftKYl5"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/rafa-team-spanish-diego/rafa-team-spanish-diego-final.mp4"
+type = "video"
+title = "Team-goal clip — Big Moment Spanish · Diego"
+description = "Spanish; Team: real madrid. Goal timestamps: 17.4s. Recorded provider cost: $0.0466."
+logical_id = "ed628cac-e988-467c-89b4-b2e9787b8dc9"
+content_hash = "sha256:c26202d5f615938cbb0f2ff1c42d9888f3e7de8420185c990333644a45ec1462"
+size = 13325128
+mtime_ms = 1796293042183
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/ed628cac-e988-467c-89b4-b2e9787b8dc9/d1b238ac-f7f8-4802-a26e-a856dc263067"
+storage_version_token = "1796294174551023"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "2dPEwcMD53EarmNFhG3wo"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/peter-player-classic-daniel/peter-player-classic-daniel-final.mp4"
+type = "video"
+title = "Player-spotlight clip — Classic · Daniel"
+description = "English; Player: Peter. Goal timestamps: 6.8s. Recorded provider cost: $0.0420."
+logical_id = "8b6a3a80-b2f5-4b6f-935a-998a6a35fa98"
+content_hash = "sha256:5b2b7bb209d86220db2d26f40af56e0f0561f19af2d523ce4f7e0e2ffaca8fca"
+size = 4565901
+mtime_ms = 1796293097012
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/8b6a3a80-b2f5-4b6f-935a-998a6a35fa98/7309203e-ca8e-45ac-a5e9-cd20dfc5e27f"
+storage_version_token = "1796294175970879"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "h8jYtUW73V_mubwyfiSA2"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/peter-player-big-moment-max/peter-player-big-moment-max-final.mp4"
+type = "video"
+title = "Player-spotlight clip — Big Moment · Max"
+description = "English; Player: Peter. Goal timestamps: 6.6s. Recorded provider cost: $0.0466."
+logical_id = "bec1d554-2872-4d22-b57e-709c47d19312"
+content_hash = "sha256:6e86ae78fa245b117a6b585b5bcff8182aa21badf84d2158fd1194126e6f74a9"
+size = 4564616
+mtime_ms = 1796293161455
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/bec1d554-2872-4d22-b57e-709c47d19312/201c3107-f25f-4e70-baff-0a6d450637ff"
+storage_version_token = "1796294177414556"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "ZoJDE_6J8hoTzFOGTQVSw"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/peter-player-playful-toby/peter-player-playful-toby-final.mp4"
+type = "video"
+title = "Player-spotlight clip — Playful · Toby"
+description = "English; Player: Peter. Goal timestamps: 6.8s. Recorded provider cost: $0.0483."
+logical_id = "17ddd034-f35a-4f99-b1ff-2a5ba9bae1c6"
+content_hash = "sha256:eec62d5671fc02b353086a9584a64fa97ffcf78e1b24fc3bdff1d8de42461500"
+size = 4571214
+mtime_ms = 1796293223331
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/17ddd034-f35a-4f99-b1ff-2a5ba9bae1c6/c5c8fc5d-8167-4fd5-b44a-b1ae78510876"
+storage_version_token = "1796294178748407"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "dbHkuNM7eX6OjsNt70kTX"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/peter-player-bold-elliot/peter-player-bold-elliot-final.mp4"
+type = "video"
+title = "Player-spotlight clip — Bold · Elliot"
+description = "English; Player: Peter. Goal timestamps: 6.8s. Recorded provider cost: $0.0528."
+logical_id = "575b38be-0cd5-482b-98c7-a8d3755e0133"
+content_hash = "sha256:550bbf82d272d52e14611eea28ed2553498fd885197845284c9b2180bf4b1a82"
+size = 4563590
+mtime_ms = 1796293286795
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/575b38be-0cd5-482b-98c7-a8d3755e0133/d8170b29-7892-4ea5-9563-ecfa47c01330"
+storage_version_token = "1796294180082416"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "5WOSq2igV8IZemkG2xikO"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/peter-player-spanish-diego/peter-player-spanish-diego-final.mp4"
+type = "video"
+title = "Player-spotlight clip — Big Moment Spanish · Diego"
+description = "Spanish; Player: Peter. Goal timestamps: 6.6s. Recorded provider cost: $0.0406."
+logical_id = "669477bb-dcce-44d1-b7c4-a74a5eb7b47e"
+content_hash = "sha256:f49df85a616b2d6347b0e85cdc4905976a0810572164a207d22c0fab2686c3f0"
+size = 4579904
+mtime_ms = 1796293337443
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/669477bb-dcce-44d1-b7c4-a74a5eb7b47e/fb7eb039-e328-41be-a475-a98fa4cf537e"
+storage_version_token = "1796294181433445"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "PPliVgLRKPRLIo6Ytc84i"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/keeper-save-classic-daniel/keeper-save-classic-daniel-final.mp4"
+type = "video"
+title = "Keeper-save clip — Classic · Daniel"
+description = "English; Team: the team. Goal timestamps: none detected. Recorded provider cost: $0.0310."
+logical_id = "05c26eb8-120d-4002-831f-87e2e7e1d3ce"
+content_hash = "sha256:a447b5729e6885e98b459714d680c55ae5d3a98bd5402f879dc3e30a4084c6ff"
+size = 10080344
+mtime_ms = 1796293399791
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/05c26eb8-120d-4002-831f-87e2e7e1d3ce/c07e1b41-66f7-46ba-85e0-364cb16adb12"
+storage_version_token = "1796294182870374"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "xKMfv3kwuUUekZCLQTawE"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/keeper-save-big-moment-max/keeper-save-big-moment-max-final.mp4"
+type = "video"
+title = "Keeper-save clip — Big Moment · Max"
+description = "English; Team: the team. Goal timestamps: none detected. Recorded provider cost: $0.0298."
+logical_id = "99fd4172-f380-4f50-807f-47650eb89fc3"
+content_hash = "sha256:7a5fa78192bb5e44fa7f4645a8ff6be5d57eece5501b20d2c68ad94cbc772a12"
+size = 10077847
+mtime_ms = 1796293461059
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/99fd4172-f380-4f50-807f-47650eb89fc3/6d33d7eb-98ab-4efd-ab9a-bf4077ad7f3b"
+storage_version_token = "1796294184306543"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "hW7agcKi2XAe_5Bqs_O0B"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/keeper-save-playful-toby/keeper-save-playful-toby-final.mp4"
+type = "video"
+title = "Keeper-save clip — Playful · Toby"
+description = "English; Team: the team. Goal timestamps: none detected. Recorded provider cost: $0.0343."
+logical_id = "5d2d1a55-49d7-4fab-8391-5c672974879a"
+content_hash = "sha256:7784043d64abe69cac6b857cde055daad1199b62efb36fc9aba81048fe525afa"
+size = 10081342
+mtime_ms = 1796293521255
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/5d2d1a55-49d7-4fab-8391-5c672974879a/8125e291-f50e-4fb9-a68c-8cb0fb18b1c7"
+storage_version_token = "1796294185757663"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "8nvo0M6MONnGnkD_poup-"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/keeper-save-bold-elliot/keeper-save-bold-elliot-final.mp4"
+type = "video"
+title = "Keeper-save clip — Bold · Elliot"
+description = "English; Team: the team. Goal timestamps: none detected. Recorded provider cost: $0.0336."
+logical_id = "2443d6ec-7e0b-4bf7-8a34-00ea62f8ca36"
+content_hash = "sha256:a0c95d74a09d69cd58fa67895ff76dc81df8ffe813ea7e057a6e7edfa7063b15"
+size = 10080668
+mtime_ms = 1796293583271
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/2443d6ec-7e0b-4bf7-8a34-00ea62f8ca36/8f7636cb-4231-4669-baa0-9c30376d7ee3"
+storage_version_token = "1796294187132830"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "XGxCOl5NmY-TMPAnQZZzh"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/keeper-save-spanish-diego/keeper-save-spanish-diego-final.mp4"
+type = "video"
+title = "Keeper-save clip — Big Moment Spanish · Diego"
+description = "Spanish; Team: the team. Goal timestamps: none detected. Recorded provider cost: $0.0313."
+logical_id = "7d259391-c537-4fbb-ab52-4e4ddd846180"
+content_hash = "sha256:212b85f86ca2c5f9fb92bfff5c528d75487b6e439d023b2c4ba1c3186417c40b"
+size = 10080484
+mtime_ms = 1796293643219
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/7d259391-c537-4fbb-ab52-4e4ddd846180/e5f6c8e4-1e48-49c7-8e80-d73977af3e02"
+storage_version_token = "1796294188572546"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "9YsB7uNn7rFmPq9odCcVc"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/owner-upload-classic-daniel/owner-upload-classic-daniel-final.mp4"
+type = "video"
+title = "Your uploaded clip — Classic · Daniel"
+description = "English; Team: the team. Goal timestamps: 3.4s. Recorded provider cost: $0.0305."
+logical_id = "a77c28b7-8c3a-42dc-9498-832bb5d45a57"
+content_hash = "sha256:3526210708ce260ab280d300bfd11a48fb495cf4cd282c99b1b877b2ce568f96"
+size = 13621419
+mtime_ms = 1796293711847
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/a77c28b7-8c3a-42dc-9498-832bb5d45a57/d12b0e15-d516-41f7-9af2-27034b7ffdd2"
+storage_version_token = "1796294190033296"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "Un0lByGygTCTaj6umeWpi"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/owner-upload-big-moment-max/owner-upload-big-moment-max-final.mp4"
+type = "video"
+title = "Your uploaded clip — Big Moment · Max"
+description = "English; Team: the team. Goal timestamps: 3.2s. Recorded provider cost: $0.0351."
+logical_id = "e8fc2e5a-9b9d-4451-931d-0886ac31bb8b"
+content_hash = "sha256:38dae5e6a7da554f2d5df1f125097cdb0fc35fcb07c318697851e56fb37f37fd"
+size = 13618973
+mtime_ms = 1796293796859
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/e8fc2e5a-9b9d-4451-931d-0886ac31bb8b/b83e6436-59df-4617-96fc-33472d1a3962"
+storage_version_token = "1796294191481217"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "Ht0-l_9pG4BFw3hpaT08n"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/owner-upload-playful-toby/owner-upload-playful-toby-final.mp4"
+type = "video"
+title = "Your uploaded clip — Playful · Toby"
+description = "English; Team: the team. Goal timestamps: 3.5s. Recorded provider cost: $0.0314."
+logical_id = "b2f9dadc-4dc1-41fd-b344-6c90101617ae"
+content_hash = "sha256:a8e88bddaa3d8247f4523052613a9cbc7b9f0f1533820d6fa0300c7f2aa64d20"
+size = 13618201
+mtime_ms = 1796293868307
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/b2f9dadc-4dc1-41fd-b344-6c90101617ae/d264f96b-ed1f-4937-963e-e773bbf783ff"
+storage_version_token = "1796294192994544"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "BMNCIlcfCTrEhCud2q4AT"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/owner-upload-bold-elliot/owner-upload-bold-elliot-final.mp4"
+type = "video"
+title = "Your uploaded clip — Bold · Elliot"
+description = "English; Team: the team. Goal timestamps: 3.4s. Recorded provider cost: $0.0315."
+logical_id = "0945045e-970d-47b9-b13b-87ac6e1160fe"
+content_hash = "sha256:9b32c1685cfb8e5e86d55606b8bd20e7e00ab5ec5fefbd8a7acb953534448a16"
+size = 13618876
+mtime_ms = 1796293942615
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/0945045e-970d-47b9-b13b-87ac6e1160fe/9c436bd4-0c21-4fbb-9961-2dbd112d56a9"
+storage_version_token = "1796294194519301"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "067veUiOnvFQNcPMLJgUx"
+uri = "file://generated-artifacts/engine-9cf68a5-four-clips-five-setups/out/owner-upload-spanish-diego/owner-upload-spanish-diego-final.mp4"
+type = "video"
+title = "Your uploaded clip — Big Moment Spanish · Diego"
+description = "Spanish; Team: the team. Goal timestamps: 3.6s. Recorded provider cost: $0.0343."
+logical_id = "9a42dc47-28ca-4205-9222-abb1f51df547"
+content_hash = "sha256:beb438ba34d2b7e0082f010712e0cbe7115ff8cbc1e5250caff7b614eb52ba88"
+size = 13625906
+mtime_ms = 1796294024380
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:edeb057e-9dc0-403c-b98d-d4e2028d2208/9a42dc47-28ca-4205-9222-abb1f51df547/2227afd4-b9c1-4d46-9eca-6450c252eab0"
+storage_version_token = "1796294196030736"
+content_type = "video/mp4"
