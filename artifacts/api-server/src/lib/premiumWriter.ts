@@ -18,13 +18,17 @@ import { getCommentaryVoicePerformance, voicePace } from "./voiceCatalogue";
 import type { SharedTimeline } from "./premiumTimeline";
 
 export const crowdKinds = ["swell", "ooh", "roar", "applause"] as const;
-/** Eleven v3 performance tags the writer may use to direct the voice, line by line. */
-export const voiceTags = ["whispers", "curious", "excited", "shouts", "laughs", "sighs", "mischievously"] as const;
-export type VoiceTag = typeof voiceTags[number];
-/** The writer's voice direction, cleaned: known tags only, at most two. */
+/**
+ * The writer directs the voice line by line in Eleven v3's words (whispers,
+ * gasps, shouts, breathless, ...). Any short direction passes: one to three
+ * plain words, at most two per line. Only shape is checked, never the word.
+ */
+export const VOICE_TAG_SHAPE = /^[a-z]+(?:[ -][a-z]+){0,2}$/;
+export type VoiceTag = string;
 export function knownVoiceTags(tags: readonly string[] | undefined): VoiceTag[] {
-  return (tags ?? []).map(t => t.trim().toLowerCase().replace(/^\[|\]$/g, ""))
-    .filter((t): t is VoiceTag => (voiceTags as readonly string[]).includes(t)).slice(0, 2);
+  return (tags ?? []).map(t => t.trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\s+/g, " "))
+    .filter(t => t.length >= 2 && t.length <= 24 && VOICE_TAG_SHAPE.test(t))
+    .filter((t, i, all) => all.indexOf(t) === i).slice(0, 2);
 }
 export type CrowdKind = typeof crowdKinds[number];
 
@@ -105,7 +109,7 @@ export function writerPrompt({
     ...(craftGuidanceEnabled() ? [
       "- The payoff must finish before the clip ends; when time is tight, the stadium's beat can be short or skipped, the payoff can't.",
       "- When the goal comes late, the goal call and the name come first: keep the call itself short enough to fit before your next line (a held cry takes time), put a name in it only if it fits, and keep the payoff to a few words or drop the crowd's beat.",
-      `- Direct your own voice: each line may carry up to two performance tags in "voice" (${voiceTags.join(", ")}), so the hush before the shot, the explosion and the proud payoff each sound different. Leave it empty when the words carry it.`,
+      `- Direct your own voice: each line may carry up to two short words in "voice" (whispers, gasps, shouts, breathless, laughs, ...), so the hush before the shot, the explosion and the proud payoff each sound different. Leave it empty when the words carry it.`,
     ] : []),
     "- Direct the crowd: a swell as the attack builds, an 'ooh' on a near miss, a roar on a goal, applause for a great save or tackle. The crowd is always there underneath you.",
     "- Never mention anyone's looks or body. Players may be children or adults: joyful and generous.",

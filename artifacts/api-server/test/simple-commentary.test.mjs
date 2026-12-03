@@ -252,8 +252,10 @@ test("the goal roar comes from the confirmed goal and can never be lost; clashin
   ];
   const cues = crowdCuesFromTracks(tracks, 20.94, [17.5]);
   assert.deepEqual(cues.map(c => c.kind), ["swell", "roar"], "without real line lengths, no crowd-only roar is placed");
-  assert.deepEqual(crowdCuesFromTracks(tracks, 20.94, []).map(c => c.kind), ["swell", "applause"],
-    "no roar without a confirmed goal, even if the writer asked for one");
+  assert.deepEqual(crowdCuesFromTracks(tracks, 20.94, []).map(c => c.kind), ["swell", "cheer", "applause"],
+    "no sustained roar without a confirmed goal: the writer's roar is a short cheer");
+  const cheer = crowdCuesFromTracks(tracks, 20.94, []).find(c => c.kind === "cheer");
+  assert.equal(cheer.startSeconds, 17.5); assert(cheer.durationSeconds <= 2.5 && cheer.gain < 1);
   assert.deepEqual(launchCrowdCues(tracks, 20.94, [17.5]).map(c => c.kind), ["swell", "roar"], "launch mix kept for comparison");
 });
 
@@ -452,11 +454,13 @@ test("the writer directs its own voice: tags reach the performance; a goal call 
   assert.deepEqual(performanceTags({ personality: "epic", delivery: "explosive; voice=whispers; must=m1:goal@5.00 CONFIRMED_GOAL_CALL" }),
     ["[excited]", "[whispers]"], "a goal call keeps its energy");
   assert.deepEqual(performanceTags({ personality: "professional", delivery: "urgent rising" }), ["[excited]"], "no direction: as launched");
+  assert.deepEqual(performanceTags({ personality: "epic", delivery: "steady; voice=gasps+in awe" }), ["[gasps]", "[in awe]"], "any short direction reaches the voice");
+  assert.deepEqual(performanceTags({ personality: "epic", delivery: "steady; voice=breathless" }), ["[breathless]"]);
   const { timeline } = timelineFor([moment(5, "goal", { starInvolved: true })]);
   const script = { lines: [{ ...line(0.3, "Mandy for Rangers, quiet now"), voice: ["Whispers", "[made-up]"] },
     { ...line(5, "GOAL! Mandy!", "peak"), calls: timeline.goalIds[0] }], crowd: [] };
   const segments = scriptToSegments(script, timeline, 12, "en");
-  assert.match(segments[0].delivery, /; voice=whispers$/);
+  assert.match(segments[0].delivery, /; voice=whispers\+made-up$/, "any short direction passes to the voice");
   assert.doesNotMatch(segments[1].delivery, /voice=/);
 });
 

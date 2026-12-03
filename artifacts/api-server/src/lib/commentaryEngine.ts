@@ -3,7 +3,8 @@
  *   1. WATCH: with the best eyes in football and a scout's pen it writes down
  *      the clip from the first frame (no persona) and names the moment the
  *      clip exists for; then a closer look at the seconds around that moment,
- *      close up and every frame, to name the touch exactly.
+ *      close up and every frame, to name the touch exactly (the touch only:
+ *      what happened and when stay as the whole clip showed them).
  *   2. COMMENTATE: with the clip in front of it, its own notes and the moment,
  *      it writes the commentary in the customer's persona, language and voice,
  *      marking its goals and its goal cry; then it hears its first take back
@@ -166,7 +167,9 @@ export function toSegments(lines: EngineLine[], crowd: EngineCrowd[], goals: num
     segments[chosen.i].delivery += `; must=g${g + 1}:goal@${at.toFixed(2)}${word ? `; goalword=${word.replace(/;/g, "")}` : ""}`;
   });
   for (const cue of crowd) {
-    if (cue.kind === "roar" || !segments.length) continue; // goal roars come from the confirmed goals
+    if (!segments.length) continue;
+    // The sustained goal roar comes from the confirmed goals; a writer's roar near one is that roar.
+    if (cue.kind === "roar" && goals.some(g => Math.abs(g - cue.atSeconds) < 3)) continue;
     let owner = 0;
     segments.forEach((s, i) => { if (s.startSeconds <= cue.atSeconds + 0.01) owner = i; });
     segments[owner].delivery += `; crowd=${cue.kind}@${Math.round((cue.atSeconds - segments[owner].startSeconds) * 100) / 100}`;
@@ -222,19 +225,25 @@ export async function closerLookCopy(videoPath: string, workDir: string, moment:
   return { video, from, to };
 }
 
-/** The closer look never fails a clip: on any trouble the moment stays as first seen. */
+/**
+ * The closer look never fails a clip and never changes what happened or when:
+ * it only names the touch. On any trouble the moment stays as first seen.
+ */
 async function lookCloser(input: EngineInput, sheet: TeamSheetInput, notes: Notes): Promise<Notes> {
   if (!notes.moment) return notes;
   try {
     const { video, from, to } = await closerLookCopy(input.videoPath, input.workDir, notes.moment, input.durationSeconds);
     const seen = object(await askGemini(closerLookBrief({ ...sheet, moment: notes.moment, from, to }), video, CLOSER_LOOK_FPS, "closer look"));
-    const what = text(seen.what, 600);
-    const at = num(seen.atSeconds);
-    if (!what) return notes;
-    const moment: KeyMoment = { ...notes.moment, what,
-      atSeconds: at !== null && at >= from - 0.5 && at <= to + 0.5 ? Math.round(at * 100) / 100 : notes.moment.atSeconds };
-    input.onReport?.({ stage: "closer-look", from, to, cropped: !!notes.moment.where, before: notes.moment.what, after: what, at: moment.atSeconds });
-    return { ...notes, moment, notes: `${notes.notes}\n\nA closer look at ${moment.atSeconds.toFixed(1)}s, every frame: ${what}` };
+    const touch = text(seen.touch, 400) || text(seen.what, 400);
+    if (!touch || /^\[?unclear\]?\.?$/i.test(touch)) {
+      input.onReport?.({ stage: "closer-look", from, to, cropped: !!notes.moment.where, touch: touch || null, used: false });
+      return notes;
+    }
+    input.onReport?.({ stage: "closer-look", from, to, cropped: !!notes.moment.where, touch, used: true });
+    const at = notes.moment.atSeconds.toFixed(1);
+    return { ...notes,
+      moment: { ...notes.moment, what: `${notes.moment.what.replace(/\.\s*$/, "")}. Seen close up, the touch: ${touch}` },
+      notes: `${notes.notes}\n\nA closer look at the touch at ${at}s, every frame: ${touch}` };
   } catch (error) {
     input.onReport?.({ stage: "closer-look", skipped: error instanceof Error ? error.message : String(error) });
     return notes;
@@ -296,7 +305,7 @@ export async function commentate(input: EngineInput): Promise<{ events: SportEve
     ].join("\n"), video, WATCH_FPS.see, "recommentate", WRITE_MODEL()).catch(() => null), input.durationSeconds);
     if (again.lines.length) commentary = { ...commentary, lines: again.lines, crowd: again.crowd };
   }
-  input.onReport?.({ stage: "commentate", goals: kept, overruled, lines: asText(commentary.lines) });
+  input.onReport?.({ stage: "commentate", goals: kept, overruled, moment: notes.moment, lines: asText(commentary.lines) });
 
   // 3. THE SECOND TAKE: the commentator hears its first take against the clip and makes it better. Never rejects.
   const take2 = readCommentary(await askGemini([

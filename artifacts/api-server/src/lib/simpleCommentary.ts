@@ -674,12 +674,15 @@ const crowdShape: Record<CrowdKind, { gain: number; seconds: number }> = {
 
 type CueTrack = { startSeconds: number; segment: CommentarySegment; goalWordAt?: number; durationSeconds?: number };
 
-function writerCues(tracks: CueTrack[]): Array<{ kind: CrowdKind; start: number }> {
+/** The writer's roar on a moment that isn't a goal: a short cheer, never the sustained goal roar. */
+const WRITER_ROAR_CHEER = { gain: 0.75, seconds: 2.5 };
+
+function writerCues(tracks: CueTrack[], roarsAllowed = false): Array<{ kind: CrowdKind; start: number }> {
   const writer: Array<{ kind: CrowdKind; start: number }> = [];
   for (const track of tracks) {
     for (const match of track.segment.delivery.matchAll(CROWD_TAG)) {
       const kind = match[1] as CrowdKind;
-      if (kind === "roar") continue; // goal roars come from the timeline only
+      if (kind === "roar" && !roarsAllowed) continue; // goal roars come from the timeline only
       writer.push({ kind, start: Math.max(0, track.startSeconds + Number(match[2])) });
     }
   }
@@ -724,7 +727,8 @@ const GOAL_ROAR_LUFS = -15;
  *   stadium erupts, and it makes way again for the payoff;
  * - a short cheer on confirmed non-goal key moments (from the analysis
  *   timestamps, never inferred from the script's words);
- * - the writer's swells, oohs and applause where they don't clash.
+ * - the writer's swells, oohs and applause where they don't clash, and the
+ *   writer's roar on a non-goal moment as a short cheer.
  */
 export function crowdCuesFromTracks(
   tracks: CueTrack[],
@@ -751,12 +755,18 @@ export function crowdCuesFromTracks(
   for (const t of cheers) {
     cues.push({ kind: "cheer", startSeconds: t, gain: 0.75, durationSeconds: Math.min(2.5, clipDuration - t) });
   }
-  const others = writerCues(tracks)
+  const others = writerCues(tracks, true)
     .filter(c => !clashes(c.start))
     .filter(c => !cheers.some(t => Math.abs(c.start - t) < 1.2))
     .filter(c => !(c.kind === "swell" && goals.some(g => g > c.start && g - c.start < 1)))
     .filter((c, i, all) => i === 0 || !(all[i - 1].kind === c.kind && c.start - all[i - 1].start < 1.5));
   for (const c of others) {
+    if (c.kind === "roar") {
+      // The writer asked the stadium to erupt on a save, a tackle, a piece of skill: a short cheer.
+      cues.push({ kind: "cheer", startSeconds: c.start, gain: WRITER_ROAR_CHEER.gain,
+        durationSeconds: Math.max(0.5, Math.min(WRITER_ROAR_CHEER.seconds, clipDuration - c.start)) });
+      continue;
+    }
     const shape = crowdShape[c.kind];
     const nextGoal = goals.find(g => g > c.start) ?? Infinity;
     const seconds = c.kind === "swell" ? Math.min(shape.seconds, nextGoal - c.start + 0.3) : shape.seconds;

@@ -90,6 +90,7 @@ for (const clip of clips) {
       notes: reports.find(r => r.stage === "watch")?.notes ?? null,
       moment: reports.find(r => r.stage === "watch")?.moment ?? null,
       closerLook: reports.find(r => r.stage === "closer-look") ?? null,
+      momentToWriter: (reports.find(r => r.stage === "commentate") ?? {}).moment ?? null,
       firstDraft: reports.find(r => r.stage === "commentate")?.lines ?? null,
       secondTake: reports.find(r => r.stage === "second-take")?.after ?? null,
       goals: goalTimesFromEvents(events),

@@ -40,8 +40,8 @@ export function broadcastSpeechRequest({
   };
 }
 
-/** Tags the writer may choose (kept in step with premiumWriter's voiceTags). */
-const DIRECTABLE_TAGS = ["whispers", "curious", "excited", "shouts", "laughs", "sighs", "mischievously"] as const;
+/** The writer's direction, as premiumWriter's knownVoiceTags lets it through: short plain words. */
+const DIRECTABLE_TAG = /^[a-z]+(?:[ -][a-z]+){0,2}$/;
 
 /** Eleven v3 performance tags for one line; shared by per-line and one-take synthesis. */
 export function performanceTags({
@@ -55,8 +55,8 @@ export function performanceTags({
 }): string[] {
   const verifiedGoalCall = /CONFIRMED_GOAL_CALL/i.test(delivery);
   // The writer's own direction comes first; a confirmed goal call never goes quiet.
-  const directed = delivery.match(/;\s*voice=([a-z+]+)/i)?.[1].split("+")
-    .filter(tag => (DIRECTABLE_TAGS as readonly string[]).includes(tag)).slice(0, 2) ?? [];
+  const directed = delivery.match(/;\s*voice=([a-z +-]+)/i)?.[1].toLowerCase().split("+").map(t => t.trim())
+    .filter(tag => tag.length >= 2 && tag.length <= 24 && DIRECTABLE_TAG.test(tag)).slice(0, 2) ?? [];
   if (directed.length) {
     const tags = directed.map(tag => `[${tag}]`);
     if (verifiedGoalCall && !directed.some(tag => tag === "excited" || tag === "shouts")) tags.unshift("[excited]");

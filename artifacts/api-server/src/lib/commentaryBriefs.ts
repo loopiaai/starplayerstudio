@@ -102,7 +102,7 @@ export function watchBrief(input: TeamSheetInput): string {
   ].join("\n");
 }
 
-/** 1b. THE CLOSER LOOK: the same eyes on the few seconds around the moment, close up, every frame. */
+/** 1b. THE CLOSER LOOK: the same eyes on the touch itself, close up, every frame. The touch only: never the outcome. */
 export function closerLookBrief(input: TeamSheetInput & { moment: KeyMoment; from: number; to: number }): string {
   return [
     WHAT_WE_ARE,
@@ -113,11 +113,11 @@ export function closerLookBrief(input: TeamSheetInput & { moment: KeyMoment; fro
     "",
     `You watched the whole ${input.durationSeconds.toFixed(1)}-second clip and named the moment it exists for: at ${input.moment.atSeconds.toFixed(1)} seconds, ${input.moment.what}`,
     "",
-    `Here are seconds ${input.from.toFixed(1)} to ${input.to.toFixed(1)} of that clip, close up, every frame. Watch the feet, the body and the ball through the whole touch, and say exactly what it is and exactly where the ball goes: the technique by its name if it has one, the flight, the outcome. If the close-up shows the moment was something other than you first thought, say what it was. Where even this close you can't tell, write [unclear].`,
+    `You already know what happened: you saw the whole clip. Here are seconds ${input.from.toFixed(1)} to ${input.to.toFixed(1)}, close up, every frame, for one thing only: the touch itself. Watch the feet, the body and the ball at the moment of contact and name the technique exactly, by its name if it has one. The ball may leave this picture before it lands, so do not judge where it ended up from here: that you already saw. Where even this close you can't tell, write [unclear].`,
     "",
     "RETURN FORMAT (technical):",
-    "Reply in JSON only. \"what\" is the moment as you now see it, in one or two plain sentences; \"atSeconds\" is its exact second in the whole clip.",
-    `{"what":"...","atSeconds":${input.moment.atSeconds.toFixed(1)}}`,
+    "Reply in JSON only. \"touch\" is one plain sentence naming the touch as you now see it.",
+    `{"touch":"..."}`,
   ].join("\n");
 }
 
@@ -155,7 +155,7 @@ export function callBrief(input: TeamSheetInput & {
     "RETURN FORMAT (technical):",
     FORMAT_SAFETY,
     `Reply in JSON only: {"lines":[{"startSeconds":0.3,"text":"...","energy":"calm|building|peak","voice":[]}],"crowd":[{"atSeconds":0.0,"kind":"swell|ooh|roar|applause"}]}`,
-    `"voice" may direct a line's delivery (up to two of: whispers, curious, excited, shouts, laughs, sighs, mischievously); "crowd" may direct the stadium.`,
+    `"voice": up to two short words directing how the line is delivered, not what is said (for example whispers, gasps, shouts, breathless, laughs); "crowd" may direct the stadium, and a "roar" on a moment that isn't a goal is a short cheer.`,
   ].join("\n");
 }
 
@@ -215,6 +215,6 @@ export function commentateBrief(input: TeamSheetInput & { notes: string; moment?
     FORMAT_SAFETY,
     "Reply in JSON only:",
     `{"goals":[{"atSeconds":0.0,"confidence":0.0}],"lines":[{"startSeconds":0.3,"text":"...","energy":"calm|building|peak","voice":[],"goalWord":null}],"crowd":[{"atSeconds":0.0,"kind":"swell|ooh|roar|applause"}]}`,
-    `"goals": every goal, with the exact second the ball crosses the line (empty if none). "goalWord": on the line that calls a goal, the exact word of the goal cry as written in that line; otherwise null. "voice" may direct a line's delivery (up to two of: whispers, curious, excited, shouts, laughs, sighs, mischievously); "crowd" may direct the stadium.`,
+    `"goals": every goal, with the exact second the ball crosses the line (empty if none). "goalWord": on the line that calls a goal, the exact word of the goal cry as written in that line; otherwise null. "voice": up to two short words directing how the line is delivered, not what is said (for example whispers, gasps, shouts, breathless, laughs); "crowd" may direct the stadium, and a "roar" on a moment that isn't a goal is a short cheer.`,
   ].join("\n");
 }
