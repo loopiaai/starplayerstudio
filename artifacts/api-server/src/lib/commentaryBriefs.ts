@@ -1,7 +1,8 @@
 /**
  * THE BRIEFS, as signed off by the owner. Gemini watches the clip with the
  * best eyes in football and writes it down like a scout (plain, exact, no
- * persona), naming the moment the clip exists for; then Gemini commentates
+ * persona), naming the moment the clip exists for, then looks closer at
+ * that moment, every frame, and verifies it; then Gemini commentates
  * with the clip, its own notes and that moment in front of it. The briefs give
  * direction, not rules. (callBrief/judgeBrief serve the old flow.)
  * Names spelled as typed, the goal timing and the fit to the clip are handled
@@ -73,8 +74,8 @@ export function teamSheet(input: TeamSheetInput, full = true): string {
 
 const FORMAT_SAFETY = "Never comment on anyone's looks or body: players may be children.";
 
-/** The moment the clip exists for, as the watcher named it; "where" is the part of the frame it happens in (0..1). */
-export type KeyMoment = { atSeconds: number; what: string; where?: { x: number; y: number; w: number; h: number } | null };
+/** The moment the clip exists for, as the watcher named it. */
+export type KeyMoment = { atSeconds: number; what: string };
 
 /** 1. WATCHING: the best eyes in football, writing it down like a scout. No persona, no colour. */
 export function watchBrief(input: TeamSheetInput): string {
@@ -93,31 +94,31 @@ export function watchBrief(input: TeamSheetInput): string {
     "",
     "Where you can't see, write [unclear] and move on. A gap is fine. A guess is not, because everything we create is built on your notes.",
     "",
-    "Then name the moment this clip exists for: the one thing in it the uploader wants the world to see, the exact second it happens, and where in the frame it happens, so we can look at it close up.",
+    "Then name the moment this clip exists for: the one thing in it the uploader wants the world to see, and the exact second it happens.",
     "",
     "RETURN FORMAT (technical):",
     "Reply in JSON only. \"telling\" is your notes; \"theMoment\" is the moment the clip exists for. Also list the key moments with the exact second each happens (a goal is the instant the ball crosses the line), say who the star is and how sure you are, and set isFootball false if this is not football at all.",
-    `{"isFootball":true,"telling":"...","story":"one sentence","theMoment":{"atSeconds":0.0,"what":"...","where":{"x":0.0,"y":0.0,"w":1.0,"h":1.0}},"star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"goal|save|tackle|interception|block|skill|dribble|through_ball|assist|pass|cross|shot|near_miss|header|build_up|celebration","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
-    "importance: 3 = the star's or decisive moment, 2 = a key contribution, 1 = build-up. \"where\": the box in the frame the action fills at that second, as fractions of the width and height from the top left.",
+    `{"isFootball":true,"telling":"...","story":"one sentence","theMoment":{"atSeconds":0.0,"what":"..."},"star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"goal|save|tackle|interception|block|skill|dribble|through_ball|assist|pass|cross|shot|near_miss|header|build_up|celebration","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
+    "importance: 3 = the star's or decisive moment, 2 = a key contribution, 1 = build-up.",
   ].join("\n");
 }
 
-/** 1b. THE CLOSER LOOK: the same eyes on the touch itself, close up, every frame. The touch only: never the outcome. */
-export function closerLookBrief(input: TeamSheetInput & { moment: KeyMoment; from: number; to: number }): string {
+/** 1b. THE MOMENT, VERIFIED: the same eyes on the seconds around the moment, every frame, following the ball to where it ends up. */
+export function verifyMomentBrief(input: TeamSheetInput & { moment: KeyMoment; from: number; to: number }): string {
   return [
     WHAT_WE_ARE,
     "",
-    "WHO YOU ARE: the best eyes in football, taking a closer look.",
+    "WHO YOU ARE: the best eyes in football, looking closer at the moment.",
     "",
     teamSheet(input, false),
     "",
     `You watched the whole ${input.durationSeconds.toFixed(1)}-second clip and named the moment it exists for: at ${input.moment.atSeconds.toFixed(1)} seconds, ${input.moment.what}`,
     "",
-    `You already know what happened: you saw the whole clip. Here are seconds ${input.from.toFixed(1)} to ${input.to.toFixed(1)}, close up, every frame, for one thing only: the touch itself. Watch the feet, the body and the ball at the moment of contact and name the technique exactly, by its name if it has one. The ball may leave this picture before it lands, so do not judge where it ended up from here: that you already saw. Where even this close you can't tell, write [unclear].`,
+    `Here are seconds ${input.from.toFixed(1)} to ${input.to.toFixed(1)} of that clip, every frame, in full detail. This is the closer look, and it decides. Watch the feet, the body and the ball through the touch, and name the touch exactly, by its name if it has one. Then follow the ball to where it ends up and say exactly what happened: in the net, saved, off the post or bar, wide, blocked, kept out, won, lost, whatever it truly is. A ball that hits the post can still go in; a ball the keeper touches can still cross the line: follow it all the way. If this shows the moment differently from how you first saw it, say what it really was. Where even this close you can't tell, write [unclear].`,
     "",
     "RETURN FORMAT (technical):",
-    "Reply in JSON only. \"touch\" is one plain sentence naming the touch as you now see it.",
-    `{"touch":"..."}`,
+    "Reply in JSON only. \"touch\" is one plain sentence naming the touch; \"outcome\" is one plain sentence saying where the ball ended up and what that made the moment; \"goal\" is whether the ball crossed the line into the goal in this window, \"goalAtSeconds\" the exact second it did (in the whole clip's time), and \"confidence\" how sure you are of the outcome.",
+    `{"touch":"...","outcome":"...","goal":false,"goalAtSeconds":null,"confidence":0.0}`,
   ].join("\n");
 }
 
