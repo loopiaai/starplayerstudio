@@ -1,17 +1,24 @@
 /**
  * THE COMMENTARY ENGINE. One commentator, Gemini, who has watched the clip.
- *   1. WATCH: it describes the clip second by second, from the first frame
- *      (the signed-off watching brief; no persona).
- *   2. COMMENTATE: with the clip in front of it and its own notes, it writes
- *      the commentary in the customer's persona, language and voice, marking
- *      its goals and its goal cry.
+ *   1. WATCH: with the best eyes in football and a scout's pen it writes down
+ *      the clip from the first frame (no persona) and names the moment the
+ *      clip exists for; then a closer look at the seconds around that moment,
+ *      close up and every frame, to name the touch exactly.
+ *   2. COMMENTATE: with the clip in front of it, its own notes and the moment,
+ *      it writes the commentary in the customer's persona, language and voice,
+ *      marking its goals and its goal cry; then it hears its first take back
+ *      against the clip and takes it again, better. Nothing is rejected.
  *   3. FIT: the voice records it; if a line runs long, Gemini is shown the
  *      real timings and rewrites. The code lands the goal cry on the goal.
  * Nothing here can reject a commentary. Replies are read leniently: odd
  * pieces are tidied or dropped. Only "not football" ends a clip.
  */
 import type { CommentaryPersonality, CommentarySegment, SportEvent } from "@workspace/db";
-import { commentateBrief, watchBrief, type KeyMoment, type TeamSheetInput } from "./commentaryBriefs";
+import { execFile } from "node:child_process";
+import { readFile, rm } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import { closerLookBrief, commentateBrief, watchBrief, type KeyMoment, type TeamSheetInput } from "./commentaryBriefs";
 import type { CommentaryLanguage } from "./commentaryLanguage";
 import { goalCry } from "./goalPerformance";
 import { goalCheckPrompt, goalCheckSchema } from "./premiumTimeline";
@@ -47,6 +54,10 @@ const SURE_GOAL = 0.85;
 const OVERRULE_GOAL = 0.7;
 const MAX_CLOSER_LOOKS = 2;
 const MAX_LINES = 30;
+/** The closer look at the moment: this many seconds either side, every frame, close up. */
+const CLOSER_LOOK_HALF_WINDOW = 1.5;
+const CLOSER_LOOK_FPS = 24;
+const execFileAsync = promisify(execFile);
 
 const num = (value: unknown): number | null => {
   const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
@@ -60,12 +71,21 @@ const share = (value: unknown, fallback: number): number => {
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const object = (value: unknown) => (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
 
+/** Where in the frame (fractions, top-left origin), read leniently; null unless it is a real box inside the frame. */
+function readWhere(raw: unknown): KeyMoment["where"] {
+  const box = object(raw);
+  const x = num(box.x), y = num(box.y), w = num(box.w), h = num(box.h);
+  if (x === null || y === null || w === null || h === null) return null;
+  if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 1.001 || y + h > 1.001) return null;
+  return { x, y, w: Math.min(w, 1 - x), h: Math.min(h, 1 - y) };
+}
+
 /** The moment the clip exists for: as the watcher named it, else its most important listed moment. */
 function readMoment(reply: Record<string, unknown>): KeyMoment | null {
   const named = object(reply.theMoment);
   const at = num(named.atSeconds);
   const what = text(named.what, 600) || text(named.description, 600);
-  if (at !== null && at >= 0 && what) return { atSeconds: Math.round(at * 100) / 100, what };
+  if (at !== null && at >= 0 && what) return { atSeconds: Math.round(at * 100) / 100, what, where: readWhere(named.where) };
   const listed = (Array.isArray(reply.moments) ? reply.moments : []).map(object)
     .map(m => ({ at: num(m.atSeconds), what: text(m.description, 600), importance: num(m.importance) ?? 1, star: m.starInvolved === true }))
     .filter(m => m.at !== null && m.at >= 0 && m.what)
@@ -174,6 +194,53 @@ const sheetOf = (input: EngineInput): TeamSheetInput => ({
 
 const asText = (lines: EngineLine[]) => lines.map(l => `${l.startSeconds.toFixed(1)}s  ${l.text}`).join("\n");
 
+/**
+ * The few seconds around the moment, from the original file: full detail, every
+ * frame, cropped to where the watcher said it happens (padded, never smaller
+ * than a third of the frame) when it said where. Returns the window too.
+ */
+export async function closerLookCopy(videoPath: string, workDir: string, moment: KeyMoment, durationSeconds: number):
+  Promise<{ video: Buffer; from: number; to: number }> {
+  const from = Math.max(0, Math.min(moment.atSeconds - CLOSER_LOOK_HALF_WINDOW, durationSeconds - 2 * CLOSER_LOOK_HALF_WINDOW));
+  const to = Math.min(durationSeconds, from + 2 * CLOSER_LOOK_HALF_WINDOW);
+  const filters: string[] = [];
+  if (moment.where) {
+    const pad = 0.6;
+    const w = Math.min(1, Math.max(1 / 3, moment.where.w * (1 + 2 * pad)));
+    const h = Math.min(1, Math.max(1 / 3, moment.where.h * (1 + 2 * pad)));
+    const x = Math.min(1 - w, Math.max(0, moment.where.x + moment.where.w / 2 - w / 2));
+    const y = Math.min(1 - h, Math.max(0, moment.where.y + moment.where.h / 2 - h / 2));
+    filters.push(`crop=floor(iw*${w.toFixed(4)}/2)*2:floor(ih*${h.toFixed(4)}/2)*2:floor(iw*${x.toFixed(4)}):floor(ih*${y.toFixed(4)})`);
+  }
+  filters.push(`fps=${CLOSER_LOOK_FPS}`, moment.where ? "scale=1280:-2" : "scale=-2:'min(1080,ih)'");
+  const out = path.join(workDir, "closer-look.mp4");
+  await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-ss", from.toFixed(2), "-t", (to - from).toFixed(2), "-i", videoPath,
+    "-vf", filters.join(","), "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-movflags", "+faststart", out],
+  { timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
+  const video = await readFile(out);
+  await rm(out, { force: true });
+  return { video, from, to };
+}
+
+/** The closer look never fails a clip: on any trouble the moment stays as first seen. */
+async function lookCloser(input: EngineInput, sheet: TeamSheetInput, notes: Notes): Promise<Notes> {
+  if (!notes.moment) return notes;
+  try {
+    const { video, from, to } = await closerLookCopy(input.videoPath, input.workDir, notes.moment, input.durationSeconds);
+    const seen = object(await askGemini(closerLookBrief({ ...sheet, moment: notes.moment, from, to }), video, CLOSER_LOOK_FPS, "closer look"));
+    const what = text(seen.what, 600);
+    const at = num(seen.atSeconds);
+    if (!what) return notes;
+    const moment: KeyMoment = { ...notes.moment, what,
+      atSeconds: at !== null && at >= from - 0.5 && at <= to + 0.5 ? Math.round(at * 100) / 100 : notes.moment.atSeconds };
+    input.onReport?.({ stage: "closer-look", from, to, cropped: !!notes.moment.where, before: notes.moment.what, after: what, at: moment.atSeconds });
+    return { ...notes, moment, notes: `${notes.notes}\n\nA closer look at ${moment.atSeconds.toFixed(1)}s, every frame: ${what}` };
+  } catch (error) {
+    input.onReport?.({ stage: "closer-look", skipped: error instanceof Error ? error.message : String(error) });
+    return notes;
+  }
+}
+
 /** Goals the commentator wasn't sure of get one closer look; only a confident "no" removes one. */
 async function confirmGoals(goals: Commentary["goals"], video: Buffer, onReport?: Report): Promise<{ kept: number[]; overruled: number[] }> {
   const kept: number[] = [];
@@ -208,6 +275,9 @@ export async function commentate(input: EngineInput): Promise<{ events: SportEve
   }
   input.onReport?.({ stage: "watch", star: notes.star, notes: notes.notes, moment: notes.moment });
 
+  // 1b. THE CLOSER LOOK: the seconds around the moment, close up, every frame.
+  notes = await lookCloser(input, sheet, notes);
+
   // 2. COMMENTATE: with the clip, its own notes and the moment the clip exists for.
   const brief = commentateBrief({ ...sheet, notes: notes.notes || notes.story, moment: notes.moment });
   let commentary = readCommentary(await askGemini(brief, video, WATCH_FPS.see, "commentate", WRITE_MODEL()), input.durationSeconds);
@@ -227,6 +297,17 @@ export async function commentate(input: EngineInput): Promise<{ events: SportEve
     if (again.lines.length) commentary = { ...commentary, lines: again.lines, crowd: again.crowd };
   }
   input.onReport?.({ stage: "commentate", goals: kept, overruled, lines: asText(commentary.lines) });
+
+  // 3. THE SECOND TAKE: the commentator hears its first take against the clip and makes it better. Never rejects.
+  const take2 = readCommentary(await askGemini([
+    brief, "",
+    "YOUR FIRST TAKE (data):", asText(commentary.lines), "",
+    "Hear it back against the clip. Is it already talking as the clip opens? Does it build? Does it explode on the moment and call exactly what happened, as your notes have it? Is the last line the one they will quote? Where it does, keep it word for word. Where it doesn't, make it so. Return the whole commentary.",
+  ].join("\n"), video, WATCH_FPS.see, "second take", WRITE_MODEL()).catch(() => null), input.durationSeconds);
+  if (take2.lines.length) {
+    input.onReport?.({ stage: "second-take", before: asText(commentary.lines), after: asText(take2.lines) });
+    commentary = { ...commentary, lines: take2.lines, crowd: take2.crowd.length ? take2.crowd : commentary.crowd };
+  }
   return { events: toEvents(notes, kept), segments: toSegments(commentary.lines, commentary.crowd, kept, input.durationSeconds, input.language) };
 }
 

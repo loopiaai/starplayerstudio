@@ -73,8 +73,8 @@ export function teamSheet(input: TeamSheetInput, full = true): string {
 
 const FORMAT_SAFETY = "Never comment on anyone's looks or body: players may be children.";
 
-/** The moment the clip exists for, as the watcher named it. */
-export type KeyMoment = { atSeconds: number; what: string };
+/** The moment the clip exists for, as the watcher named it; "where" is the part of the frame it happens in (0..1). */
+export type KeyMoment = { atSeconds: number; what: string; where?: { x: number; y: number; w: number; h: number } | null };
 
 /** 1. WATCHING: the best eyes in football, writing it down like a scout. No persona, no colour. */
 export function watchBrief(input: TeamSheetInput): string {
@@ -93,12 +93,31 @@ export function watchBrief(input: TeamSheetInput): string {
     "",
     "Where you can't see, write [unclear] and move on. A gap is fine. A guess is not, because everything we create is built on your notes.",
     "",
-    "Then name the moment this clip exists for: the one thing in it the uploader wants the world to see, and the exact second it happens.",
+    "Then name the moment this clip exists for: the one thing in it the uploader wants the world to see, the exact second it happens, and where in the frame it happens, so we can look at it close up.",
     "",
     "RETURN FORMAT (technical):",
     "Reply in JSON only. \"telling\" is your notes; \"theMoment\" is the moment the clip exists for. Also list the key moments with the exact second each happens (a goal is the instant the ball crosses the line), say who the star is and how sure you are, and set isFootball false if this is not football at all.",
-    `{"isFootball":true,"telling":"...","story":"one sentence","theMoment":{"atSeconds":0.0,"what":"..."},"star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"goal|save|tackle|interception|block|skill|dribble|through_ball|assist|pass|cross|shot|near_miss|header|build_up|celebration","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
-    "importance: 3 = the star's or decisive moment, 2 = a key contribution, 1 = build-up.",
+    `{"isFootball":true,"telling":"...","story":"one sentence","theMoment":{"atSeconds":0.0,"what":"...","where":{"x":0.0,"y":0.0,"w":1.0,"h":1.0}},"star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"goal|save|tackle|interception|block|skill|dribble|through_ball|assist|pass|cross|shot|near_miss|header|build_up|celebration","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
+    "importance: 3 = the star's or decisive moment, 2 = a key contribution, 1 = build-up. \"where\": the box in the frame the action fills at that second, as fractions of the width and height from the top left.",
+  ].join("\n");
+}
+
+/** 1b. THE CLOSER LOOK: the same eyes on the few seconds around the moment, close up, every frame. */
+export function closerLookBrief(input: TeamSheetInput & { moment: KeyMoment; from: number; to: number }): string {
+  return [
+    WHAT_WE_ARE,
+    "",
+    "WHO YOU ARE: the best eyes in football, taking a closer look.",
+    "",
+    teamSheet(input, false),
+    "",
+    `You watched the whole ${input.durationSeconds.toFixed(1)}-second clip and named the moment it exists for: at ${input.moment.atSeconds.toFixed(1)} seconds, ${input.moment.what}`,
+    "",
+    `Here are seconds ${input.from.toFixed(1)} to ${input.to.toFixed(1)} of that clip, close up, every frame. Watch the feet, the body and the ball through the whole touch, and say exactly what it is and exactly where the ball goes: the technique by its name if it has one, the flight, the outcome. If the close-up shows the moment was something other than you first thought, say what it was. Where even this close you can't tell, write [unclear].`,
+    "",
+    "RETURN FORMAT (technical):",
+    "Reply in JSON only. \"what\" is the moment as you now see it, in one or two plain sentences; \"atSeconds\" is its exact second in the whole clip.",
+    `{"what":"...","atSeconds":${input.moment.atSeconds.toFixed(1)}}`,
   ].join("\n");
 }
 
