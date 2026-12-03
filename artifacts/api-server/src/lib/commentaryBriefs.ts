@@ -139,13 +139,14 @@ export function judgeBrief(input: TeamSheetInput & { a: string; b: string }): st
     "",
     teamSheet(input),
     "",
-    `YOUR JOB NOW: watch the clip. Here are two commentaries of it, A and B; the authors are unknown. Choose the one that best brings this moment alive in the ${PERSONA_NAME[input.personality]} persona: the one the uploader would replay and share with everyone. Tell us why.`,
+    `YOUR JOB NOW: watch the clip. Here are two commentaries of it, A and B; the authors are unknown. Choose the one that best brings this moment alive in the ${PERSONA_NAME[input.personality]} persona and is true to what happened: the one the uploader would replay and share with everyone. Tell us why.`,
     "",
     `COMMENTARY A:\n${input.a}`,
     "",
     `COMMENTARY B:\n${input.b}`,
     "",
     "RETURN FORMAT (technical):",
-    'Reply in JSON only: {"winner":"A","why":"..."}',
+    '"faultsA" and "faultsB" list anything in that commentary that did not happen in the clip (empty if none).',
+    'Reply in JSON only: {"faultsA":[],"faultsB":[],"winner":"A","why":"..."}',
   ].join("\n");
 }

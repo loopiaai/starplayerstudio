@@ -266,9 +266,12 @@ async function judgeCalls(video: Buffer, sheet: TeamSheetInput, gemini: Script, 
   }
   const votes = { gemini: verdicts.filter(v => v.winner === "gemini").length, claude: verdicts.filter(v => v.winner === "claude").length };
   const faults = { gemini: verdicts.reduce((n, v) => n + v.faults.gemini, 0), claude: verdicts.reduce((n, v) => n + v.faults.claude, 0) };
-  // Agreement wins; a split (or no verdict) goes to fewer faults, then to the one who saw the play.
-  const winner: Author = votes.gemini !== votes.claude ? (votes.gemini > votes.claude ? "gemini" : "claude")
-    : faults.claude < faults.gemini ? "claude" : "gemini";
+  // A commentary with factual errors never beats one without. Otherwise agreement
+  // wins; a split (or no verdict) goes to fewer faults, then to the one who saw the play.
+  const clean: Author | null = faults.gemini === 0 && faults.claude > 0 ? "gemini"
+    : faults.claude === 0 && faults.gemini > 0 ? "claude" : null;
+  const winner: Author = clean ?? (votes.gemini !== votes.claude ? (votes.gemini > votes.claude ? "gemini" : "claude")
+    : faults.claude < faults.gemini ? "claude" : "gemini");
   onReport?.({ stage: "judge", verdicts, votes, faults, winner });
   return winner;
 }

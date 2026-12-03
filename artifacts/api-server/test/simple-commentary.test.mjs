@@ -489,7 +489,9 @@ test("the signed-off briefs: team sheet shows only what was given; watching sees
   assert.match(call, /this is Rafa's moment/);
   assert.match(call, /key moments at 1\.5s \(through ball\), 9\.0s \(goal\)/);
   assert.match(call, /Your partner watched it and described it to you:\nthe description/);
-  assert.match(judgeBrief({ ...sheetInput({ personality: "savage" }), a: "x", b: "y" }), /in the Bold persona/);
+  const judging = judgeBrief({ ...sheetInput({ personality: "savage" }), a: "x", b: "y" });
+  assert.match(judging, /in the Bold persona and is true to what happened/);
+  assert.match(judging, /"faultsA":\[\],"faultsB":\[\]/);
 });
 
 test("two commentators: both pass, Gemini judges blind twice with the order swapped; one fails, the other wins", async () => {
@@ -529,6 +531,20 @@ test("two commentators: both pass, Gemini judges blind twice with the order swap
   assert.match(prompts.claude[0], /you've been given Playful/);
   assert.equal(reports.find(r => r.stage === "judge").winner, "claude");
   assert.equal(premium.voiceDelivery(segments[0].delivery).includes("by="), false, "never reaches the voice");
+
+  // A commentary the judge finds factual errors in never beats a clean one, even if preferred.
+  globalThis.__gemini = async (request) => {
+    const prompt = request.contents[0].parts[1].text;
+    if (/two commentaries of it, A and B/.test(prompt)) {
+      const claudeIsA = /COMMENTARY A:\n0\.3s  Claude/.test(prompt);
+      return { text: JSON.stringify({ winner: claudeIsA ? "A" : "B", why: "funnier",
+        faultsA: claudeIsA ? ["said loose ball"] : [], faultsB: claudeIsA ? [] : ["said loose ball"] }) };
+    }
+    return { text: JSON.stringify(script("Gemini")) };
+  };
+  globalThis.__claude = async () => ({ content: [{ type: "text", text: JSON.stringify(script("Claude")) }], usage: { input_tokens: 1, output_tokens: 1 } });
+  const clean = await premium.writeCommentary(base);
+  assert.match(clean[0].spokenText, /^Gemini/, "the factually clean commentary wins");
 
   // Claude's call fails its checks twice (no goal call): Gemini's passing call wins without a judge.
   globalThis.__claude = async () => ({ content: [{ type: "text", text: JSON.stringify({ lines: [{ startSeconds: 0.3, text: "Rangers", energy: "calm" }], crowd: [] }) }], usage: { input_tokens: 1, output_tokens: 1 } });
