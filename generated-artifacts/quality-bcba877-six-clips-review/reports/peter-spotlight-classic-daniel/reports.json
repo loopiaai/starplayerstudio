@@ -1,0 +1,119 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Peter is the forward in the grey shirt and dark shorts with long hair tied back who chases down the pass, bears down on goal, and coolly finishes into the net.",
+      "confidence": 0.95
+    },
+    "notes": "From the opening whistle of the play on an overcast astroturf pitch, a through ball is slipped through the midfield into open space. Peter, wearing a grey shirt and dark shorts with his hair tied back, reacts sharply, sprinting through the center and latching onto the rolling ball around the 3-second mark. He drives with purpose directly toward the penalty area, taking measured touches to set himself up. As the goalkeeper in bright lime green advances off his line to narrow the angle around 00:05, Peter stays ice-cool. At 00:06, from just inside the box, he unleashes a composed low strike that beats the sprawling keeper and nestles into the bottom right corner of the net at 00:07. The camera zooms in as the keeper sits dejected on the turf, while Peter casually turns and saunters back toward the halfway line with utter composure."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      7
+    ],
+    "overruled": [],
+    "lines": "0.5s  A sumptuous slide-rule pass, and Peter is clean through.\n5.0s  He picks his spot...\n6.5s  Goal!\n8.5s  As cool as you like. A finish of sheer elegance for Rangers."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +0.72s, peak -0.4 dB",
+      "take 2: goal word heard, fits, goal word at +0.98s, peak -0.5 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 4,
+    "audible": 4,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 2,
+          "kind": "goal",
+          "anchorSeconds": 7,
+          "placed": true,
+          "trackStartSeconds": 6.38,
+          "durationSeconds": 1.645714,
+          "speechAtSeconds": 7.1,
+          "speechOffsetSeconds": 0.1,
+          "goalWordAtSeconds": 7.1,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 10765,
+    "outputTokens": 598,
+    "thinkingTokens": 680,
+    "clip": "peter-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 11102,
+    "outputTokens": 364,
+    "thinkingTokens": 4695,
+    "clip": "peter-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 66,
+    "clip": "peter-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 30,
+    "clip": "peter-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 14,
+    "clip": "peter-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 14,
+    "clip": "peter-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 60,
+    "clip": "peter-spotlight-classic-daniel"
+  }
+]

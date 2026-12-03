@@ -1,0 +1,243 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The dynamic attacker in the blue and yellow striped shirt with blue shorts who receives the clearance, takes on the entire defence, and scores.",
+      "confidence": 1
+    },
+    "notes": "Play begins with the goalkeeper launching a long kick downfield. As the ball drops towards midfield around 00:03, Mandy in the blue and yellow kit anticipates the flight brilliantly and executes a sublime, audacious flick over the onrushing red defender (No. 3), spinning gracefully past him. Collecting the bouncing ball on the turn, Mandy charges over the halfway line with electric acceleration. At 00:06, another covering red defender (No. 15) attempts to cut across, but Mandy drops the shoulder, pushes the ball ahead, and burns past him for pace. Driving aggressively towards the penalty area at 00:11, Mandy confronts the final defender, executes a razor-sharp cut and body feint to leave the defender completely wrong-footed, and at 00:14 calmly strokes a clinical right-footed finish into the far corner of the net. The goalkeeper is left stranded as Mandy wheels away towards the corner flag to celebrate an unforgettable solo wondergoal."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      14.5
+    ],
+    "overruled": [],
+    "lines": "1.0s  Keeper sends it long...\n3.5s  Oh, Mandy! Delightfully cheeky, just dinking it right over his head!\n7.0s  On go the afterburners. See ya!\n11.5s  A little shimmy sends him to the shops...\n14.0s  ...and strokes it in! Glorious!\n16.5s  Southall Rangers, give that player a wand. Absolute magic."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.31s, peak -1.2 dB",
+      "take 2: goal word heard, fits, goal word at +1.31s, peak -1.2 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 6,
+    "audible": 5,
+    "omitted": [
+      "On go the afterburners. See ya!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 14.5,
+          "placed": true,
+          "trackStartSeconds": 13.293,
+          "durationSeconds": 2.429388,
+          "speechAtSeconds": 13.360999999999999,
+          "speechOffsetSeconds": -1.139,
+          "goalWordAtSeconds": 14.6,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 2,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.12s, peak -0.9 dB",
+      "take 2: goal word heard, fits, goal word at +1.34s, peak -1.6 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 2,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 6,
+    "audible": 6,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 14.5,
+          "placed": true,
+          "trackStartSeconds": 13.48,
+          "durationSeconds": 1.959184,
+          "speechAtSeconds": 13.748000000000001,
+          "speechOffsetSeconds": -0.752,
+          "goalWordAtSeconds": 14.600000000000001,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 13692,
+    "outputTokens": 804,
+    "thinkingTokens": 774,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 14053,
+    "outputTokens": 522,
+    "thinkingTokens": 3795,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 39,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 87,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 57,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 40,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 40,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 68,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 14543,
+    "outputTokens": 588,
+    "thinkingTokens": 5434,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 39,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 74,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 50,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 41,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "mandy-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "mandy-spotlight-playful-toby"
+  }
+]

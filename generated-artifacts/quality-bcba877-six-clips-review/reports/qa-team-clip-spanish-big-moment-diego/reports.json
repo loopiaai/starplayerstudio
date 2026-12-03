@@ -1,0 +1,12 @@
+[
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 8019,
+    "outputTokens": 167,
+    "thinkingTokens": 198,
+    "clip": "qa-team-clip-spanish-big-moment-diego"
+  }
+]

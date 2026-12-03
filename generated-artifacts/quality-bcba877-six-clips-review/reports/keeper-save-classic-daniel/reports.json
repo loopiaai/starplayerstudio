@@ -1,0 +1,208 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Goalkeeper wearing full neon green kit with number 1 on his back",
+      "confidence": 0.98
+    },
+    "notes": "Viewed from behind the goal, the goalkeeper in a vibrant neon green kit (#1) stands alert as an opponent in red drives towards the edge of the penalty area. The attacker unleashes a low, stinging shot destined for the bottom corner, but the goalkeeper reacts sharply, plunging down to his right to push the ball away. The rebound spills dangerously into the path of an oncoming red attacker rushing in for a tap-in. Scrambling to his feet in an instant, the keeper throws himself courageously into the line of fire, sticking out his leg and body to execute a sensational point-blank block to deny the follow-up. The ball ricochets harmlessly away as the keeper recovers, having pulled off a breathtaking double save to preserve his clean sheet."
+  },
+  {
+    "stage": "commentate",
+    "goals": [],
+    "overruled": [],
+    "lines": "0.5s  A purposeful drive towards the box...\n2.2s  Sharply parried, but the danger remains...\n4.0s  Magnificent! A truly miraculous recovery to deny the follow-up!\n7.5s  Goalkeeping of the very highest order."
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 4,
+    "audible": 3,
+    "omitted": [
+      "Magnificent! A truly miraculous recovery to deny the follow-up!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  },
+  {
+    "stage": "voice",
+    "generation": 2,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 4,
+    "audible": 3,
+    "omitted": [
+      "Goalkeeping of the highest order."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  },
+  {
+    "stage": "voice",
+    "generation": 3,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 4,
+    "audible": 4,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 7047,
+    "outputTokens": 488,
+    "thinkingTokens": 614,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 7354,
+    "outputTokens": 355,
+    "thinkingTokens": 2166,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 52,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 73,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 38,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 7711,
+    "outputTokens": 324,
+    "thinkingTokens": 3431,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 39,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 33,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 7709,
+    "outputTokens": 347,
+    "thinkingTokens": 2525,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 51,
+    "clip": "keeper-save-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 33,
+    "clip": "keeper-save-classic-daniel"
+  }
+]

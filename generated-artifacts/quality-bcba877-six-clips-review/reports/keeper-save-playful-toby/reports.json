@@ -1,0 +1,164 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The goalkeeper wearing a bright neon-green jersey with number 1, green shorts, and pink boots, who is the central figure in the foreground and executes both saves.",
+      "confidence": 0.98
+    },
+    "notes": "From a camera positioned directly behind the goal, we watch the goalkeeper in a vibrant neon-green kit and pink boots standing alert. At 00:01, a red-shirted attacker cuts inside and drives a low, skipping shot towards the keeper's bottom-right corner. The goalkeeper reacts swiftly at 00:02, diving full-stretch across the turf to parry the ball away with both gloves. However, the ball spills loose into the box where an oncoming red forward charges in for a seemingly tap-in rebound. In an incredible display of agility and reflexes at 00:03, the goalkeeper springs into a dramatic leg-split, throwing out his right boot to spectacularly deny the follow-up strike from point-blank range. The ball caroms wide safely past the post. From 00:05 onwards, the clip replays this sensational double save in slow motion, highlighting first the diving parry and then the astonishing, acrobatic kick-save that preserves the clean sheet."
+  },
+  {
+    "stage": "commentate",
+    "goals": [],
+    "overruled": [],
+    "lines": "0.8s  Skimming strike...\n1.9s  Well parried.\n2.8s  The rebound...\n3.6s  Oh, he drops into the splits to kick it away!\n6.5s  Like a neon-green elastic band!\n8.5s  Brilliant double save."
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 6,
+    "audible": 4,
+    "omitted": [
+      "Oh, he drops into the splits to kick it away!",
+      "Brilliant double save."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  },
+  {
+    "stage": "voice",
+    "generation": 2,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 4,
+    "audible": 4,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 7047,
+    "outputTokens": 577,
+    "thinkingTokens": 567,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 7413,
+    "outputTokens": 453,
+    "thinkingTokens": 4416,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 23,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 24,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 64,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 38,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 7848,
+    "outputTokens": 376,
+    "thinkingTokens": 6438,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 18,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 64,
+    "clip": "keeper-save-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 50,
+    "clip": "keeper-save-playful-toby"
+  }
+]

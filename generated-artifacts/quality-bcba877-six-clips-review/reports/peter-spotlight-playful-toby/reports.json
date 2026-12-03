@@ -1,0 +1,460 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The lone attacker wearing a grey t-shirt and black shorts with his hair tied back, who runs onto the through ball and scores the goal.",
+      "confidence": 0.95
+    },
+    "notes": "Play opens on an artificial grass pitch under an overcast sky as a through ball is slipped forward into space behind the blue-and-white striped defence. Peter, wearing a grey t-shirt, black shorts, and long socks with his dark hair tied up, accelerates onto the loose ball around the 3-second mark, leaving the defenders in his wake. Driving purposefully into the left side of the penalty area, he steadies himself as the goalkeeper in lime green advances off his line. At roughly 00:06, Peter unleashes a sharp, clinical right-footed strike across the keeper into the bottom right corner of the net. The ball ripples the netting just before 00:07 as the goalkeeper collapses to the turf in dismay. Peter turns away with supreme composure, calmly walking back towards midfield without over-celebrating, completely in control."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      6.8
+    ],
+    "overruled": [],
+    "lines": "0.5s  A gorgeous little invitation...\n2.2s  ...and Peter RSVPs in a flash for Rangers!\n4.5s  Just the keeper to beat...\n5.8s  Exquisitely done! GOAL!\n8.5s  Cool as a cucumber!\n10.5s  He strolls back like he's just popped out for milk."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.79s, peak -1.7 dB",
+      "take 2: goal word heard, fits, goal word at +1.68s, peak -1.5 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 6,
+    "audible": 4,
+    "omitted": [
+      "...and Peter RSVPs in a flash for Rangers!",
+      "Just the keeper to beat..."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 3,
+          "kind": "goal",
+          "anchorSeconds": 6.8,
+          "placed": true,
+          "trackStartSeconds": 5.22,
+          "durationSeconds": 2.847347,
+          "speechAtSeconds": 5.699999999999999,
+          "speechOffsetSeconds": -1.1,
+          "goalWordAtSeconds": 6.8999999999999995,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 2,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.55s, peak -1.2 dB",
+      "take 2: goal word heard, fits, goal word at +1.89s, peak -0.9 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 2,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 6,
+    "audible": 5,
+    "omitted": [
+      "Just the keeper..."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 3,
+          "kind": "goal",
+          "anchorSeconds": 6.8,
+          "placed": true,
+          "trackStartSeconds": 5.353,
+          "durationSeconds": 2.429388,
+          "speechAtSeconds": 5.699999999999999,
+          "speechOffsetSeconds": -1.1,
+          "goalWordAtSeconds": 6.8999999999999995,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 3,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.68s, peak -1.1 dB",
+      "take 2: goal word heard, fits, goal word at +2.05s, peak -0.9 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 3,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 6,
+    "audible": 5,
+    "omitted": [
+      "Just the keeper..."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 3,
+          "kind": "goal",
+          "anchorSeconds": 6.8,
+          "placed": true,
+          "trackStartSeconds": 5.22,
+          "durationSeconds": 2.507755,
+          "speechAtSeconds": 5.633,
+          "speechOffsetSeconds": -1.167,
+          "goalWordAtSeconds": 6.8999999999999995,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 4,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +0.28s, peak -1.9 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +0.28s, peak -1.1 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 4,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 6,
+    "audible": 6,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 3,
+          "kind": "goal",
+          "anchorSeconds": 6.8,
+          "placed": true,
+          "trackStartSeconds": 6.619999999999999,
+          "durationSeconds": 2.429388,
+          "speechAtSeconds": 6.8999999999999995,
+          "speechOffsetSeconds": 0.1,
+          "goalWordAtSeconds": 6.8999999999999995,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 10765,
+    "outputTokens": 670,
+    "thinkingTokens": 584,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 11095,
+    "outputTokens": 498,
+    "thinkingTokens": 4001,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 41,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 52,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 36,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 67,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 11526,
+    "outputTokens": 463,
+    "thinkingTokens": 5902,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 41,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 36,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 67,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 11484,
+    "outputTokens": 466,
+    "thinkingTokens": 1823,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 41,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 36,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 67,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 11484,
+    "outputTokens": 484,
+    "thinkingTokens": 2676,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 36,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 28,
+    "clip": "peter-spotlight-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 67,
+    "clip": "peter-spotlight-playful-toby"
+  }
+]

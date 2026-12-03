@@ -1,0 +1,236 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Wearing the blue and yellow striped shirt, he pulls off the audacious flick in midfield, carries the ball the entire length of the pitch, and scores the goal.",
+      "confidence": 0.98
+    },
+    "notes": "A defensive clearance is lofted high towards the midfield, where Mandy in blue and yellow stripes tracks its descent. As red defender number 3 rushes in to intercept, Mandy executes a breathtaking first-time flick over the defender's head, spinning past him in one fluid motion. Surging over the halfway line at pace, Mandy encounters another chasing defender and slickly knocks the ball past him to stay in full stride. Driving aggressively towards the penalty area, Mandy approaches the 18-yard box, isolates the last defender with a sharp body feint, and carves out shooting room before calmly stroking a clinical finish past the goalkeeper into the corner. Mandy then wheels away in celebration after a truly extraordinary solo goal."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      15
+    ],
+    "overruled": [],
+    "lines": "1.0s  A high ball drops into the midfield...\n3.5s  Oh, that is magnificent from Mandy!\n6.0s  A sublime flick over the defender, and Southall Rangers are away.\n10.0s  Surging forward with real menace now.\n13.5s  The body feint... Goal!\n16.5s  An extraordinary solo run, finished with effortless class."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.47s, peak -0.5 dB",
+      "take 2: goal word heard, fits, goal word at +1.65s, peak -0.7 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 6,
+    "audible": 4,
+    "omitted": [
+      "Surging forward with real menace now.",
+      "An extraordinary solo run, finished with effortless class."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 15,
+          "placed": true,
+          "trackStartSeconds": 13.628,
+          "durationSeconds": 2.037551,
+          "speechAtSeconds": 13.696,
+          "speechOffsetSeconds": -1.304,
+          "goalWordAtSeconds": 15.1,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 2,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.73s, peak -0.6 dB",
+      "take 2: goal word heard, fits, goal word at +1.70s, peak -1.2 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 2,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 5,
+    "audible": 5,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 3,
+          "kind": "goal",
+          "anchorSeconds": 15,
+          "placed": true,
+          "trackStartSeconds": 13.372,
+          "durationSeconds": 2.429388,
+          "speechAtSeconds": 13.44,
+          "speechOffsetSeconds": -1.56,
+          "goalWordAtSeconds": 15.1,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 13692,
+    "outputTokens": 730,
+    "thinkingTokens": 819,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 13988,
+    "outputTokens": 442,
+    "thinkingTokens": 3120,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 38,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 45,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 75,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 58,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 14476,
+    "outputTokens": 425,
+    "thinkingTokens": 3441,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 38,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 45,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 75,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "mandy-spotlight-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 49,
+    "clip": "mandy-spotlight-classic-daniel"
+  }
+]

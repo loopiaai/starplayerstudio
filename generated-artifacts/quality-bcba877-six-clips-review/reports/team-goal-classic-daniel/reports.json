@@ -1,0 +1,519 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The entire blue-and-red striped team orchestrating an unstoppable multi-pass transition from defence to attack.",
+      "confidence": 0.95
+    },
+    "notes": "From deep inside their own half, the team in blue stages a breathtaking end-to-end passing masterclass. Under intense pressure near their own penalty area, the curly-haired defender calmly clips the ball out of trouble to start the move. A sharp exchange and an incisive hooked pass launch a quick transition down the right wing. Working the ball inside through midfield, they slice open the opposition with a pinpoint diagonal ball down the left channel. The winger demonstrates dazzling footwork to beat his marker before slipping a sublime slide-rule pass into the box, where a clinical first-time finish nestles into the bottom corner, culminating in joyful team celebrations."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      16.3
+    ],
+    "overruled": [],
+    "lines": "1.0s  Real Madrid, deep in their own territory, patiently playing out.\n6.0s  A crisp exchange sets them away down the right.\n10.5s  Incisive through the middle... a beautiful diagonal switch.\n14.0s  Dancing feet, the slide-rule pass...\n16.3s  ...and it's in! A masterpiece from back to front."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +0.56s, peak -0.4 dB",
+      "take 2: goal word heard, fits, goal word at +0.43s, peak -0.5 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 5,
+    "audible": 4,
+    "omitted": [
+      "Dancing feet, the slide-rule pass..."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 16.3,
+          "placed": true,
+          "trackStartSeconds": 15.973000000000003,
+          "durationSeconds": 3.63102,
+          "speechAtSeconds": 16.041000000000004,
+          "speechOffsetSeconds": -0.259,
+          "goalWordAtSeconds": 16.400000000000002,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 2,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +0.45s, peak -0.6 dB",
+      "take 2: goal word heard, fits, goal word at +0.43s, peak -0.7 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 2,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 5,
+    "audible": 4,
+    "omitted": [
+      "Dancing feet, the slide-rule pass..."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 16.3,
+          "placed": true,
+          "trackStartSeconds": 15.947000000000003,
+          "durationSeconds": 3.317551,
+          "speechAtSeconds": 16.083000000000002,
+          "speechOffsetSeconds": -0.217,
+          "goalWordAtSeconds": 16.400000000000002,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 3,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +0.43s, peak -1.1 dB",
+      "take 2: goal word heard, fits, goal word at +0.37s, peak -1.4 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 3,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 5,
+    "audible": 4,
+    "omitted": [
+      "Dancing feet, the slide-rule pass..."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 16.3,
+          "placed": true,
+          "trackStartSeconds": 16.027,
+          "durationSeconds": 3.709388,
+          "speechAtSeconds": 16.095000000000002,
+          "speechOffsetSeconds": -0.205,
+          "goalWordAtSeconds": 16.400000000000002,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 4,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +0.45s, peak -1.0 dB",
+      "take 2: goal word heard, fits, goal word at +0.45s, peak -0.9 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 4,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 5,
+    "audible": 4,
+    "omitted": [
+      "Dancing feet... the perfect pass..."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 16.3,
+          "placed": true,
+          "trackStartSeconds": 15.947000000000003,
+          "durationSeconds": 3.160816,
+          "speechAtSeconds": 16.015000000000004,
+          "speechOffsetSeconds": -0.285,
+          "goalWordAtSeconds": 16.400000000000002,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 5,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +0.45s, peak -0.9 dB",
+      "take 2: goal word heard, fits, goal word at +0.45s, peak -0.4 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 5,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 5,
+    "audible": 5,
+    "omitted": [],
+    "silent": [],
+    "problems": [
+      "The goal word must be heard between 16.30s and 16.80s; it was heard at 16.83s."
+    ],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 16.3,
+          "placed": true,
+          "trackStartSeconds": 16.373652800000002,
+          "durationSeconds": 3.474286,
+          "speechAtSeconds": 16.441652800000004,
+          "speechOffsetSeconds": 0.141653,
+          "goalWordAtSeconds": 16.8266528,
+          "goalWordOffsetSeconds": 0.526653
+        }
+      ]
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 14278,
+    "outputTokens": 792,
+    "thinkingTokens": 797,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 14561,
+    "outputTokens": 464,
+    "thinkingTokens": 4249,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 64,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 57,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 69,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 46,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 58,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 58,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 14950,
+    "outputTokens": 477,
+    "thinkingTokens": 4674,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 64,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 69,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 46,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 14949,
+    "outputTokens": 400,
+    "thinkingTokens": 2855,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 64,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 57,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 60,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 46,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 14947,
+    "outputTokens": 471,
+    "thinkingTokens": 6621,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 64,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 57,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 60,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 45,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 64,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 57,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 60,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 45,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "team-goal-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "team-goal-classic-daniel"
+  }
+]

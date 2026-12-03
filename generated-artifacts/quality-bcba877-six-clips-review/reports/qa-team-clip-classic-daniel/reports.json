@@ -1,0 +1,12 @@
+[
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 8019,
+    "outputTokens": 106,
+    "thinkingTokens": 177,
+    "clip": "qa-team-clip-classic-daniel"
+  }
+]

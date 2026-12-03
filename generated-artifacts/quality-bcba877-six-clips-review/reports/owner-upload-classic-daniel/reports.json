@@ -1,0 +1,221 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Wearing jersey number 5 in the white kit, rounds the goalkeeper and scores the goal.",
+      "confidence": 0.98
+    },
+    "notes": "A forward wearing number 5 in a white kit chases down a through ball into the penalty box. As the goalkeeper rushes out and slides in an attempt to smother, the forward calmly touches the ball past him toward the endline. Evading the keeper, he slots the ball into the open net from a tight angle. He wheels away in celebration, blowing kisses as teammates rush to join him, before sprinting to the stands and jumping onto the perimeter fence to celebrate with the fans."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      2.5
+    ],
+    "overruled": [],
+    "lines": "0.2s  He's beaten the offside trap...\n1.5s  Rounds the goalkeeper...\n2.5s  Goal! A finish of absolute precision.\n5.0s  Such wonderful composure to provide the final flourish to a sweeping team move.\n9.5s  And he shares the adulation with the faithful."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +0.59s, peak -0.4 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +0.74s, peak -0.6 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 5,
+    "audible": 2,
+    "omitted": [
+      "He's beaten the offside trap...",
+      "Rounds the goalkeeper...",
+      "And he shares the adulation with the faithful."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 2,
+          "kind": "goal",
+          "anchorSeconds": 2.5,
+          "placed": true,
+          "trackStartSeconds": 2.008,
+          "durationSeconds": 3.474286,
+          "speechAtSeconds": 2.6,
+          "speechOffsetSeconds": 0.1,
+          "goalWordAtSeconds": 2.6,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 2,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +0.59s, peak -0.5 dB",
+      "take 2: goal word heard, fits, goal word at +0.53s, peak -0.6 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 2,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.03,
+    "planned": 4,
+    "audible": 4,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 1,
+          "kind": "goal",
+          "anchorSeconds": 2.5,
+          "placed": true,
+          "trackStartSeconds": 2.072,
+          "durationSeconds": 3.474286,
+          "speechAtSeconds": 2.6,
+          "speechOffsetSeconds": 0.1,
+          "goalWordAtSeconds": 2.6,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 8047,
+    "outputTokens": 495,
+    "thinkingTokens": 181,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 8295,
+    "outputTokens": 411,
+    "thinkingTokens": 3955,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 41,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 34,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 79,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 46,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 8753,
+    "outputTokens": 324,
+    "thinkingTokens": 7272,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 33,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 43,
+    "clip": "owner-upload-classic-daniel"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 16,
+    "clip": "owner-upload-classic-daniel"
+  }
+]

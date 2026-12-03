@@ -1,0 +1,240 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Goalkeeper in neon green kit with number 1 on the back and pink boots",
+      "confidence": 0.98
+    },
+    "notes": "Viewed from behind the goal, the goalkeeper in neon green (#1) is set as an opposition player in red and black drives towards the box and unleashes a low strike towards the bottom right corner. The keeper dives sharply to his right, getting two hands to parry the fierce shot away. A red attacker rushes in to pounce on the loose rebound from point-blank range, but the goalkeeper scrambles across and pulls off an extraordinary reflex save, sticking out his leg and body to deny a certain goal. The ball deflects away safely, and the clip transitions into a slow-motion replay celebrating the breathtaking double save."
+  },
+  {
+    "stage": "commentate",
+    "goals": [],
+    "overruled": [],
+    "lines": "0.2s  Arma la pierna, busca la esquina...\n1.5s  ¡Disparo fuerte! ¡Manotazo del arquero!\n3.0s  ¡Atención al rebote...!\n4.0s  ¡MILAAAAAAAAGROOOOOOO!\n6.0s  ¡Una doble intervención fantástica! ¡Qué reflejos impresionantes!"
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 1.5,
+    "planned": 5,
+    "audible": 4,
+    "omitted": [
+      "¡Atención al rebote...!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  },
+  {
+    "stage": "voice",
+    "generation": 2,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 1.5,
+    "planned": 6,
+    "audible": 5,
+    "omitted": [
+      "¡A quemarropa!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  },
+  {
+    "stage": "voice",
+    "generation": 3,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 1.5,
+    "planned": 5,
+    "audible": 5,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": []
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 7047,
+    "outputTokens": 532,
+    "thinkingTokens": 652,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 7337,
+    "outputTokens": 447,
+    "thinkingTokens": 2417,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 45,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 48,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 32,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 31,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 75,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 7857,
+    "outputTokens": 450,
+    "thinkingTokens": 4299,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 27,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 20,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 26,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 24,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 31,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 7751,
+    "outputTokens": 418,
+    "thinkingTokens": 2612,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 27,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 19,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 26,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 31,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 56,
+    "clip": "keeper-save-spanish-big-moment-diego"
+  }
+]

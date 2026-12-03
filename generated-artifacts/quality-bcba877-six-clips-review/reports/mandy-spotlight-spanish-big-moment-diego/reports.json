@@ -1,0 +1,135 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Wearing Southall Rangers' blue and yellow striped shirt and blue shorts, Mandy controls the aerial clearance with an outrageous flick and embarks on a solo run to score.",
+      "confidence": 0.98
+    },
+    "notes": "The play originates deep in Southall Rangers' half as the goalkeeper launches a long clearance downfield. Mandy, wearing the blue and yellow stripes, positions himself perfectly near the centre circle, executes an exquisite first-time flick over the onrushing red defender (number 3), leaving him stranded. Mandy spins and bursts onto the bouncing ball, accelerating across the halfway line. A second defender charges across to close him down, but Mandy's blistering pace leaves him chasing shadows. Driving into the final third and entering the penalty area, Mandy squares up the last defender, drops his shoulder, and cuts sharply inside onto his right foot. With complete composure, he slides a clinical finish past the goalkeeper into the corner of the net for a breathtaking solo goal before jogging away in calm celebration."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      14.8
+    ],
+    "overruled": [],
+    "lines": "0.5s  Vuelo largo buscando inspiración...\n3.5s  ¡Mandy! ¡Una caricia poética!\n6.5s  Desata la tormenta, dejando sombras atrás.\n11.5s  Pisa el área, recorta con sangre fría...\n14.8s  ¡Gooooooooool!\n16.5s  ¡Una obra maestra absoluta! Mandy corona su leyenda."
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +0.21s, peak -4.0 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +0.21s, peak -5.1 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 1.5,
+    "planned": 6,
+    "audible": 6,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 4,
+          "kind": "goal",
+          "anchorSeconds": 14.8,
+          "placed": true,
+          "trackStartSeconds": 14.692,
+          "durationSeconds": 2.35102,
+          "speechAtSeconds": 14.884,
+          "speechOffsetSeconds": 0.084,
+          "goalWordAtSeconds": 14.9,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 13692,
+    "outputTokens": 803,
+    "thinkingTokens": 761,
+    "clip": "mandy-spotlight-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 14011,
+    "outputTokens": 469,
+    "thinkingTokens": 4349,
+    "clip": "mandy-spotlight-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 45,
+    "clip": "mandy-spotlight-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 39,
+    "clip": "mandy-spotlight-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 52,
+    "clip": "mandy-spotlight-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 59,
+    "clip": "mandy-spotlight-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 23,
+    "clip": "mandy-spotlight-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 23,
+    "clip": "mandy-spotlight-spanish-big-moment-diego"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 71,
+    "clip": "mandy-spotlight-spanish-big-moment-diego"
+  }
+]

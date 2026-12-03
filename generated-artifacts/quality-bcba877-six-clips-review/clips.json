@@ -1,0 +1,182 @@
+[
+  {
+    "name": "team-goal-classic-daniel",
+    "video": "/home/runner/workspace/generated-artifacts/pilot2/01-team-rafa/source.mp4",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "Real Madrid",
+    "personality": "professional",
+    "language": "en",
+    "voiceId": "onwK4e9ZLuTAKqWW03F9"
+  },
+  {
+    "name": "team-goal-playful-toby",
+    "video": "/home/runner/workspace/generated-artifacts/pilot2/01-team-rafa/source.mp4",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "Real Madrid",
+    "personality": "hilarious",
+    "language": "en",
+    "voiceId": "5yxxAsPSblJFgzmGPID3"
+  },
+  {
+    "name": "team-goal-spanish-big-moment-diego",
+    "video": "/home/runner/workspace/generated-artifacts/pilot2/01-team-rafa/source.mp4",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "Real Madrid",
+    "personality": "epic",
+    "language": "es",
+    "voiceId": "SxQeHbQflWybAz4UUcEn"
+  },
+  {
+    "name": "peter-spotlight-classic-daniel",
+    "video": "/home/runner/workspace/generated-artifacts/pilot2/02-player-rafa/source.mp4",
+    "focusMode": "player",
+    "playerName": "Peter",
+    "teamName": "Rangers",
+    "personality": "professional",
+    "language": "en",
+    "voiceId": "onwK4e9ZLuTAKqWW03F9"
+  },
+  {
+    "name": "peter-spotlight-playful-toby",
+    "video": "/home/runner/workspace/generated-artifacts/pilot2/02-player-rafa/source.mp4",
+    "focusMode": "player",
+    "playerName": "Peter",
+    "teamName": "Rangers",
+    "personality": "hilarious",
+    "language": "en",
+    "voiceId": "5yxxAsPSblJFgzmGPID3"
+  },
+  {
+    "name": "peter-spotlight-spanish-big-moment-diego",
+    "video": "/home/runner/workspace/generated-artifacts/pilot2/02-player-rafa/source.mp4",
+    "focusMode": "player",
+    "playerName": "Peter",
+    "teamName": "Rangers",
+    "personality": "epic",
+    "language": "es",
+    "voiceId": "SxQeHbQflWybAz4UUcEn"
+  },
+  {
+    "name": "mandy-spotlight-classic-daniel",
+    "video": "/home/runner/workspace/generated-artifacts/pilot2/03-player-toby/source.mp4",
+    "focusMode": "player",
+    "playerName": "Mandy",
+    "teamName": "Southall Rangers",
+    "personality": "professional",
+    "language": "en",
+    "voiceId": "onwK4e9ZLuTAKqWW03F9"
+  },
+  {
+    "name": "mandy-spotlight-playful-toby",
+    "video": "/home/runner/workspace/generated-artifacts/pilot2/03-player-toby/source.mp4",
+    "focusMode": "player",
+    "playerName": "Mandy",
+    "teamName": "Southall Rangers",
+    "personality": "hilarious",
+    "language": "en",
+    "voiceId": "5yxxAsPSblJFgzmGPID3"
+  },
+  {
+    "name": "mandy-spotlight-spanish-big-moment-diego",
+    "video": "/home/runner/workspace/generated-artifacts/pilot2/03-player-toby/source.mp4",
+    "focusMode": "player",
+    "playerName": "Mandy",
+    "teamName": "Southall Rangers",
+    "personality": "epic",
+    "language": "es",
+    "voiceId": "SxQeHbQflWybAz4UUcEn"
+  },
+  {
+    "name": "qa-team-clip-classic-daniel",
+    "video": "/home/runner/workspace/generated-artifacts/pilot/05-qa-source/source.mp4",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "the team",
+    "personality": "professional",
+    "language": "en",
+    "voiceId": "onwK4e9ZLuTAKqWW03F9"
+  },
+  {
+    "name": "qa-team-clip-playful-toby",
+    "video": "/home/runner/workspace/generated-artifacts/pilot/05-qa-source/source.mp4",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "the team",
+    "personality": "hilarious",
+    "language": "en",
+    "voiceId": "5yxxAsPSblJFgzmGPID3"
+  },
+  {
+    "name": "qa-team-clip-spanish-big-moment-diego",
+    "video": "/home/runner/workspace/generated-artifacts/pilot/05-qa-source/source.mp4",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "the team",
+    "personality": "epic",
+    "language": "es",
+    "voiceId": "SxQeHbQflWybAz4UUcEn"
+  },
+  {
+    "name": "keeper-save-classic-daniel",
+    "video": "/home/runner/workspace/generated-artifacts/social-reels-10of10/source.mp4",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "the team",
+    "personality": "professional",
+    "language": "en",
+    "voiceId": "onwK4e9ZLuTAKqWW03F9"
+  },
+  {
+    "name": "keeper-save-playful-toby",
+    "video": "/home/runner/workspace/generated-artifacts/social-reels-10of10/source.mp4",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "the team",
+    "personality": "hilarious",
+    "language": "en",
+    "voiceId": "5yxxAsPSblJFgzmGPID3"
+  },
+  {
+    "name": "keeper-save-spanish-big-moment-diego",
+    "video": "/home/runner/workspace/generated-artifacts/social-reels-10of10/source.mp4",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "the team",
+    "personality": "epic",
+    "language": "es",
+    "voiceId": "SxQeHbQflWybAz4UUcEn"
+  },
+  {
+    "name": "owner-upload-classic-daniel",
+    "video": "/home/runner/workspace/attached_assets/ScreenRecording_12-01-2026_18-11-14_1_1796151167786.mov",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "the team",
+    "personality": "professional",
+    "language": "en",
+    "voiceId": "onwK4e9ZLuTAKqWW03F9"
+  },
+  {
+    "name": "owner-upload-playful-toby",
+    "video": "/home/runner/workspace/attached_assets/ScreenRecording_12-01-2026_18-11-14_1_1796151167786.mov",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "the team",
+    "personality": "hilarious",
+    "language": "en",
+    "voiceId": "5yxxAsPSblJFgzmGPID3"
+  },
+  {
+    "name": "owner-upload-spanish-big-moment-diego",
+    "video": "/home/runner/workspace/attached_assets/ScreenRecording_12-01-2026_18-11-14_1_1796151167786.mov",
+    "focusMode": "team",
+    "playerName": null,
+    "teamName": "the team",
+    "personality": "epic",
+    "language": "es",
+    "voiceId": "SxQeHbQflWybAz4UUcEn"
+  }
+]

@@ -1,0 +1,3606 @@
+{
+  "team-goal-classic-daniel": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/team-goal-classic-daniel/team-goal-classic-daniel-final.mp4",
+    "commentary": [
+      "1.0s  Real Madrid, deep in their own territory, patiently playing out.",
+      "6.0s  A crisp exchange sets them away down the right.",
+      "10.2s  Incisive through the middle... a beautiful switch.",
+      "14.2s  Dancing feet... the perfect pass...",
+      "17.2s  And it's in! A masterpiece from back to front."
+    ],
+    "notes": "From deep inside their own half, the team in blue stages a breathtaking end-to-end passing masterclass. Under intense pressure near their own penalty area, the curly-haired defender calmly clips the ball out of trouble to start the move. A sharp exchange and an incisive hooked pass launch a quick transition down the right wing. Working the ball inside through midfield, they slice open the opposition with a pinpoint diagonal ball down the left channel. The winger demonstrates dazzling footwork to beat his marker before slipping a sublime slide-rule pass into the box, where a clinical first-time finish nestles into the bottom corner, culminating in joyful team celebrations.",
+    "firstDraft": "1.0s  Real Madrid, deep in their own territory, patiently playing out.\n6.0s  A crisp exchange sets them away down the right.\n10.5s  Incisive through the middle... a beautiful diagonal switch.\n14.0s  Dancing feet, the slide-rule pass...\n16.3s  ...and it's in! A masterpiece from back to front.",
+    "goals": [
+      16.3
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 5,
+        "audible": 4,
+        "omitted": [
+          "Dancing feet, the slide-rule pass..."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 16.3,
+              "placed": true,
+              "trackStartSeconds": 15.973000000000003,
+              "durationSeconds": 3.63102,
+              "speechAtSeconds": 16.041000000000004,
+              "speechOffsetSeconds": -0.259,
+              "goalWordAtSeconds": 16.400000000000002,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 5,
+        "audible": 4,
+        "omitted": [
+          "Dancing feet, the slide-rule pass..."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 16.3,
+              "placed": true,
+              "trackStartSeconds": 15.947000000000003,
+              "durationSeconds": 3.317551,
+              "speechAtSeconds": 16.083000000000002,
+              "speechOffsetSeconds": -0.217,
+              "goalWordAtSeconds": 16.400000000000002,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 3,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 5,
+        "audible": 4,
+        "omitted": [
+          "Dancing feet, the slide-rule pass..."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 16.3,
+              "placed": true,
+              "trackStartSeconds": 16.027,
+              "durationSeconds": 3.709388,
+              "speechAtSeconds": 16.095000000000002,
+              "speechOffsetSeconds": -0.205,
+              "goalWordAtSeconds": 16.400000000000002,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 4,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 5,
+        "audible": 4,
+        "omitted": [
+          "Dancing feet... the perfect pass..."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 16.3,
+              "placed": true,
+              "trackStartSeconds": 15.947000000000003,
+              "durationSeconds": 3.160816,
+              "speechAtSeconds": 16.015000000000004,
+              "speechOffsetSeconds": -0.285,
+              "goalWordAtSeconds": 16.400000000000002,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 5,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 5,
+        "audible": 5,
+        "omitted": [],
+        "silent": [],
+        "problems": [
+          "The goal word must be heard between 16.30s and 16.80s; it was heard at 16.83s."
+        ],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 16.3,
+              "placed": true,
+              "trackStartSeconds": 16.373652800000002,
+              "durationSeconds": 3.474286,
+              "speechAtSeconds": 16.441652800000004,
+              "speechOffsetSeconds": 0.141653,
+              "goalWordAtSeconds": 16.8266528,
+              "goalWordOffsetSeconds": 0.526653
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 14278,
+        "outputTokens": 792,
+        "thinkingTokens": 797,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 14561,
+        "outputTokens": 464,
+        "thinkingTokens": 4249,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 64,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 57,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 69,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 46,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 58,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 58,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 14950,
+        "outputTokens": 477,
+        "thinkingTokens": 4674,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 64,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 69,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 46,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 14949,
+        "outputTokens": 400,
+        "thinkingTokens": 2855,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 64,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 57,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 60,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 46,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 14947,
+        "outputTokens": 471,
+        "thinkingTokens": 6621,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 64,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 57,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 60,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 45,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 64,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 57,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 60,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 45,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "team-goal-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "team-goal-classic-daniel"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 73685,
+      "geminiOutputTokens": 21800,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 1705,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "team-goal-playful-toby": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/team-goal-playful-toby/team-goal-playful-toby-final.mp4",
+    "commentary": [
+      "0.5s  Real Madrid, escaping the telephone box here.",
+      "3.5s  A cheeky flick... and the pitch just blossoms for them.",
+      "7.5s  Worked to the right... played inside...",
+      "10.5s  ...oh, a pass dipped in pure honey!",
+      "13.5s  Dancing on the left... pulls it back... squared...",
+      "17.6s  Goal! A PlayStation masterpiece!"
+    ],
+    "notes": "From their own defensive third, the blue-and-red side construct an extraordinary team move. Under pressure deep near their box, defender #16 calmly chips a ball forward out of danger. A swift flick advances play upfield, followed by a sweeping diagonal switch across to the right touchline. The right midfielder controls smoothly and feeds inside, where a midfield teammate executes a sublime first-time lofted pass releasing the left winger. Dazzling footwork along the left edge of the penalty box leaves the defender trailing before a crisp cutback finds number 7. With composure, number 7 squares a perfect ball across the face of goal, allowing an onrushing teammate to tuck it past the helpless goalkeeper into the back of the net, sparking jubilant hugs and celebrations for a masterclass in team football.",
+    "firstDraft": "0.5s  Real Madrid, tiptoeing out of a telephone box here.\n3.5s  A cheeky flick... and the pitch just blossoms for them.\n7.5s  Worked to the right... played inside...\n10.5s  ...oh, a pass dipped in pure honey!\n13.5s  Dancing on the left... pulls it back... squared...\n17.5s  Goal! Absolute poetry!\n19.0s  A PlayStation masterpiece from these Galácticos!",
+    "goals": [
+      17.6
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 7,
+        "audible": 6,
+        "omitted": [
+          "A PlayStation masterpiece from these Galácticos!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 5,
+              "kind": "goal",
+              "anchorSeconds": 17.6,
+              "placed": true,
+              "trackStartSeconds": 17.247000000000003,
+              "durationSeconds": 2.586122,
+              "speechAtSeconds": 17.700000000000003,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 17.700000000000003,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 6,
+        "audible": 6,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 5,
+              "kind": "goal",
+              "anchorSeconds": 17.6,
+              "placed": true,
+              "trackStartSeconds": 16.788000000000004,
+              "durationSeconds": 3.63102,
+              "speechAtSeconds": 17.700000000000003,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 17.700000000000003,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 14278,
+        "outputTokens": 694,
+        "thinkingTokens": 1420,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 14598,
+        "outputTokens": 630,
+        "thinkingTokens": 3927,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 67,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 65,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 49,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 54,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 60,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 31,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 31,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 57,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 15080,
+        "outputTokens": 548,
+        "thinkingTokens": 2935,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 61,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 65,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 49,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 45,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 60,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 50,
+        "clip": "team-goal-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 50,
+        "clip": "team-goal-playful-toby"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 43956,
+      "geminiOutputTokens": 10154,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 794,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "team-goal-spanish-big-moment-diego": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/team-goal-spanish-big-moment-diego/team-goal-spanish-big-moment-diego-final.mp4",
+    "commentary": [
+      "1.0s  Sale jugando el Real Madrid con elegancia majestuosa.",
+      "6.0s  Tejen la jugada, una maquinaria perfecta.",
+      "11.0s  Trazo divino buscando la banda izquierda.",
+      "14.0s  ¡Se mete al área como una tromba!",
+      "16.2s  ¡Al segundo palo!",
+      "17.8s  ¡Gooooool!"
+    ],
+    "notes": "Play begins deep in the blue team's defensive third as an orange forward applies pressure. Instead of clearing blindly, the blue defender keeps his composure, neatly turning away from danger inside his own penalty area and finding a teammate. The ball is worked swiftly through midfield with rapid, confident passing, breaking lines and advancing down the right flank before being recycled back inside. A delightful clipped pass switches play out to the left winger, who uses sharp footwork to outmanoeuvre his marker near the touchline. Cutting inside toward the box, he slips a pass into the feet of the attacking midfielder, who glides past a defender and squares a pinpoint pass across the face of goal. Arriving perfectly at the back post, the blue striker slots the ball past the helpless goalkeeper into the back of the net to cap off a breathtaking, pitch-length team move, sparking ecstatic celebrations between the players.",
+    "firstDraft": "1.0s  Sale jugando el Real Madrid con elegancia majestuosa.\n6.0s  Tejen la jugada, una maquinaria perfecta.\n11.0s  Trazo divino buscando la banda izquierda...\n14.5s  ¡Se mete al área como una tromba!\n16.5s  ¡Pase letal al segundo palo!\n18.0s  ¡Gooooooooool!\n19.5s  ¡Una sinfonía blanca de arco a arco!",
+    "goals": [
+      18
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 7,
+        "audible": 5,
+        "omitted": [
+          "¡Pase letal al segundo palo!",
+          "¡Una sinfonía blanca de arco a arco!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 5,
+              "kind": "goal",
+              "anchorSeconds": 18,
+              "placed": true,
+              "trackStartSeconds": 18.028000000000002,
+              "durationSeconds": 2.76898,
+              "speechAtSeconds": 18.1,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 18.1,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 7,
+        "audible": 6,
+        "omitted": [
+          "¡Una sinfonía blanca!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 5,
+              "kind": "goal",
+              "anchorSeconds": 18,
+              "placed": true,
+              "trackStartSeconds": 17.964000000000002,
+              "durationSeconds": 2.115918,
+              "speechAtSeconds": 18.1,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 18.1,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 3,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 6,
+        "audible": 6,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 5,
+              "kind": "goal",
+              "anchorSeconds": 18,
+              "placed": true,
+              "trackStartSeconds": 18.040000000000003,
+              "durationSeconds": 2.194286,
+              "speechAtSeconds": 18.1,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 18.1,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 14278,
+        "outputTokens": 924,
+        "thinkingTokens": 1064,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 14619,
+        "outputTokens": 527,
+        "thinkingTokens": 5571,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 53,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 51,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 53,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 43,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 38,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 23,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 23,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 46,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 15123,
+        "outputTokens": 563,
+        "thinkingTokens": 4872,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 53,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 51,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 51,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 42,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 26,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 19,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 19,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 30,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 15074,
+        "outputTokens": 442,
+        "thinkingTokens": 3223,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 53,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 51,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 51,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 43,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 26,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 19,
+        "clip": "team-goal-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 19,
+        "clip": "team-goal-spanish-big-moment-diego"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 59094,
+      "geminiOutputTokens": 17186,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 883,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "peter-spotlight-classic-daniel": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/peter-spotlight-classic-daniel/peter-spotlight-classic-daniel-final.mp4",
+    "commentary": [
+      "0.5s  A sumptuous slide-rule pass, and Peter is clean through.",
+      "5.0s  He picks his spot...",
+      "6.5s  Goal!",
+      "8.5s  As cool as you like. A finish of sheer elegance for Rangers."
+    ],
+    "notes": "From the opening whistle of the play on an overcast astroturf pitch, a through ball is slipped through the midfield into open space. Peter, wearing a grey shirt and dark shorts with his hair tied back, reacts sharply, sprinting through the center and latching onto the rolling ball around the 3-second mark. He drives with purpose directly toward the penalty area, taking measured touches to set himself up. As the goalkeeper in bright lime green advances off his line to narrow the angle around 00:05, Peter stays ice-cool. At 00:06, from just inside the box, he unleashes a composed low strike that beats the sprawling keeper and nestles into the bottom right corner of the net at 00:07. The camera zooms in as the keeper sits dejected on the turf, while Peter casually turns and saunters back toward the halfway line with utter composure.",
+    "firstDraft": "0.5s  A sumptuous slide-rule pass, and Peter is clean through.\n5.0s  He picks his spot...\n6.5s  Goal!\n8.5s  As cool as you like. A finish of sheer elegance for Rangers.",
+    "goals": [
+      7
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 4,
+        "audible": 4,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 2,
+              "kind": "goal",
+              "anchorSeconds": 7,
+              "placed": true,
+              "trackStartSeconds": 6.38,
+              "durationSeconds": 1.645714,
+              "speechAtSeconds": 7.1,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 7.1,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 10765,
+        "outputTokens": 598,
+        "thinkingTokens": 680,
+        "clip": "peter-spotlight-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 11102,
+        "outputTokens": 364,
+        "thinkingTokens": 4695,
+        "clip": "peter-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 66,
+        "clip": "peter-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 30,
+        "clip": "peter-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 14,
+        "clip": "peter-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 14,
+        "clip": "peter-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 60,
+        "clip": "peter-spotlight-classic-daniel"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 21867,
+      "geminiOutputTokens": 6337,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 184,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "peter-spotlight-playful-toby": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/peter-spotlight-playful-toby/peter-spotlight-playful-toby-final.mp4",
+    "commentary": [
+      "0.5s  A gorgeous little invitation...",
+      "2.7s  ...Peter RSVPs in a flash!",
+      "5.2s  Just the keeper...",
+      "6.7s  GOAL! Exquisitely done!",
+      "9.2s  Cool as a cucumber!",
+      "11.6s  He strolls back like he's just popped out for milk."
+    ],
+    "notes": "Play opens on an artificial grass pitch under an overcast sky as a through ball is slipped forward into space behind the blue-and-white striped defence. Peter, wearing a grey t-shirt, black shorts, and long socks with his dark hair tied up, accelerates onto the loose ball around the 3-second mark, leaving the defenders in his wake. Driving purposefully into the left side of the penalty area, he steadies himself as the goalkeeper in lime green advances off his line. At roughly 00:06, Peter unleashes a sharp, clinical right-footed strike across the keeper into the bottom right corner of the net. The ball ripples the netting just before 00:07 as the goalkeeper collapses to the turf in dismay. Peter turns away with supreme composure, calmly walking back towards midfield without over-celebrating, completely in control.",
+    "firstDraft": "0.5s  A gorgeous little invitation...\n2.2s  ...and Peter RSVPs in a flash for Rangers!\n4.5s  Just the keeper to beat...\n5.8s  Exquisitely done! GOAL!\n8.5s  Cool as a cucumber!\n10.5s  He strolls back like he's just popped out for milk.",
+    "goals": [
+      6.8
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 6,
+        "audible": 4,
+        "omitted": [
+          "...and Peter RSVPs in a flash for Rangers!",
+          "Just the keeper to beat..."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 3,
+              "kind": "goal",
+              "anchorSeconds": 6.8,
+              "placed": true,
+              "trackStartSeconds": 5.22,
+              "durationSeconds": 2.847347,
+              "speechAtSeconds": 5.699999999999999,
+              "speechOffsetSeconds": -1.1,
+              "goalWordAtSeconds": 6.8999999999999995,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 6,
+        "audible": 5,
+        "omitted": [
+          "Just the keeper..."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 3,
+              "kind": "goal",
+              "anchorSeconds": 6.8,
+              "placed": true,
+              "trackStartSeconds": 5.353,
+              "durationSeconds": 2.429388,
+              "speechAtSeconds": 5.699999999999999,
+              "speechOffsetSeconds": -1.1,
+              "goalWordAtSeconds": 6.8999999999999995,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 3,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 6,
+        "audible": 5,
+        "omitted": [
+          "Just the keeper..."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 3,
+              "kind": "goal",
+              "anchorSeconds": 6.8,
+              "placed": true,
+              "trackStartSeconds": 5.22,
+              "durationSeconds": 2.507755,
+              "speechAtSeconds": 5.633,
+              "speechOffsetSeconds": -1.167,
+              "goalWordAtSeconds": 6.8999999999999995,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 4,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 6,
+        "audible": 6,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 3,
+              "kind": "goal",
+              "anchorSeconds": 6.8,
+              "placed": true,
+              "trackStartSeconds": 6.619999999999999,
+              "durationSeconds": 2.429388,
+              "speechAtSeconds": 6.8999999999999995,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 6.8999999999999995,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 10765,
+        "outputTokens": 670,
+        "thinkingTokens": 584,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 11095,
+        "outputTokens": 498,
+        "thinkingTokens": 4001,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 41,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 52,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 36,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 67,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 11526,
+        "outputTokens": 463,
+        "thinkingTokens": 5902,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 41,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 36,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 67,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 11484,
+        "outputTokens": 466,
+        "thinkingTokens": 1823,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 41,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 36,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 67,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 11484,
+        "outputTokens": 484,
+        "thinkingTokens": 2676,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 36,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "peter-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 67,
+        "clip": "peter-spotlight-playful-toby"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 56354,
+      "geminiOutputTokens": 17567,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 1086,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "peter-spotlight-spanish-big-moment-diego": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/peter-spotlight-spanish-big-moment-diego/peter-spotlight-spanish-big-moment-diego-final.mp4",
+    "commentary": [
+      "0.8s  ¡Atención al robo letal de Rangers!",
+      "3.0s  ¡Ahí va Peter como un bólido, dejando a todos atrás!",
+      "6.8s  ¡Gooooooooool!",
+      "10.5s  ¡Contra mortal y sangre fría absoluta de Peter para liquidar!"
+    ],
+    "notes": "A turnover in midfield suddenly opens up acres of green turf, and Peter is completely alive to the opportunity. Latching onto the through ball just inside the opposition half at 00:02, he knocks it forward and accelerates through the middle with defenders trailing desperately in his wake. Bearing down on goal unopposed by 00:05, Peter shows supreme composure, waiting for the goalkeeper in neon green to commit. At 00:06, from just inside the penalty box, Peter cleanly side-foots a low, precise shot past the advancing keeper into the bottom right corner of the net (00:06.8). The goalkeeper sinks to the turf in dismay while Peter casually turns away with nonchalant confidence, taking the plaudits after a lethal counter-attacking finish.",
+    "firstDraft": "1.0s  ¡Atención al robo de Rangers!\n3.0s  ¡Ahí va Peter como un Fórmula Uno!\n5.5s  ¡Prepara la firma...!\n6.8s  ¡Gooooooooool!\n8.5s  ¡Golazo de Rangers!\n10.5s  ¡Contra mortal y sangre fría absoluta de Peter!",
+    "goals": [
+      6.8
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 6,
+        "audible": 4,
+        "omitted": [
+          "¡Prepara la firma...!",
+          "¡Golazo de Rangers!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 3,
+              "kind": "goal",
+              "anchorSeconds": 6.8,
+              "placed": true,
+              "trackStartSeconds": 6.683999999999999,
+              "durationSeconds": 3.082449,
+              "speechAtSeconds": 6.8999999999999995,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 6.8999999999999995,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 4,
+        "audible": 4,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 2,
+              "kind": "goal",
+              "anchorSeconds": 6.8,
+              "placed": true,
+              "trackStartSeconds": 6.749999999999999,
+              "durationSeconds": 3.239184,
+              "speechAtSeconds": 6.8999999999999995,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 6.8999999999999995,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 10765,
+        "outputTokens": 573,
+        "thinkingTokens": 656,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 11092,
+        "outputTokens": 490,
+        "thinkingTokens": 4804,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 39,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 44,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 31,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 33,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 33,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 29,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 11513,
+        "outputTokens": 400,
+        "thinkingTokens": 2119,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 45,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 71,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 23,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 23,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 71,
+        "clip": "peter-spotlight-spanish-big-moment-diego"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 33370,
+      "geminiOutputTokens": 9042,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 489,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "mandy-spotlight-classic-daniel": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/mandy-spotlight-classic-daniel/mandy-spotlight-classic-daniel-final.mp4",
+    "commentary": [
+      "1.0s  A high ball drops into the midfield...",
+      "3.6s  Oh, that is magnificent from Mandy!",
+      "6.6s  A sublime flick over the defender, and Southall Rangers are away.",
+      "13.4s  The body feint... Goal!",
+      "16.0s  An extraordinary solo run, effortlessly finished."
+    ],
+    "notes": "A defensive clearance is lofted high towards the midfield, where Mandy in blue and yellow stripes tracks its descent. As red defender number 3 rushes in to intercept, Mandy executes a breathtaking first-time flick over the defender's head, spinning past him in one fluid motion. Surging over the halfway line at pace, Mandy encounters another chasing defender and slickly knocks the ball past him to stay in full stride. Driving aggressively towards the penalty area, Mandy approaches the 18-yard box, isolates the last defender with a sharp body feint, and carves out shooting room before calmly stroking a clinical finish past the goalkeeper into the corner. Mandy then wheels away in celebration after a truly extraordinary solo goal.",
+    "firstDraft": "1.0s  A high ball drops into the midfield...\n3.5s  Oh, that is magnificent from Mandy!\n6.0s  A sublime flick over the defender, and Southall Rangers are away.\n10.0s  Surging forward with real menace now.\n13.5s  The body feint... Goal!\n16.5s  An extraordinary solo run, finished with effortless class.",
+    "goals": [
+      15
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 6,
+        "audible": 4,
+        "omitted": [
+          "Surging forward with real menace now.",
+          "An extraordinary solo run, finished with effortless class."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 15,
+              "placed": true,
+              "trackStartSeconds": 13.628,
+              "durationSeconds": 2.037551,
+              "speechAtSeconds": 13.696,
+              "speechOffsetSeconds": -1.304,
+              "goalWordAtSeconds": 15.1,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 5,
+        "audible": 5,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 3,
+              "kind": "goal",
+              "anchorSeconds": 15,
+              "placed": true,
+              "trackStartSeconds": 13.372,
+              "durationSeconds": 2.429388,
+              "speechAtSeconds": 13.44,
+              "speechOffsetSeconds": -1.56,
+              "goalWordAtSeconds": 15.1,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 13692,
+        "outputTokens": 730,
+        "thinkingTokens": 819,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 13988,
+        "outputTokens": 442,
+        "thinkingTokens": 3120,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 38,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 45,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 75,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 58,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 14476,
+        "outputTokens": 425,
+        "thinkingTokens": 3441,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 38,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 45,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 75,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "mandy-spotlight-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 49,
+        "clip": "mandy-spotlight-classic-daniel"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 42156,
+      "geminiOutputTokens": 8977,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 598,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "mandy-spotlight-playful-toby": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/mandy-spotlight-playful-toby/mandy-spotlight-playful-toby-final.mp4",
+    "commentary": [
+      "1.0s  Keeper sends it long...",
+      "3.0s  Oh, Mandy! Delightfully cheeky, dinking it right over him!",
+      "7.5s  On go the afterburners! See ya!",
+      "11.5s  Sends him to the shops...",
+      "14.0s  ...strokes it in! Goal!",
+      "17.2s  Southall Rangers, that is pure magic."
+    ],
+    "notes": "Play begins with the goalkeeper launching a long kick downfield. As the ball drops towards midfield around 00:03, Mandy in the blue and yellow kit anticipates the flight brilliantly and executes a sublime, audacious flick over the onrushing red defender (No. 3), spinning gracefully past him. Collecting the bouncing ball on the turn, Mandy charges over the halfway line with electric acceleration. At 00:06, another covering red defender (No. 15) attempts to cut across, but Mandy drops the shoulder, pushes the ball ahead, and burns past him for pace. Driving aggressively towards the penalty area at 00:11, Mandy confronts the final defender, executes a razor-sharp cut and body feint to leave the defender completely wrong-footed, and at 00:14 calmly strokes a clinical right-footed finish into the far corner of the net. The goalkeeper is left stranded as Mandy wheels away towards the corner flag to celebrate an unforgettable solo wondergoal.",
+    "firstDraft": "1.0s  Keeper sends it long...\n3.5s  Oh, Mandy! Delightfully cheeky, just dinking it right over his head!\n7.0s  On go the afterburners. See ya!\n11.5s  A little shimmy sends him to the shops...\n14.0s  ...and strokes it in! Glorious!\n16.5s  Southall Rangers, give that player a wand. Absolute magic.",
+    "goals": [
+      14.5
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 6,
+        "audible": 5,
+        "omitted": [
+          "On go the afterburners. See ya!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 14.5,
+              "placed": true,
+              "trackStartSeconds": 13.293,
+              "durationSeconds": 2.429388,
+              "speechAtSeconds": 13.360999999999999,
+              "speechOffsetSeconds": -1.139,
+              "goalWordAtSeconds": 14.6,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 6,
+        "audible": 6,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 14.5,
+              "placed": true,
+              "trackStartSeconds": 13.48,
+              "durationSeconds": 1.959184,
+              "speechAtSeconds": 13.748000000000001,
+              "speechOffsetSeconds": -0.752,
+              "goalWordAtSeconds": 14.600000000000001,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 13692,
+        "outputTokens": 804,
+        "thinkingTokens": 774,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 14053,
+        "outputTokens": 522,
+        "thinkingTokens": 3795,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 39,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 87,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 57,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 40,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 40,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 68,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 14543,
+        "outputTokens": 588,
+        "thinkingTokens": 5434,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 39,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 74,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 50,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 41,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "mandy-spotlight-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "mandy-spotlight-playful-toby"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 42288,
+      "geminiOutputTokens": 11917,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 693,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "mandy-spotlight-spanish-big-moment-diego": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/mandy-spotlight-spanish-big-moment-diego/mandy-spotlight-spanish-big-moment-diego-final.mp4",
+    "commentary": [
+      "0.5s  Vuelo largo buscando inspiración...",
+      "3.5s  ¡Mandy! ¡Una caricia poética!",
+      "6.5s  Desata la tormenta, dejando sombras atrás.",
+      "11.5s  Pisa el área, recorta con sangre fría...",
+      "14.8s  ¡Gooooooooool!",
+      "16.5s  ¡Una obra maestra absoluta! Mandy corona su leyenda."
+    ],
+    "notes": "The play originates deep in Southall Rangers' half as the goalkeeper launches a long clearance downfield. Mandy, wearing the blue and yellow stripes, positions himself perfectly near the centre circle, executes an exquisite first-time flick over the onrushing red defender (number 3), leaving him stranded. Mandy spins and bursts onto the bouncing ball, accelerating across the halfway line. A second defender charges across to close him down, but Mandy's blistering pace leaves him chasing shadows. Driving into the final third and entering the penalty area, Mandy squares up the last defender, drops his shoulder, and cuts sharply inside onto his right foot. With complete composure, he slides a clinical finish past the goalkeeper into the corner of the net for a breathtaking solo goal before jogging away in calm celebration.",
+    "firstDraft": "0.5s  Vuelo largo buscando inspiración...\n3.5s  ¡Mandy! ¡Una caricia poética!\n6.5s  Desata la tormenta, dejando sombras atrás.\n11.5s  Pisa el área, recorta con sangre fría...\n14.8s  ¡Gooooooooool!\n16.5s  ¡Una obra maestra absoluta! Mandy corona su leyenda.",
+    "goals": [
+      14.8
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 6,
+        "audible": 6,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 4,
+              "kind": "goal",
+              "anchorSeconds": 14.8,
+              "placed": true,
+              "trackStartSeconds": 14.692,
+              "durationSeconds": 2.35102,
+              "speechAtSeconds": 14.884,
+              "speechOffsetSeconds": 0.084,
+              "goalWordAtSeconds": 14.9,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 13692,
+        "outputTokens": 803,
+        "thinkingTokens": 761,
+        "clip": "mandy-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 14011,
+        "outputTokens": 469,
+        "thinkingTokens": 4349,
+        "clip": "mandy-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 45,
+        "clip": "mandy-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 39,
+        "clip": "mandy-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 52,
+        "clip": "mandy-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 59,
+        "clip": "mandy-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 23,
+        "clip": "mandy-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 23,
+        "clip": "mandy-spotlight-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 71,
+        "clip": "mandy-spotlight-spanish-big-moment-diego"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 27703,
+      "geminiOutputTokens": 6382,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 312,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "qa-team-clip-classic-daniel": {
+    "status": "failed",
+    "error": "NOT_FOOTBALL",
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 8019,
+        "outputTokens": 106,
+        "thinkingTokens": 177,
+        "clip": "qa-team-clip-classic-daniel"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 8019,
+      "geminiOutputTokens": 283,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 0,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "qa-team-clip-playful-toby": {
+    "status": "failed",
+    "error": "NOT_FOOTBALL",
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 8019,
+        "outputTokens": 152,
+        "thinkingTokens": 159,
+        "clip": "qa-team-clip-playful-toby"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 8019,
+      "geminiOutputTokens": 311,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 0,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "qa-team-clip-spanish-big-moment-diego": {
+    "status": "failed",
+    "error": "NOT_FOOTBALL",
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 8019,
+        "outputTokens": 167,
+        "thinkingTokens": 198,
+        "clip": "qa-team-clip-spanish-big-moment-diego"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 8019,
+      "geminiOutputTokens": 365,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 0,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "keeper-save-classic-daniel": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/keeper-save-classic-daniel/keeper-save-classic-daniel-final.mp4",
+    "commentary": [
+      "0.5s  Driving forward...",
+      "2.2s  Sharply parried...",
+      "3.6s  And a miraculous recovery on the rebound!",
+      "7.0s  Goalkeeping of the highest order."
+    ],
+    "notes": "Viewed from behind the goal, the goalkeeper in a vibrant neon green kit (#1) stands alert as an opponent in red drives towards the edge of the penalty area. The attacker unleashes a low, stinging shot destined for the bottom corner, but the goalkeeper reacts sharply, plunging down to his right to push the ball away. The rebound spills dangerously into the path of an oncoming red attacker rushing in for a tap-in. Scrambling to his feet in an instant, the keeper throws himself courageously into the line of fire, sticking out his leg and body to execute a sensational point-blank block to deny the follow-up. The ball ricochets harmlessly away as the keeper recovers, having pulled off a breathtaking double save to preserve his clean sheet.",
+    "firstDraft": "0.5s  A purposeful drive towards the box...\n2.2s  Sharply parried, but the danger remains...\n4.0s  Magnificent! A truly miraculous recovery to deny the follow-up!\n7.5s  Goalkeeping of the very highest order.",
+    "goals": [],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 4,
+        "audible": 3,
+        "omitted": [
+          "Magnificent! A truly miraculous recovery to deny the follow-up!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 4,
+        "audible": 3,
+        "omitted": [
+          "Goalkeeping of the highest order."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 3,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 4,
+        "audible": 4,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 7047,
+        "outputTokens": 488,
+        "thinkingTokens": 614,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 7354,
+        "outputTokens": 355,
+        "thinkingTokens": 2166,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 52,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 73,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 38,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 7711,
+        "outputTokens": 324,
+        "thinkingTokens": 3431,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 39,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 33,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 7709,
+        "outputTokens": 347,
+        "thinkingTokens": 2525,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 51,
+        "clip": "keeper-save-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 33,
+        "clip": "keeper-save-classic-daniel"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 29821,
+      "geminiOutputTokens": 10250,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 506,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "keeper-save-playful-toby": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/keeper-save-playful-toby/keeper-save-playful-toby-final.mp4",
+    "commentary": [
+      "0.5s  Skimming strike...",
+      "2.2s  Spilled!",
+      "3.0s  Oh, he drops into the splits to kick it away!",
+      "6.4s  Like a neon-green elastic band!"
+    ],
+    "notes": "From a camera positioned directly behind the goal, we watch the goalkeeper in a vibrant neon-green kit and pink boots standing alert. At 00:01, a red-shirted attacker cuts inside and drives a low, skipping shot towards the keeper's bottom-right corner. The goalkeeper reacts swiftly at 00:02, diving full-stretch across the turf to parry the ball away with both gloves. However, the ball spills loose into the box where an oncoming red forward charges in for a seemingly tap-in rebound. In an incredible display of agility and reflexes at 00:03, the goalkeeper springs into a dramatic leg-split, throwing out his right boot to spectacularly deny the follow-up strike from point-blank range. The ball caroms wide safely past the post. From 00:05 onwards, the clip replays this sensational double save in slow motion, highlighting first the diving parry and then the astonishing, acrobatic kick-save that preserves the clean sheet.",
+    "firstDraft": "0.8s  Skimming strike...\n1.9s  Well parried.\n2.8s  The rebound...\n3.6s  Oh, he drops into the splits to kick it away!\n6.5s  Like a neon-green elastic band!\n8.5s  Brilliant double save.",
+    "goals": [],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 6,
+        "audible": 4,
+        "omitted": [
+          "Oh, he drops into the splits to kick it away!",
+          "Brilliant double save."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 4,
+        "audible": 4,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 7047,
+        "outputTokens": 577,
+        "thinkingTokens": 567,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 7413,
+        "outputTokens": 453,
+        "thinkingTokens": 4416,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 23,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 24,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 64,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 38,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 7848,
+        "outputTokens": 376,
+        "thinkingTokens": 6438,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 28,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 18,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 64,
+        "clip": "keeper-save-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 50,
+        "clip": "keeper-save-playful-toby"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 22308,
+      "geminiOutputTokens": 12827,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 393,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "keeper-save-spanish-big-moment-diego": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/keeper-save-spanish-big-moment-diego/keeper-save-spanish-big-moment-diego-final.mp4",
+    "commentary": [
+      "0.2s  Arma la pierna...",
+      "1.7s  ¡Fogonazo!",
+      "3.0s  ¡Manotazo vital!",
+      "4.5s  ¡MILAAAAAAAAGROOOOOOO!",
+      "6.5s  ¡Una doble intervención absolutamente colosal!"
+    ],
+    "notes": "Viewed from behind the goal, the goalkeeper in neon green (#1) is set as an opposition player in red and black drives towards the box and unleashes a low strike towards the bottom right corner. The keeper dives sharply to his right, getting two hands to parry the fierce shot away. A red attacker rushes in to pounce on the loose rebound from point-blank range, but the goalkeeper scrambles across and pulls off an extraordinary reflex save, sticking out his leg and body to deny a certain goal. The ball deflects away safely, and the clip transitions into a slow-motion replay celebrating the breathtaking double save.",
+    "firstDraft": "0.2s  Arma la pierna, busca la esquina...\n1.5s  ¡Disparo fuerte! ¡Manotazo del arquero!\n3.0s  ¡Atención al rebote...!\n4.0s  ¡MILAAAAAAAAGROOOOOOO!\n6.0s  ¡Una doble intervención fantástica! ¡Qué reflejos impresionantes!",
+    "goals": [],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 5,
+        "audible": 4,
+        "omitted": [
+          "¡Atención al rebote...!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 6,
+        "audible": 5,
+        "omitted": [
+          "¡A quemarropa!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 3,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 5,
+        "audible": 5,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": []
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 7047,
+        "outputTokens": 532,
+        "thinkingTokens": 652,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 7337,
+        "outputTokens": 447,
+        "thinkingTokens": 2417,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 45,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 48,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 32,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 31,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 75,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 7857,
+        "outputTokens": 450,
+        "thinkingTokens": 4299,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 27,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 20,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 26,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 24,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 31,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 7751,
+        "outputTokens": 418,
+        "thinkingTokens": 2612,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 27,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 19,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 26,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 31,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 56,
+        "clip": "keeper-save-spanish-big-moment-diego"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 29992,
+      "geminiOutputTokens": 11827,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 574,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "owner-upload-classic-daniel": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/owner-upload-classic-daniel/owner-upload-classic-daniel-final.mp4",
+    "commentary": [
+      "0.3s  He's sprung the trap...",
+      "2.4s  Goal! A finish of absolute precision.",
+      "6.2s  Such composure to cap a sweeping team move.",
+      "10.6s  To the faithful."
+    ],
+    "notes": "A forward wearing number 5 in a white kit chases down a through ball into the penalty box. As the goalkeeper rushes out and slides in an attempt to smother, the forward calmly touches the ball past him toward the endline. Evading the keeper, he slots the ball into the open net from a tight angle. He wheels away in celebration, blowing kisses as teammates rush to join him, before sprinting to the stands and jumping onto the perimeter fence to celebrate with the fans.",
+    "firstDraft": "0.2s  He's beaten the offside trap...\n1.5s  Rounds the goalkeeper...\n2.5s  Goal! A finish of absolute precision.\n5.0s  Such wonderful composure to provide the final flourish to a sweeping team move.\n9.5s  And he shares the adulation with the faithful.",
+    "goals": [
+      2.5
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 5,
+        "audible": 2,
+        "omitted": [
+          "He's beaten the offside trap...",
+          "Rounds the goalkeeper...",
+          "And he shares the adulation with the faithful."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 2,
+              "kind": "goal",
+              "anchorSeconds": 2.5,
+              "placed": true,
+              "trackStartSeconds": 2.008,
+              "durationSeconds": 3.474286,
+              "speechAtSeconds": 2.6,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 2.6,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.03,
+        "planned": 4,
+        "audible": 4,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 1,
+              "kind": "goal",
+              "anchorSeconds": 2.5,
+              "placed": true,
+              "trackStartSeconds": 2.072,
+              "durationSeconds": 3.474286,
+              "speechAtSeconds": 2.6,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 2.6,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 8047,
+        "outputTokens": 495,
+        "thinkingTokens": 181,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 8295,
+        "outputTokens": 411,
+        "thinkingTokens": 3955,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 41,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 34,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 79,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 46,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 8753,
+        "outputTokens": 324,
+        "thinkingTokens": 7272,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 33,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 43,
+        "clip": "owner-upload-classic-daniel"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 16,
+        "clip": "owner-upload-classic-daniel"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 25095,
+      "geminiOutputTokens": 12638,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 480,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "owner-upload-playful-toby": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/owner-upload-playful-toby/owner-upload-playful-toby-final.mp4",
+    "commentary": [
+      "0.5s  The keeper commits...",
+      "2.0s  He sidesteps him! Beautiful!",
+      "5.0s  Cooler than a polar bear's pyjamas...",
+      "8.0s  ...and straight into the stands to start the weekend early!"
+    ],
+    "notes": "A forward wearing number 5 in white and light blue chases down a through pass into the penalty box. The goalkeeper rushes out and slides, but number 5 neatly dribbles past him, controls the ball near the goal line, and slots it into the open net. He wheels away in celebration, chased by teammates, and jumps onto the perimeter fencing to celebrate directly in front of the cheering supporters in the stand.",
+    "firstDraft": "0.2s  Lovely ball through... the keeper commits...\n2.0s  ...and he sidesteps him with a smile! Beautiful!\n5.0s  Cooler than a polar bear's pyjamas...\n8.0s  ...and straight into the stands to start the weekend early!",
+    "goals": [
+      2.7
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 4,
+        "audible": 3,
+        "omitted": [
+          "Lovely ball through... the keeper commits..."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 1,
+              "kind": "goal",
+              "anchorSeconds": 2.7,
+              "placed": true,
+              "trackStartSeconds": 0.6800000000000002,
+              "durationSeconds": 3.317551,
+              "speechAtSeconds": 0.7370000000000002,
+              "speechOffsetSeconds": -1.963,
+              "goalWordAtSeconds": 2.8000000000000003,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 2.17,
+        "planned": 4,
+        "audible": 4,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 1,
+              "kind": "goal",
+              "anchorSeconds": 2.7,
+              "placed": true,
+              "trackStartSeconds": 1.6400000000000003,
+              "durationSeconds": 2.35102,
+              "speechAtSeconds": 1.7140000000000004,
+              "speechOffsetSeconds": -0.986,
+              "goalWordAtSeconds": 2.8000000000000003,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 8047,
+        "outputTokens": 411,
+        "thinkingTokens": 335,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 8286,
+        "outputTokens": 364,
+        "thinkingTokens": 2557,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 54,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 58,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 58,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 46,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 75,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 8605,
+        "outputTokens": 393,
+        "thinkingTokens": 3477,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 31,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 47,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 62,
+        "clip": "owner-upload-playful-toby"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 69,
+        "clip": "owner-upload-playful-toby"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 24938,
+      "geminiOutputTokens": 7537,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 547,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  },
+  "owner-upload-spanish-big-moment-diego": {
+    "status": "complete",
+    "video": "/home/runner/workspace/generated-artifacts/quality-bcba877-six-clips/out/owner-upload-spanish-big-moment-diego/owner-upload-spanish-big-moment-diego-final.mp4",
+    "commentary": [
+      "0.1s  ¡Se escapa solo!",
+      "2.4s  ¡Gooooooooool!",
+      "5.6s  ¡Una definición de antología!",
+      "7.8s  ¡Pura magia sobre el césped!",
+      "9.5s  ¡Y la locura en la grada!"
+    ],
+    "notes": "A forward wearing number 5 in white and light blue stripes charges into the penalty area, cleverly cuts around the sliding goalkeeper in pink, and calmly taps the ball into the open net. He then wheels away in celebration, blowing kisses and sprinting toward the stands, followed by enthusiastic teammates before leaping onto the spectator perimeter fence to celebrate with the fans.",
+    "firstDraft": "0.2s  Se escapa solo...\n1.2s  ...deja en el suelo al portero...\n2.3s  ...¡Gooooooooool!\n5.0s  ¡Una definición de antología! ¡Pura magia sobre el césped!",
+    "goals": [
+      2.5
+    ],
+    "voice": [
+      {
+        "stage": "voice",
+        "generation": 1,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 4,
+        "audible": 3,
+        "omitted": [
+          "...deja en el suelo al portero..."
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 2,
+              "kind": "goal",
+              "anchorSeconds": 2.5,
+              "placed": true,
+              "trackStartSeconds": 2.533,
+              "durationSeconds": 2.037551,
+              "speechAtSeconds": 2.59,
+              "speechOffsetSeconds": 0.09,
+              "goalWordAtSeconds": 2.6,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 2,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 6,
+        "audible": 5,
+        "omitted": [
+          "¡Lo engaña!"
+        ],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 2,
+              "kind": "goal",
+              "anchorSeconds": 2.5,
+              "placed": true,
+              "trackStartSeconds": 2.464,
+              "durationSeconds": 2.925714,
+              "speechAtSeconds": 2.6,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 2.6,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      },
+      {
+        "stage": "voice",
+        "generation": 3,
+        "method": "line-by-line",
+        "voicePaceWordsPerSecond": 1.5,
+        "planned": 5,
+        "audible": 5,
+        "omitted": [],
+        "silent": [],
+        "problems": [],
+        "placedAudioTiming": {
+          "version": 1,
+          "source": "synthesis-alignment-plus-placement",
+          "independentlyVerifiedDeliveredAudio": false,
+          "essentialCalls": [
+            {
+              "segmentIndex": 1,
+              "kind": "goal",
+              "anchorSeconds": 2.5,
+              "placed": true,
+              "trackStartSeconds": 2.464,
+              "durationSeconds": 3.160816,
+              "speechAtSeconds": 2.6,
+              "speechOffsetSeconds": 0.1,
+              "goalWordAtSeconds": 2.6,
+              "goalWordOffsetSeconds": 0.1
+            }
+          ]
+        }
+      }
+    ],
+    "usage": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "purpose": "watch",
+        "inputTokens": 8047,
+        "outputTokens": 391,
+        "thinkingTokens": 322,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "commentate",
+        "inputTokens": 8279,
+        "outputTokens": 331,
+        "thinkingTokens": 1384,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 27,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 43,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 26,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 26,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 68,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 8586,
+        "outputTokens": 466,
+        "thinkingTokens": 3061,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 26,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 21,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 23,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 23,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 39,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 38,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 35,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-pro-preview",
+        "purpose": "fit",
+        "inputTokens": 8730,
+        "outputTokens": 409,
+        "thinkingTokens": 1439,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 26,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 23,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 23,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 39,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 38,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      },
+      {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "purpose": "voice",
+        "characters": 35,
+        "clip": "owner-upload-spanish-big-moment-diego"
+      }
+    ],
+    "cost": {
+      "geminiInputTokens": 33642,
+      "geminiOutputTokens": 7803,
+      "claudeInputTokens": 0,
+      "claudeOutputTokens": 0,
+      "elevenLabsCharacters": 579,
+      "claudeUsd": 0,
+      "geminiUsd": "set GEMINI_*_USD_PER_M",
+      "elevenLabsUsd": "set ELEVENLABS_USD_PER_1K_CHARS"
+    }
+  }
+}

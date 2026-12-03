@@ -1,0 +1,211 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "Wearing the number 5 shirt in white with blue stripes, scores the goal and leads the celebration",
+      "confidence": 0.95
+    },
+    "notes": "A forward wearing number 5 in white and light blue chases down a through pass into the penalty box. The goalkeeper rushes out and slides, but number 5 neatly dribbles past him, controls the ball near the goal line, and slots it into the open net. He wheels away in celebration, chased by teammates, and jumps onto the perimeter fencing to celebrate directly in front of the cheering supporters in the stand."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      2.7
+    ],
+    "overruled": [],
+    "lines": "0.2s  Lovely ball through... the keeper commits...\n2.0s  ...and he sidesteps him with a smile! Beautiful!\n5.0s  Cooler than a polar bear's pyjamas...\n8.0s  ...and straight into the stands to start the weekend early!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +2.12s, peak -1.5 dB",
+      "take 2: goal word heard, fits, goal word at +2.42s, peak -1.7 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 4,
+    "audible": 3,
+    "omitted": [
+      "Lovely ball through... the keeper commits..."
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 1,
+          "kind": "goal",
+          "anchorSeconds": 2.7,
+          "placed": true,
+          "trackStartSeconds": 0.6800000000000002,
+          "durationSeconds": 3.317551,
+          "speechAtSeconds": 0.7370000000000002,
+          "speechOffsetSeconds": -1.963,
+          "goalWordAtSeconds": 2.8000000000000003,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 2,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +1.46s, peak -0.9 dB",
+      "take 2: goal word heard, fits, goal word at +1.16s, peak -1.7 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 2,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 4,
+    "audible": 4,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 1,
+          "kind": "goal",
+          "anchorSeconds": 2.7,
+          "placed": true,
+          "trackStartSeconds": 1.6400000000000003,
+          "durationSeconds": 2.35102,
+          "speechAtSeconds": 1.7140000000000004,
+          "speechOffsetSeconds": -0.986,
+          "goalWordAtSeconds": 2.8000000000000003,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 8047,
+    "outputTokens": 411,
+    "thinkingTokens": 335,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 8286,
+    "outputTokens": 364,
+    "thinkingTokens": 2557,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 54,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 58,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 58,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 46,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 75,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 8605,
+    "outputTokens": 393,
+    "thinkingTokens": 3477,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 31,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 47,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 62,
+    "clip": "owner-upload-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 69,
+    "clip": "owner-upload-playful-toby"
+  }
+]

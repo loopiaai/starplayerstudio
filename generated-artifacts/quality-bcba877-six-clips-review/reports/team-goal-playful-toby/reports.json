@@ -1,0 +1,251 @@
+[
+  {
+    "stage": "watch",
+    "star": {
+      "found": true,
+      "howRecognised": "The entire team in blue-and-red kits execute a synchronized, fluid team goal from one end of the pitch to the other.",
+      "confidence": 0.95
+    },
+    "notes": "From their own defensive third, the blue-and-red side construct an extraordinary team move. Under pressure deep near their box, defender #16 calmly chips a ball forward out of danger. A swift flick advances play upfield, followed by a sweeping diagonal switch across to the right touchline. The right midfielder controls smoothly and feeds inside, where a midfield teammate executes a sublime first-time lofted pass releasing the left winger. Dazzling footwork along the left edge of the penalty box leaves the defender trailing before a crisp cutback finds number 7. With composure, number 7 squares a perfect ball across the face of goal, allowing an onrushing teammate to tuck it past the helpless goalkeeper into the back of the net, sparking jubilant hugs and celebrations for a masterclass in team football."
+  },
+  {
+    "stage": "commentate",
+    "goals": [
+      17.6
+    ],
+    "overruled": [],
+    "lines": "0.5s  Real Madrid, tiptoeing out of a telephone box here.\n3.5s  A cheeky flick... and the pitch just blossoms for them.\n7.5s  Worked to the right... played inside...\n10.5s  ...oh, a pass dipped in pure honey!\n13.5s  Dancing on the left... pulls it back... squared...\n17.5s  Goal! Absolute poetry!\n19.0s  A PlayStation masterpiece from these Galácticos!"
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 1,
+    "takes": 2,
+    "chosenTake": 2,
+    "reasons": [
+      "take 1: goal word heard, would need speeding up, goal word at +0.74s, peak -0.6 dB",
+      "take 2: goal word heard, would need speeding up, goal word at +0.45s, peak -0.9 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 1,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 7,
+    "audible": 6,
+    "omitted": [
+      "A PlayStation masterpiece from these Galácticos!"
+    ],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 5,
+          "kind": "goal",
+          "anchorSeconds": 17.6,
+          "placed": true,
+          "trackStartSeconds": 17.247000000000003,
+          "durationSeconds": 2.586122,
+          "speechAtSeconds": 17.700000000000003,
+          "speechOffsetSeconds": 0.1,
+          "goalWordAtSeconds": 17.700000000000003,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "goal-line-takes",
+    "generation": 2,
+    "takes": 2,
+    "chosenTake": 1,
+    "reasons": [
+      "take 1: goal word heard, fits, goal word at +0.91s, peak -0.9 dB",
+      "take 2: goal word heard, fits, goal word at +1.04s, peak -0.6 dB"
+    ]
+  },
+  {
+    "stage": "voice",
+    "generation": 2,
+    "method": "line-by-line",
+    "voicePaceWordsPerSecond": 2.17,
+    "planned": 6,
+    "audible": 6,
+    "omitted": [],
+    "silent": [],
+    "problems": [],
+    "placedAudioTiming": {
+      "version": 1,
+      "source": "synthesis-alignment-plus-placement",
+      "independentlyVerifiedDeliveredAudio": false,
+      "essentialCalls": [
+        {
+          "segmentIndex": 5,
+          "kind": "goal",
+          "anchorSeconds": 17.6,
+          "placed": true,
+          "trackStartSeconds": 16.788000000000004,
+          "durationSeconds": 3.63102,
+          "speechAtSeconds": 17.700000000000003,
+          "speechOffsetSeconds": 0.1,
+          "goalWordAtSeconds": 17.700000000000003,
+          "goalWordOffsetSeconds": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "purpose": "watch",
+    "inputTokens": 14278,
+    "outputTokens": 694,
+    "thinkingTokens": 1420,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "commentate",
+    "inputTokens": 14598,
+    "outputTokens": 630,
+    "thinkingTokens": 3927,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 67,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 65,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 49,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 54,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 60,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 31,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 31,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 57,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "gemini",
+    "model": "gemini-3.1-pro-preview",
+    "purpose": "fit",
+    "inputTokens": 15080,
+    "outputTokens": 548,
+    "thinkingTokens": 2935,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 61,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 65,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 49,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 45,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 60,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 50,
+    "clip": "team-goal-playful-toby"
+  },
+  {
+    "stage": "usage",
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "purpose": "voice",
+    "characters": 50,
+    "clip": "team-goal-playful-toby"
+  }
+]
