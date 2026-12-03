@@ -571,3 +571,40 @@ test("reference failures: a shot and a goal under a second apart are one moment;
   const named = { lines: [line(0.3, "Rangers on the move"), line(4.6, "Here's Peter"), line(6.2, "and he shoots, what a strike for Rangers")], crowd: [] };
   assert.equal(checkScript(named, star, 12, "en").filter(i => /Peter/.test(i)).length, 0);
 });
+
+// ---------- No silent decisions: a dropped or late line is told to the commentator, who refits it
+
+test("a line with no room is never dropped silently: the commentator is told and refits; the relaxed pass keeps late lines", async () => {
+  // Early goal at 2.8 s: the opening line (3.0 s long) can't finish before the locked goal call.
+  const opening = seg(0.3, "He rounds the keeper with supreme composure,");
+  const goal = seg(2.8, "and rolls it home! Goal!", "g1:goal@2.80");
+  const payoff = seg(5.4, "Cool as you like, and he sets off for the supporters,");
+  const notes = [];
+  let rewrites = 0;
+  const result = await premium.performCommentary(voiceInput([opening, goal, payoff], {
+    clipDuration: 12, fitRewrites: 3, relaxedFinal: true, requireNames: false,
+    probeDuration: async f => (/g1-line-0/.test(f) ? 3.0 : 1.2), // the original opening ran long; the trimmed one fits
+    rewrite: async (_previous, reasons) => {
+      rewrites++; notes.push(...reasons);
+      // The commentator trims the opening and brings the cry forward so it fits before the goal call.
+      return [seg(0.3, "Rounds the keeper,"), seg(2.8, "Goal! Rolls it home!", "g1:goal@2.80"), payoff];
+    },
+  }));
+  assert.equal(rewrites, 1, "told once, fixed once");
+  assert(notes.some(n => /"He rounds the keeper with supreme composure," was recorded but there was no room left for it/.test(n)), notes.join("\n"));
+  assert.equal(result.tracks.length, 3, "every line is heard");
+  assert.match(result.tracks[0].segment.spokenText, /^Rounds the keeper,/);
+});
+
+test("relaxed last pass: a late line is placed late rather than lost", () => {
+  const seg2 = (at, text, must) => ({ startSeconds: at, targetDurationSeconds: 1, spokenText: text, delivery: `peak${must ? `; must=${must}` : ""}` });
+  const measured = [
+    { segment: seg2(0.3, "a long opening line that runs on"), path: "a", duration: 4.0, speechOffset: 0.1 },
+    { segment: seg2(2.0, "second line"), path: "b", duration: 1.0, speechOffset: 0.1 },
+    { segment: seg2(9.0, "GOAL!", "g1:goal@9.00"), path: "c", duration: 1.0, speechOffset: 0.1, goalWordOffset: 0.1 },
+  ];
+  assert.equal(premium.placeLines(measured, 12).length, 2, "strict pass leaves the late second line out (and reports it)");
+  const relaxed = premium.placeLines(measured, 12, true);
+  assert.equal(relaxed.length, 3, "relaxed pass keeps it");
+  assert(relaxed[1].startSeconds > 2.0, "placed late, not dropped");
+});

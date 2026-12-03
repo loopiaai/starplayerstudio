@@ -83,6 +83,8 @@ export function watchBrief(input: TeamSheetInput): string {
     "",
     `YOUR JOB NOW: watch this ${input.durationSeconds.toFixed(1)}-second clip, every second, from the very first frame to the last, with the sound on. Then describe what happens, second by second, so vividly and precisely that a commentator who hasn't seen it could picture every moment and commentate on it as if they had.`,
     "",
+    "Captions, text and buttons on the screen, and a loop back to the start, are part of the recording, not the play.",
+    "",
     "Everything we create is built on your description.",
     "",
     "RETURN FORMAT (technical):",

@@ -285,6 +285,8 @@ export type OneTakeTrack = {
   speechAt?: number;
   /** Measured peak level of this piece of audio (dB). */
   maxVolumeDb?: number;
+  /** Speed-up applied to fit (1 = as recorded). */
+  tempo?: number;
 };
 
 /**

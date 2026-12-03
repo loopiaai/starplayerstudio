@@ -81,10 +81,10 @@ test("only the goal call is locked; the commentator's marked goal cry anchors it
 });
 
 test("watch first, then commentate from the notes with the clip in front of it; no persona while watching", async () => {
-  const prompts = [];
+  const prompts = [], models = [];
   globalThis.__gemini = async (request) => {
     const prompt = request.contents[0].parts[1].text;
-    prompts.push(prompt);
+    prompts.push(prompt); models.push(request.model);
     if (isWatch(prompt)) return ok(watchReply());
     if (isCommentate(prompt)) return ok(commentaryReply());
     throw new Error(`unexpected prompt: ${prompt.slice(0, 80)}`);
@@ -92,9 +92,12 @@ test("watch first, then commentate from the notes with the clip in front of it; 
   const reports = [];
   const { events, segments } = await engine.commentate({ ...base, onReport: r => reports.push(r) });
   assert.equal(prompts.length, 2, "two calls: watch, then commentate");
+  assert.equal(models[0], "gemini-3.8-flash", "watching on the fast model");
+  assert.equal(models[1], "gemini-3.8-pro", "the top model commentates");
   assert(isWatch(prompts[0]) && isCommentate(prompts[1]), "in that order");
   assert.doesNotMatch(prompts[0], /Persona|Playful|Language:|Voice:/, "watching never sees the persona");
   assert.match(prompts[0], /from the very first frame/);
+  assert.match(prompts[0], /Captions, text and buttons on the screen, and a loop back to the start, are part of the recording, not the play/);
   assert.match(prompts[1], /here is what you noted as you watched it, second by second:\n0\.0s: the keeper in yellow/, "commentates from its own notes");
   assert.match(prompts[1], /you've been given Playful/);
   assert.match(prompts[1], /WHAT WE ARE: Star Player Studio/);
@@ -196,4 +199,18 @@ test("the briefs: the team sheet shows only what was given; the commentary brief
   assert.match(c, /beyond even Peter Drury's poetry/);
   assert.match(c, /Your voice speaks about [\d.]+ words a second/);
   assert.match(c, /"goalWord": on the line that calls a goal/);
+});
+
+test("a top model that isn't available never fails a clip: the fast model takes over", async () => {
+  const models = [];
+  globalThis.__gemini = async (request) => {
+    const prompt = request.contents[0].parts[1].text;
+    models.push(request.model);
+    if (request.model === "gemini-3.8-pro") throw new Error("404 model not found");
+    if (isWatch(prompt)) return ok(watchReply());
+    return ok(commentaryReply());
+  };
+  const { segments } = await engine.commentate(base);
+  assert(segments.length > 0);
+  assert(models.includes("gemini-3.8-pro") && models.filter(m => m === "gemini-3.8-flash").length >= 2);
 });

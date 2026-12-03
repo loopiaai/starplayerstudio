@@ -16,7 +16,7 @@ import type { CommentaryLanguage } from "./commentaryLanguage";
 import { goalCry } from "./goalPerformance";
 import { goalCheckPrompt, goalCheckSchema } from "./premiumTimeline";
 import { knownVoiceTags } from "./premiumWriter";
-import { askGemini, goalTimesFromEvents, WATCH_FPS, watchableCopy } from "./simpleCommentary";
+import { askGemini, goalTimesFromEvents, WATCH_FPS, watchableCopy, WRITE_MODEL } from "./simpleCommentary";
 
 type Report = (report: Record<string, unknown>) => void;
 
@@ -195,10 +195,10 @@ export async function commentate(input: EngineInput): Promise<{ events: SportEve
 
   // 2. COMMENTATE: with the clip and its own notes.
   const brief = commentateBrief({ ...sheet, notes: notes.notes || notes.story });
-  let commentary = readCommentary(await askGemini(brief, video, WATCH_FPS.see, "commentate"), input.durationSeconds);
+  let commentary = readCommentary(await askGemini(brief, video, WATCH_FPS.see, "commentate", WRITE_MODEL()), input.durationSeconds);
   if (!commentary.lines.length) {
     // An empty commentary is a hiccup, not a verdict: one more go.
-    commentary = readCommentary(await askGemini(brief, video, WATCH_FPS.see, "commentate"), input.durationSeconds);
+    commentary = readCommentary(await askGemini(brief, video, WATCH_FPS.see, "commentate", WRITE_MODEL()), input.durationSeconds);
     if (!commentary.lines.length) throw new Error("COMMENTARY_EMPTY");
   }
   const { kept, overruled } = await confirmGoals(commentary.goals, video, input.onReport);
@@ -208,7 +208,7 @@ export async function commentate(input: EngineInput): Promise<{ events: SportEve
       brief, "",
       "YOUR COMMENTARY SO FAR (data):", asText(commentary.lines), "",
       `On a closer look, the ball did not cross the line at ${overruled.map(t => `${t.toFixed(1)}s`).join(", ")}: that was not a goal. Commentate on it again with that in mind; keep everything else that was great.`,
-    ].join("\n"), video, WATCH_FPS.see, "recommentate").catch(() => null), input.durationSeconds);
+    ].join("\n"), video, WATCH_FPS.see, "recommentate", WRITE_MODEL()).catch(() => null), input.durationSeconds);
     if (again.lines.length) commentary = { ...commentary, lines: again.lines, crowd: again.crowd };
   }
   input.onReport?.({ stage: "commentate", goals: kept, overruled, lines: asText(commentary.lines) });
@@ -229,7 +229,7 @@ export async function recommentateToFit(input: EngineInput & { previous: Comment
     "Rewrite it so it fits the clip exactly, keeping everything that was great about it.",
   ].join("\n");
   const video = await watchableCopy(input.videoPath, input.workDir);
-  const commentary = readCommentary(await askGemini(ask, video, WATCH_FPS.see, "fit"), input.durationSeconds);
+  const commentary = readCommentary(await askGemini(ask, video, WATCH_FPS.see, "fit", WRITE_MODEL()), input.durationSeconds);
   if (!commentary.lines.length) throw new Error("COMMENTARY_EMPTY");
   return toSegments(commentary.lines, commentary.crowd, goals, input.durationSeconds, input.language);
 }

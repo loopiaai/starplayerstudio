@@ -45,6 +45,8 @@ import { callBrief, judgeBrief, watchBrief, type TeamSheetInput } from "./commen
 const execFileAsync = promisify(execFile);
 
 export const SEE_MODEL = "gemini-3.8-flash";
+/** The commentator: Gemini's top model writes; watching stays on the fast model. */
+export const WRITE_MODEL = () => process.env.COMMENTARY_WRITE_MODEL || "gemini-3.8-pro";
 export const WRITER_MODEL = () => process.env.COMMENTARY_WRITER_MODEL || "claude-sonnet-5-5";
 
 export function simpleCommentaryEnabled(): boolean {
@@ -55,7 +57,7 @@ export { crowdKinds, type CrowdKind };
 /** Inline video limit is 8 MB; step quality down until the clip fits (30s clips always do). */
 export async function watchableCopy(videoPath: string, workDir: string): Promise<Buffer> {
   const out = path.join(workDir, "premium-watch.mp4");
-  for (const [height, crf, audio] of [[720, 28, "96k"], [540, 30, "96k"], [432, 33, "64k"], [360, 36, "48k"]] as const) {
+  for (const [height, crf, audio] of [[1080, 26, "96k"], [720, 28, "96k"], [540, 30, "96k"], [432, 33, "64k"], [360, 36, "48k"]] as const) {
     await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", videoPath,
       "-vf", `fps=15,scale=-2:'min(${height},ih)'`, "-c:v", "libx264", "-preset", "veryfast", "-crf", String(crf),
       "-c:a", "aac", "-b:a", audio, "-movflags", "+faststart", out], { timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
@@ -76,12 +78,26 @@ const parseJson = (text: string): unknown =>
  * How closely Gemini watches (frames per second; its default is about 1).
  * Goal timing works to fractions of a second, so it needs more than 1 fps.
  */
-export const WATCH_FPS = { see: 5, goalCheck: 10, finalCheck: 5 } as const;
+export const WATCH_FPS = { see: 10, goalCheck: 10, finalCheck: 5 } as const;
 
-export async function askGemini(prompt: string, video: Buffer, fps: number, purpose = "watch"): Promise<unknown> {
+export async function askGemini(prompt: string, video: Buffer, fps: number, purpose = "watch", model = SEE_MODEL): Promise<unknown> {
+  try {
+    return await askGeminiModel(prompt, video, fps, purpose, model);
+  } catch (error) {
+    // A model that isn't available on this account must never fail a clip: fall back to the fast model.
+    const message = error instanceof Error ? error.message : String(error);
+    if (model !== SEE_MODEL && /model|not found|404|unsupported|permission/i.test(message)) {
+      logger.warn({ model, errorName: error instanceof Error ? error.name : "UnknownError" }, "Model unavailable; using the fast model");
+      return askGeminiModel(prompt, video, fps, purpose, SEE_MODEL);
+    }
+    throw error;
+  }
+}
+
+async function askGeminiModel(prompt: string, video: Buffer, fps: number, purpose: string, model: string): Promise<unknown> {
   return resilientCall("gemini:premium", async (signal) => {
     const response = await ai.models.generateContent({
-      model: SEE_MODEL,
+      model,
       contents: [{ role: "user", parts: [
         // GEMINI_WATCH_FPS=default watches as launched (comparison only).
         { inlineData: { mimeType: "video/mp4", data: video.toString("base64") },
@@ -91,7 +107,7 @@ export async function askGemini(prompt: string, video: Buffer, fps: number, purp
       config: { responseMimeType: "application/json", maxOutputTokens: 24576, abortSignal: signal },
     });
     const usage = response.usageMetadata;
-    recordProviderUsage({ provider: "gemini", model: SEE_MODEL, purpose,
+    recordProviderUsage({ provider: "gemini", model, purpose,
       inputTokens: usage?.promptTokenCount ?? 0, outputTokens: usage?.candidatesTokenCount ?? 0,
       thinkingTokens: usage?.thoughtsTokenCount ?? 0 });
     return parseJson(response.text ?? "");
@@ -361,10 +377,15 @@ export function placeLines(measured: MeasuredLine[], clipDuration: number, relax
       continue;
     }
     const start = Math.max(m.segment.startSeconds - m.speechOffset, cursor);
-    if (start + m.speechOffset - m.segment.startSeconds > 1.25) continue;
+    // Strict pass: a line that would start well late or not fit is left out and
+    // REPORTED, so the commentator can refit it. Relaxed (last) pass: it is
+    // placed late or a touch faster rather than lost; only a line with no
+    // room at all before the clip ends is left out.
+    if (!relaxed && start + m.speechOffset - m.segment.startSeconds > 1.25) continue;
     const room = limit - start;
-    if (room <= 0 || m.duration / room > maxTempo) continue;
-    const tempo = Math.max(1, m.duration / room);
+    if (room <= 0.3) continue;
+    if (!relaxed && m.duration / room > maxTempo) continue;
+    const tempo = Math.min(maxTempo, Math.max(1, m.duration / room));
     placed.push({ index, startSeconds: start, tempo: Math.round(tempo * 1000) / 1000 });
     cursor = start + m.duration / tempo + GAP;
   }
@@ -492,7 +513,7 @@ async function voiceLineByLine({
       if (!(maxVolumeDb > SILENT_DB)) { onSilent(m.segment.spokenText, maxVolumeDb); continue; }
     }
     tracks.push({
-      path: trackPath, startSeconds, maxVolumeDb,
+      path: trackPath, startSeconds, maxVolumeDb, tempo,
       speechAt: startSeconds + m.speechOffset / tempo,
       ...(m.goalWordOffset !== undefined ? { goalWordAt: startSeconds + m.goalWordOffset / tempo } : {}),
       segment: { ...m.segment, startSeconds, targetDurationSeconds: await probeDuration(trackPath) },
@@ -561,8 +582,18 @@ export async function performCommentary(input: Subject & {
     if (!measured.length && tracks) measured = tracks.map(t => ({ segment: t.segment, seconds: t.segment.targetDurationSeconds }));
     return { tracks, problems, omitted, measured };
   };
-  const fitNotes = (last: { problems: string[]; measured: Array<{ segment: CommentarySegment; seconds: number }> }) => [
+  const fitNotes = (last: { problems: string[]; omitted: string[]; tracks: VoicedTrack[] | null;
+    measured: Array<{ segment: CommentarySegment; seconds: number }> }) => [
     ...last.problems,
+    ...last.omitted.map(line => `"${line}" was recorded but there was no room left for it, so it was not used.`),
+    ...(last.tracks ?? []).flatMap(t => {
+      const planned = segments.find(s => s.delivery === t.segment.delivery && s.spokenText === t.segment.spokenText);
+      const late = planned ? (t.speechAt ?? t.startSeconds) - planned.startSeconds : 0;
+      const notes: string[] = [];
+      if (late > 0.5) notes.push(`"${t.segment.spokenText}" could only start ${late.toFixed(1)}s later than you placed it, because the line before ran into its time.`);
+      if ((t.tempo ?? 1) > 1.03) notes.push(`"${t.segment.spokenText}" had to be sped up by ${Math.round(((t.tempo ?? 1) - 1) * 100)}% to fit.`);
+      return notes;
+    }),
     `This voice speaks at about ${pace} words per second (an estimate from its own recordings; the measured times below are what really happened).`,
     ...last.measured.map(({ segment, seconds }) => {
       const index = segments.findIndex(s => s.delivery === segment.delivery && s.spokenText === segment.spokenText);
@@ -574,15 +605,19 @@ export async function performCommentary(input: Subject & {
     }),
   ];
 
+  // Done means every line was heard on its moment: nothing dropped, nothing
+  // late, nothing the commentator doesn't know about.
+  const done = (r: { tracks: VoicedTrack[] | null; problems: string[]; omitted: string[] }) =>
+    Boolean(r.tracks?.length) && !r.problems.length && (!input.relaxedFinal || !r.omitted.length);
   let last = await voice(1);
-  if (last.tracks?.length && !last.problems.length) return { tracks: last.tracks, segments };
+  if (done(last)) return { tracks: last.tracks!, segments };
   let generation = 1;
   for (let attempt = 0; input.rewrite && attempt < (input.fitRewrites ?? 1); attempt++) {
     try {
       segments = await input.rewrite(segments, fitNotes(last));
       await input.onNewScript?.(segments);
       last = await voice(++generation);
-      if (last.tracks?.length && !last.problems.length) return { tracks: last.tracks, segments };
+      if (done(last)) return { tracks: last.tracks!, segments };
     } catch (error) {
       input.onReport?.({ stage: "voice", generation: generation + 1, outcome: "rewrite_failed",
         errorName: error instanceof Error ? error.message : "UnknownError" });
