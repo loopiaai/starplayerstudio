@@ -1,8 +1,8 @@
 /**
  * THE BRIEFS, as signed off by the owner. Gemini watches the clip with the
  * best eyes in football and writes it down like a scout (plain, exact, no
- * persona), naming the moment the clip exists for, then looks closer at
- * that moment, every frame, and verifies it; then Gemini commentates
+ * persona), reading each outcome from what follows it, and naming the moment
+ * the clip exists for; then Gemini commentates
  * with the clip, its own notes and that moment in front of it. The briefs give
  * direction, not rules. (callBrief/judgeBrief serve the old flow.)
  * Names spelled as typed, the goal timing and the fit to the clip are handled
@@ -92,6 +92,8 @@ export function watchBrief(input: TeamSheetInput): string {
     "",
     "Only the football: the ball, the players, the goal. Not the weather, the pitch, the stands or anything drawn on the screen. Captions, text and buttons, and a loop back to the start, are part of the recording, not the play.",
     "",
+    "Where the ball ends up is told by what happens next, not by the ball at the line: the ball is small and fast, and what follows is big and slow. A goal: the keeper fetches it out of the net, the scorer wheels away, the restart is from the centre. A save: the keeper has it or clears it, and play carries on. Wide or over: a goal kick, or someone fetching it from behind the goal. Who comes away with the ball tells you who won the tackle. Read the outcome from what follows, every time, and name it only then.",
+    "",
     "Where you can't see, write [unclear] and move on. A gap is fine. A guess is not, because everything we create is built on your notes.",
     "",
     "Then name the moment this clip exists for: the one thing in it the uploader wants the world to see, and the exact second it happens.",
@@ -100,25 +102,6 @@ export function watchBrief(input: TeamSheetInput): string {
     "Reply in JSON only. \"telling\" is your notes; \"theMoment\" is the moment the clip exists for. Also list the key moments with the exact second each happens (a goal is the instant the ball crosses the line), say who the star is and how sure you are, and set isFootball false if this is not football at all.",
     `{"isFootball":true,"telling":"...","story":"one sentence","theMoment":{"atSeconds":0.0,"what":"..."},"star":{"found":true,"howRecognised":"...","confidence":0.0},"moments":[{"atSeconds":0.0,"kind":"goal|save|tackle|interception|block|skill|dribble|through_ball|assist|pass|cross|shot|near_miss|header|build_up|celebration","description":"...","starInvolved":false,"importance":1,"confidence":0.0}]}`,
     "importance: 3 = the star's or decisive moment, 2 = a key contribution, 1 = build-up.",
-  ].join("\n");
-}
-
-/** 1b. THE MOMENT, VERIFIED: the same eyes on the seconds around the moment, every frame, following the ball to where it ends up. */
-export function verifyMomentBrief(input: TeamSheetInput & { moment: KeyMoment; from: number; to: number }): string {
-  return [
-    WHAT_WE_ARE,
-    "",
-    "WHO YOU ARE: the best eyes in football, looking closer at the moment.",
-    "",
-    teamSheet(input, false),
-    "",
-    `You watched the whole ${input.durationSeconds.toFixed(1)}-second clip and named the moment it exists for: at ${input.moment.atSeconds.toFixed(1)} seconds, ${input.moment.what}`,
-    "",
-    `Here are seconds ${input.from.toFixed(1)} to ${input.to.toFixed(1)} of that clip, every frame, in full detail. This is the closer look, and it decides. Watch the feet, the body and the ball through the touch, and name the touch exactly, by its name if it has one. Then follow the ball to where it ends up and say exactly what happened: in the net, saved, off the post or bar, wide, blocked, kept out, won, lost, whatever it truly is. A ball that hits the post can still go in; a ball the keeper touches can still cross the line: follow it all the way. If this shows the moment differently from how you first saw it, say what it really was. Where even this close you can't tell, write [unclear].`,
-    "",
-    "RETURN FORMAT (technical):",
-    "Reply in JSON only. \"touch\" is one plain sentence naming the touch; \"outcome\" is one plain sentence saying where the ball ended up and what that made the moment; \"goal\" is whether the ball crossed the line into the goal in this window, \"goalAtSeconds\" the exact second it did (in the whole clip's time), and \"confidence\" how sure you are of the outcome.",
-    `{"touch":"...","outcome":"...","goal":false,"goalAtSeconds":null,"confidence":0.0}`,
   ].join("\n");
 }
 

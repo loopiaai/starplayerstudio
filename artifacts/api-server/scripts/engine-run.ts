@@ -89,7 +89,6 @@ for (const clip of clips) {
       commentary: voiced.segments.map(s => `${s.startSeconds.toFixed(1)}s  ${s.spokenText}`),
       notes: reports.find(r => r.stage === "watch")?.notes ?? null,
       moment: reports.find(r => r.stage === "watch")?.moment ?? null,
-      momentVerified: reports.find(r => r.stage === "moment-verified") ?? null,
       momentToWriter: (reports.find(r => r.stage === "commentate") ?? {}).moment ?? null,
       firstDraft: reports.find(r => r.stage === "commentate")?.lines ?? null,
       secondTake: reports.find(r => r.stage === "second-take")?.after ?? null,

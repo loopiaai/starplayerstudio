@@ -1,15 +1,13 @@
 /**
  * THE COMMENTARY ENGINE. One commentator, Gemini, who has watched the clip.
  *   1. WATCH: with the best eyes in football and a scout's pen it writes down
- *      the clip from the first frame (no persona) and names the moment the
- *      clip exists for; then a closer look at the seconds around that moment,
- *      every frame, following the ball to where it ends up: when sure, that
- *      look decides what the moment was and whether it was a goal.
+ *      the clip from the first frame (no persona), reading each outcome from
+ *      what follows it, and names the moment the clip exists for. One look,
+ *      one answer: a second look at the same thing gave the AI two answers.
  *   2. COMMENTATE: with the clip in front of it, its own notes and the moment,
  *      it writes the commentary in the customer's persona, language and voice,
- *      marking its goals and its goal cry. The verified moment settles the
- *      goal line near it; a declared goal elsewhere it wasn't sure of gets a
- *      look; then
+ *      marking its goals and its goal cry; a declared goal it wasn't sure of
+ *      gets one look at the line; then
  *      it hears its first take back against the clip and takes it again,
  *      better. Nothing is rejected.
  *   3. FIT: the voice records it; if a line runs long, Gemini is shown the
@@ -18,11 +16,7 @@
  * pieces are tidied or dropped. Only "not football" ends a clip.
  */
 import type { CommentaryPersonality, CommentarySegment, SportEvent } from "@workspace/db";
-import { execFile } from "node:child_process";
-import { readFile, rm } from "node:fs/promises";
-import path from "node:path";
-import { promisify } from "node:util";
-import { commentateBrief, verifyMomentBrief, watchBrief, type KeyMoment, type TeamSheetInput } from "./commentaryBriefs";
+import { commentateBrief, watchBrief, type KeyMoment, type TeamSheetInput } from "./commentaryBriefs";
 import type { CommentaryLanguage } from "./commentaryLanguage";
 import { goalCry } from "./goalPerformance";
 import { goalCheckPrompt, goalCheckSchema } from "./premiumTimeline";
@@ -49,10 +43,7 @@ export type EngineInput = {
 
 export type EngineLine = { startSeconds: number; text: string; energy: "calm" | "building" | "peak"; voice: string[]; goalWord: string | null };
 export type EngineCrowd = { atSeconds: number; kind: "swell" | "ooh" | "roar" | "applause" };
-export type Notes = { isFootball: boolean; notes: string; story: string; moment: KeyMoment | null;
-  /** What the closer look at the moment decided about the goal line, when it was sure: a goal at this second, or no goal. */
-  verified: { goal: boolean; atSeconds: number } | null;
-  star: { found: boolean; howRecognised: string; confidence: number } };
+export type Notes = { isFootball: boolean; notes: string; story: string; moment: KeyMoment | null; star: { found: boolean; howRecognised: string; confidence: number } };
 export type Commentary = { goals: Array<{ atSeconds: number; confidence: number }>; lines: EngineLine[]; crowd: EngineCrowd[] };
 
 /** Goals Gemini is this sure of are taken as seen; below it, one focused closer look. */
@@ -61,13 +52,7 @@ const SURE_GOAL = 0.85;
 const OVERRULE_GOAL = 0.7;
 const MAX_CLOSER_LOOKS = 2;
 const MAX_LINES = 30;
-/** The closer look at the moment: from this long before it to this long after (the ball has to land), every frame. */
-const MOMENT_BEFORE = 1.5;
-const MOMENT_AFTER = 2.5;
-const MOMENT_FPS = 24;
-/** The closer look decides the moment only when it is this sure; below that it adds what it saw without overruling. */
-const SURE_MOMENT = 0.8;
-const execFileAsync = promisify(execFile);
+
 
 const num = (value: unknown): number | null => {
   const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
@@ -103,7 +88,6 @@ export function readNotes(raw: unknown): Notes {
     notes: text(reply.telling, 12000) || text(reply.description, 12000),
     story: text(reply.story, 3000),
     moment: readMoment(reply),
-    verified: null,
     star: { found: star.found !== false, howRecognised: text(star.howRecognised, 400), confidence: share(star.confidence, 0.7) },
   };
 }
@@ -198,78 +182,12 @@ const sheetOf = (input: EngineInput): TeamSheetInput => ({
 
 const asText = (lines: EngineLine[]) => lines.map(l => `${l.startSeconds.toFixed(1)}s  ${l.text}`).join("\n");
 
-/**
- * The seconds around the moment, from the original file: the whole frame (the
- * net has to be in view), full detail, every frame. Returns the window too.
- */
-export async function momentCopy(videoPath: string, workDir: string, atSeconds: number, durationSeconds: number):
-  Promise<{ video: Buffer; from: number; to: number }> {
-  const span = MOMENT_BEFORE + MOMENT_AFTER;
-  const from = Math.max(0, Math.min(atSeconds - MOMENT_BEFORE, durationSeconds - span));
-  const to = Math.min(durationSeconds, from + span);
-  const out = path.join(workDir, "moment.mp4");
-  await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-ss", from.toFixed(2), "-t", (to - from).toFixed(2), "-i", videoPath,
-    "-vf", `fps=${MOMENT_FPS},scale=-2:'min(1080,ih)'`, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-movflags", "+faststart", out],
-  { timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
-  const video = await readFile(out);
-  await rm(out, { force: true });
-  return { video, from, to };
-}
-
-/**
- * THE MOMENT, VERIFIED. The one fact everything hangs on is what happened to
- * the ball at the moment, and the whole-clip pass gets fast things wrong. So
- * the same eyes look again at the seconds around it, every frame, following
- * the ball to where it ends up. When sure, that look decides the moment and
- * the goal line; when not, it adds what it saw. It never fails a clip.
- */
-async function verifyMoment(input: EngineInput, sheet: TeamSheetInput, notes: Notes): Promise<Notes> {
-  if (!notes.moment) return notes;
-  try {
-    const { video, from, to } = await momentCopy(input.videoPath, input.workDir, notes.moment.atSeconds, input.durationSeconds);
-    const seen = object(await askGemini(verifyMomentBrief({ ...sheet, moment: notes.moment, from, to }), video, MOMENT_FPS, "verify moment"));
-    const touch = text(seen.touch, 400);
-    const outcome = text(seen.outcome, 600);
-    const confidence = share(seen.confidence, 0);
-    const goalAt = num(seen.goalAtSeconds);
-    const goal = seen.goal === true;
-    const unclear = (t: string) => !t || /^\[?unclear\]?\.?$/i.test(t);
-    if (unclear(touch) && unclear(outcome)) {
-      input.onReport?.({ stage: "moment-verified", from, to, used: false, touch: touch || null, outcome: outcome || null });
-      return notes;
-    }
-    const sure = confidence >= SURE_MOMENT && !unclear(outcome);
-    const at = goal && goalAt !== null && goalAt >= from - 0.5 && goalAt <= to + 0.5 ? Math.round(goalAt * 100) / 100 : notes.moment.atSeconds;
-    const seenAs = [unclear(touch) ? "" : touch, unclear(outcome) ? "" : outcome].filter(Boolean).join(" ");
-    const what = sure ? seenAs : `${notes.moment.what.replace(/\.\s*$/, "")}. Seen closer: ${seenAs}`;
-    input.onReport?.({ stage: "moment-verified", from, to, used: true, decides: sure, touch, outcome, goal, goalAtSeconds: at, confidence, before: notes.moment.what, after: what });
-    return { ...notes,
-      moment: { atSeconds: goal && sure ? at : notes.moment.atSeconds, what },
-      verified: sure ? { goal, atSeconds: at } : null,
-      notes: `${notes.notes}\n\nA closer look at the moment at ${notes.moment.atSeconds.toFixed(1)}s, every frame${sure ? ", and this is what it was" : ""}: ${seenAs}` };
-  } catch (error) {
-    input.onReport?.({ stage: "moment-verified", skipped: error instanceof Error ? error.message : String(error) });
-    return notes;
-  }
-}
-
-/**
- * The goal line, settled. A declared goal near the verified moment follows that
- * verdict (goal: kept at its second; no goal: overruled). A verified goal nobody
- * declared is added. Elsewhere, a declared goal the writer wasn't sure of gets
- * one closer look; only a confident "no" removes one.
- */
-async function confirmGoals(goals: Commentary["goals"], verified: Notes["verified"], video: Buffer, onReport?: Report):
-  Promise<{ kept: number[]; overruled: number[]; found: number | null }> {
+/** Goals the commentator wasn't sure of get one closer look; only a confident "no" removes one. */
+async function confirmGoals(goals: Commentary["goals"], video: Buffer, onReport?: Report): Promise<{ kept: number[]; overruled: number[] }> {
   const kept: number[] = [];
   const overruled: number[] = [];
   let looks = 0;
-  let found: number | null = verified?.goal ? verified.atSeconds : null;
   for (const goal of goals) {
-    if (verified && Math.abs(goal.atSeconds - verified.atSeconds) < 3) {
-      if (verified.goal) { kept.push(verified.atSeconds); found = null; } else overruled.push(goal.atSeconds);
-      continue;
-    }
     if (goal.confidence >= SURE_GOAL || looks >= MAX_CLOSER_LOOKS) { kept.push(goal.atSeconds); continue; }
     looks++;
     try {
@@ -281,9 +199,7 @@ async function confirmGoals(goals: Commentary["goals"], verified: Notes["verifie
       kept.push(goal.atSeconds); // an unavailable look never removes what the commentator saw
     }
   }
-  if (found !== null) kept.push(found);
-  kept.sort((a, b) => a - b);
-  return { kept, overruled, found };
+  return { kept, overruled };
 }
 
 /** Watch, then commentate. Returns the timeline and the commentary to voice. */
@@ -291,7 +207,7 @@ export async function commentate(input: EngineInput): Promise<{ events: SportEve
   const sheet = sheetOf(input);
   const video = await watchableCopy(input.videoPath, input.workDir);
 
-  // 1. WATCH: the best eyes in football, plain and exact, from the first frame; no persona.
+  // 1. WATCH: the best eyes in football, plain and exact, from the first frame; no persona. One look.
   let notes = readNotes(await askGemini(watchBrief(sheet), video, WATCH_FPS.see, "watch"));
   if (!notes.isFootball) throw new Error("NOT_FOOTBALL");
   if (!notes.notes) {
@@ -299,9 +215,6 @@ export async function commentate(input: EngineInput): Promise<{ events: SportEve
     if (!notes.isFootball) throw new Error("NOT_FOOTBALL");
   }
   input.onReport?.({ stage: "watch", star: notes.star, notes: notes.notes, moment: notes.moment });
-
-  // 1b. THE MOMENT, VERIFIED: the seconds around it, every frame, the ball followed to where it ends up.
-  notes = await verifyMoment(input, sheet, notes);
 
   // 2. COMMENTATE: with the clip, its own notes and the moment the clip exists for.
   const brief = commentateBrief({ ...sheet, notes: notes.notes || notes.story, moment: notes.moment });
@@ -311,25 +224,17 @@ export async function commentate(input: EngineInput): Promise<{ events: SportEve
     commentary = readCommentary(await askGemini(brief, video, WATCH_FPS.see, "commentate", WRITE_MODEL()), input.durationSeconds);
     if (!commentary.lines.length) throw new Error("COMMENTARY_EMPTY");
   }
-  // The goal line, settled: the verified moment decides near it; elsewhere a declared goal is checked.
-  const { kept, overruled, found } = await confirmGoals(commentary.goals, notes.verified, video, input.onReport);
-  const corrections: string[] = [];
+  const { kept, overruled } = await confirmGoals(commentary.goals, video, input.onReport);
   if (overruled.length) {
-    corrections.push(`On a closer look, the ball did not cross the line at ${overruled.map(t => `${t.toFixed(1)}s`).join(", ")}: that was not a goal.`);
-  }
-  if (found !== null) {
-    corrections.push(`On a closer look, the ball crossed the line at ${found.toFixed(1)}s: that was a goal, and it is the moment. Call it.`);
-  }
-  if (corrections.length) {
-    // The commentator takes that moment again with what the closer look showed.
+    // The closer look says a "goal" wasn't one: the commentator takes that moment again.
     const again = readCommentary(await askGemini([
       brief, "",
       "YOUR COMMENTARY SO FAR (data):", asText(commentary.lines), "",
-      `${corrections.join(" ")} Commentate on it again with that in mind; keep everything else that was great.`,
+      `On a closer look, the ball did not cross the line at ${overruled.map(t => `${t.toFixed(1)}s`).join(", ")}: that was not a goal. Commentate on it again with that in mind; keep everything else that was great.`,
     ].join("\n"), video, WATCH_FPS.see, "recommentate", WRITE_MODEL()).catch(() => null), input.durationSeconds);
     if (again.lines.length) commentary = { ...commentary, lines: again.lines, crowd: again.crowd };
   }
-  input.onReport?.({ stage: "commentate", goals: kept, overruled, found, moment: notes.moment, lines: asText(commentary.lines) });
+  input.onReport?.({ stage: "commentate", goals: kept, overruled, moment: notes.moment, lines: asText(commentary.lines) });
 
   // 3. THE SECOND TAKE: the commentator hears its first take against the clip and makes it better. Never rejects.
   const take2 = readCommentary(await askGemini([

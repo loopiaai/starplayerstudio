@@ -47,7 +47,6 @@ const commentaryReply = (extra = {}) => ({
   crowd: [{ atSeconds: 1, kind: "swell" }, { atSeconds: 6.8, kind: "roar" }], ...extra });
 const ok = (json) => ({ text: JSON.stringify(json) });
 const isWatch = (prompt) => /Write down what happens, as it happens/.test(prompt);
-const isVerify = (prompt) => /looking closer at the moment/.test(prompt);
 const isSecondTake = (prompt) => /YOUR FIRST TAKE \(data\)/.test(prompt);
 const isCommentate = (prompt) => /Commentate on it so it lives forever/.test(prompt) && !isSecondTake(prompt);
 
@@ -104,115 +103,57 @@ test("only the goal call is locked; the commentator's marked goal cry anchors it
   assert(!segments.some(s => /by=/.test(s.delivery)), "no author tags: one commentator");
 });
 
-test("watch, verify the moment, commentate, second take: in that order, from its own notes, no persona while watching", async () => {
-  const prompts = [], models = [], videos = [];
+test("watch, commentate, second take: in that order, from its own notes, no persona while watching", async () => {
+  const prompts = [], models = [];
   globalThis.__gemini = async (request) => {
     const prompt = request.contents[0].parts[1].text;
-    prompts.push(prompt); models.push(request.model); videos.push(request.contents[0].parts[0]);
+    prompts.push(prompt); models.push(request.model);
     if (isWatch(prompt)) return ok(watchReply());
-    if (isVerify(prompt)) return ok({ touch: "A first-time side-foot with the right boot, struck low.", outcome: "It beats the keeper's dive and crosses the line inside the right post: a goal.", goal: true, goalAtSeconds: 6.9, confidence: 0.95 });
     if (isSecondTake(prompt)) return ok(commentaryReply({ lines: [
       { startSeconds: 0.3, text: "The keeper launches it, and Peter is away for Rangers", energy: "building", voice: [] },
       { startSeconds: 6.7, text: "GOAL! Side-footed into the bottom corner, Peter!", energy: "peak", voice: [], goalWord: "GOAL" },
       { startSeconds: 10, text: "Rangers will be dining out on that one", energy: "calm", voice: [] }] }));
-    if (isCommentate(prompt)) return ok(commentaryReply({ goals: [{ atSeconds: 6.9, confidence: 0.95 }] }));
+    if (isCommentate(prompt)) return ok(commentaryReply());
     throw new Error(`unexpected prompt: ${prompt.slice(0, 80)}`);
   };
   const reports = [];
   const { events, segments } = await engine.commentate({ ...base, onReport: r => reports.push(r) });
-  assert.equal(prompts.length, 4, "four calls: watch, verify the moment, commentate, second take");
-  assert(isWatch(prompts[0]) && isVerify(prompts[1]) && isCommentate(prompts[2]) && isSecondTake(prompts[3]), "in that order");
-  assert.deepEqual(models, ["gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.8-pro", "gemini-3.8-pro"], "eyes on the fast model, words on the top model");
+  assert.equal(prompts.length, 3, "three calls: watch, commentate, second take; one look at the clip");
+  assert(isWatch(prompts[0]) && isCommentate(prompts[1]) && isSecondTake(prompts[2]), "in that order");
+  assert.deepEqual(models, ["gemini-3.8-flash", "gemini-3.8-pro", "gemini-3.8-pro"], "eyes on the fast model, words on the top model");
   assert.doesNotMatch(prompts[0], /Persona|Playful|Language:|Voice:/, "watching never sees the persona");
   assert.match(prompts[0], /from the very first frame/);
+  assert.match(prompts[0], /Where the ball ends up is told by what happens next, not by the ball at the line/, "outcomes are read from what follows");
   assert.match(prompts[0], /Captions, text and buttons, and a loop back to the start, are part of the recording, not the play/);
-  assert.match(prompts[1], /named the moment it exists for: at 6\.8 seconds, Peter's low first-time finish into the corner/);
-  assert.match(prompts[1], /Here are seconds 5\.3 to 9\.3 of that clip, every frame, in full detail\. This is the closer look, and it decides/);
-  assert.match(prompts[1], /follow the ball to where it ends up/);
-  assert.equal(videos[1].videoMetadata.fps, 24, "the closer look watches every frame");
-  assert(videos[1].inlineData.data !== videos[0].inlineData.data, "a different video: the seconds around the moment");
-  assert.match(prompts[2], /here is what you noted as you watched it, second by second:\n0\.0s: the keeper in yellow/, "commentates from its own notes");
-  assert.match(prompts[2], /A closer look at the moment at 6\.8s, every frame, and this is what it was: A first-time side-foot with the right boot, struck low\. It beats the keeper's dive/, "the closer look joins the notes");
-  assert.match(prompts[2], /THE MOMENT this clip exists for, from your notes: at 6\.9 seconds, A first-time side-foot with the right boot, struck low\. It beats the keeper's dive and crosses the line/, "when sure, the closer look is the moment the writer gets");
-  assert.match(prompts[2], /you've been given Playful/);
-  assert.match(prompts[2], /WHAT WE ARE: Star Player Studio/);
-  assert.match(prompts[3], /YOUR FIRST TAKE \(data\):\n0\.3s  The keeper launches it/);
-  assert.match(prompts[3], /Hear it back against the clip/);
+  assert.match(prompts[1], /here is what you noted as you watched it, second by second:\n0\.0s: the keeper in yellow/, "commentates from its own notes");
+  assert.match(prompts[1], /THE MOMENT this clip exists for, from your notes: at 6\.8 seconds, Peter's low first-time finish into the corner/, "the watcher's moment reaches the writer");
+  assert.match(prompts[1], /you've been given Playful/);
+  assert.match(prompts[1], /WHAT WE ARE: Star Player Studio/);
+  assert.match(prompts[2], /YOUR FIRST TAKE \(data\):\n0\.3s  The keeper launches it/);
+  assert.match(prompts[2], /Hear it back against the clip/);
   assert.match(segments[0].spokenText, /^The keeper launches it/);
   assert.equal(segments.length, 3, "the second take is what we voice");
   assert.match(segments.find(s => /must=/.test(s.delivery)).spokenText, /Side-footed into the bottom corner/);
   assert.match(segments.find(s => /must=/.test(s.delivery)).delivery, /goalword=GOAL/);
-  assert.deepEqual(premium.goalTimesFromEvents(events), [6.9], "the goal is at the verified second");
-  assert(events.some(e => e.kind === "telling" && e.description.startsWith(NOTES)), "the notes are kept with the clip");
-  assert(events.some(e => e.kind === "the_moment" && e.timestampSeconds === 6.9), "the moment is kept with the clip");
-  assert.deepEqual(reports.map(r => r.stage), ["watch", "moment-verified", "commentate", "second-take"]);
-  assert.equal(reports[1].decides, true);
+  assert.deepEqual(premium.goalTimesFromEvents(events), [6.8]);
+  assert(events.some(e => e.kind === "telling" && e.description === NOTES), "the notes are kept with the clip");
+  assert(events.some(e => e.kind === "the_moment" && e.timestampSeconds === 6.8), "the moment is kept with the clip");
+  assert.deepEqual(reports.map(r => r.stage), ["watch", "commentate", "second-take"]);
 });
 
-test("the closer look and the second take never fail a clip: when either falls over, the first look and the first take stand", async () => {
-  const prompts = [];
-  globalThis.__gemini = async (request) => {
-    const prompt = request.contents[0].parts[1].text;
-    prompts.push(prompt);
-    if (isWatch(prompt)) return ok(watchReply());
-    if (isVerify(prompt)) throw new Error("503 overloaded");
-    if (isSecondTake(prompt)) return ok({ lines: [] });
-    return ok(commentaryReply());
-  };
-  const reports = [];
-  const { segments } = await engine.commentate({ ...base, onReport: r => reports.push(r) });
-  assert.equal(segments.length, 4, "the first take is voiced");
-  assert.match(prompts.find(isCommentate), /THE MOMENT this clip exists for, from your notes: at 6\.8 seconds, Peter's low first-time finish into the corner/);
-  assert.deepEqual(reports.map(r => r.stage), ["watch", "moment-verified", "commentate"]);
-  assert.match(String(reports[1].skipped), /overloaded/);
-  // A closer look that can't tell, or says nothing usable, changes nothing.
-  for (const reply of [{ touch: "[unclear]", outcome: "unclear" }, { touch: "", outcome: "" }, {}]) {
+test("the second take never fails a clip: when it falls over or comes back empty, the first take stands", async () => {
+  for (const reply of [() => { throw new Error("503 overloaded"); }, () => ok({ lines: [] })]) {
     globalThis.__gemini = async (request) => {
       const prompt = request.contents[0].parts[1].text;
       if (isWatch(prompt)) return ok(watchReply());
-      if (isVerify(prompt)) return ok(reply);
-      if (isSecondTake(prompt)) return ok({ lines: [] });
-      assert.match(prompt, /at 6\.8 seconds, Peter's low first-time finish into the corner\n/, "the moment is untouched");
+      if (isSecondTake(prompt)) return reply();
       return ok(commentaryReply());
     };
-    const { events } = await engine.commentate(base);
-    assert.equal(events.find(e => e.kind === "the_moment").timestampSeconds, 6.8);
+    const reports = [];
+    const { segments } = await engine.commentate({ ...base, onReport: r => reports.push(r) });
+    assert.equal(segments.length, 4, "the first take is voiced");
+    assert.deepEqual(reports.map(r => r.stage), ["watch", "commentate"]);
   }
-  // An unsure closer look adds what it saw without overruling; the writer's declared goal stands as declared.
-  globalThis.__gemini = async (request) => {
-    const prompt = request.contents[0].parts[1].text;
-    if (isWatch(prompt)) return ok(watchReply());
-    if (isVerify(prompt)) return ok({ touch: "a side-foot", outcome: "it may have gone wide", goal: false, goalAtSeconds: null, confidence: 0.4 });
-    if (isSecondTake(prompt)) return ok({ lines: [] });
-    assert.match(prompt, /at 6\.8 seconds, Peter's low first-time finish into the corner\. Seen closer: a side-foot it may have gone wide/);
-    return ok(commentaryReply());
-  };
-  const unsure = await engine.commentate(base);
-  assert.deepEqual(premium.goalTimesFromEvents(unsure.events), [6.8]);
-  // No moment named: no closer look at all.
-  prompts.length = 0;
-  globalThis.__gemini = async (request) => {
-    const prompt = request.contents[0].parts[1].text;
-    prompts.push(prompt);
-    if (isWatch(prompt)) return ok(watchReply({ theMoment: null, moments: [] }));
-    return ok(commentaryReply());
-  };
-  await engine.commentate(base);
-  assert.equal(prompts.filter(isVerify).length, 0);
-});
-
-test("the closer look's copy: the seconds around the moment, the whole frame, every frame", async () => {
-  const around = await engine.momentCopy(video, temp, 6.8, 15);
-  assert.equal(around.from, 5.3); assert.equal(around.to, 9.3, "1.5s before, 2.5s after: the ball has to land");
-  const early = await engine.momentCopy(video, temp, 0.2, 15);
-  assert.equal(early.from, 0); assert.equal(early.to, 4, "the window is kept inside the clip");
-  const late = await engine.momentCopy(video, temp, 14.9, 15);
-  assert.equal(late.from, 11); assert.equal(late.to, 15);
-  const { writeFileSync } = await import("node:fs");
-  writeFileSync(path.join(temp, "moment-probe.mp4"), around.video);
-  const [w, , rate] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate", "-of", "csv=p=0", path.join(temp, "moment-probe.mp4")]).toString().trim().split(",");
-  assert.equal(Number(w), 160, "the whole frame, never cropped");
-  assert.equal(eval(rate), 24);
 });
 
 test("goals: the commentator is trusted; only a confident 'no' from the closer look makes it take the moment again", async () => {
@@ -220,7 +161,6 @@ test("goals: the commentator is trusted; only a confident 'no' from the closer l
   globalThis.__gemini = async (request) => {
     const prompt = request.contents[0].parts[1].text;
     if (isWatch(prompt)) return ok(watchReply());
-    if (isVerify(prompt)) return ok({});
     if (isSecondTake(prompt)) return ok({ lines: [] });
     if (/Does the ball cross the goal line/.test(prompt)) return ok({ goal: false, atSeconds: 6.8, confidence: 0.9 });
     if (/that was not a goal/.test(prompt)) {
@@ -239,7 +179,6 @@ test("goals: the commentator is trusted; only a confident 'no' from the closer l
   globalThis.__gemini = async (request) => {
     const prompt = request.contents[0].parts[1].text;
     if (isWatch(prompt)) return ok(watchReply());
-    if (isVerify(prompt)) return ok({});
     if (isSecondTake(prompt)) return ok({ lines: [] });
     if (/Does the ball cross/.test(prompt)) return ok({ goal: false, atSeconds: 6.8, confidence: 0.5 });
     return ok(commentaryReply({ goals: [{ atSeconds: 6.8, confidence: 0.6 }] }));
@@ -249,64 +188,6 @@ test("goals: the commentator is trusted; only a confident 'no' from the closer l
   assert.deepEqual(premium.goalTimesFromEvents(kept.events), [6.8]);
 });
 
-test("the goal nobody called: the watcher sees a post, the closer look follows the ball over the line, and the goal is called", async () => {
-  const postNotes = "0.0s: Caleb picks it up on the left. 9.1s: he shoots low; the ball strikes the base of the far post and rebounds wide.";
-  const postMoment = { atSeconds: 9.1, what: "Caleb's low shot off the base of the far post" };
-  const calls = [];
-  globalThis.__gemini = async (request) => {
-    const prompt = request.contents[0].parts[1].text;
-    if (isWatch(prompt)) return ok(watchReply({ telling: postNotes, theMoment: postMoment }));
-    if (isVerify(prompt)) return ok({ touch: "A low left-footed strike from the edge of the box.", outcome: "It hits the inside of the far post and goes in: a goal.", goal: true, goalAtSeconds: 9.2, confidence: 0.9 });
-    if (/that was a goal, and it is the moment\. Call it\./.test(prompt)) {
-      calls.push("again");
-      return ok(commentaryReply({ goals: [{ atSeconds: 9.2, confidence: 0.95 }], lines: [
-        { startSeconds: 0.3, text: "Caleb, on the left", energy: "building" },
-        { startSeconds: 9.1, text: "GOAL! In off the post!", energy: "peak", goalWord: "GOAL" }] }));
-    }
-    if (isSecondTake(prompt)) return ok({ lines: [] });
-    if (/Does the ball cross the goal line/.test(prompt)) { calls.push("line"); return ok({ goal: false, atSeconds: 9.1, confidence: 0.9 }); }
-    // The writer is handed the verified moment; here it still ignores it (the safety net is tested).
-    calls.push("first");
-    assert.match(prompt, /THE MOMENT this clip exists for, from your notes: at 9\.2 seconds, A low left-footed strike from the edge of the box\. It hits the inside of the far post and goes in: a goal\./);
-    assert.match(prompt, /A closer look at the moment at 9\.1s, every frame, and this is what it was: A low left-footed strike/);
-    return ok(commentaryReply({ goals: [], lines: [{ startSeconds: 0.3, text: "Caleb, on the left", energy: "building" },
-      { startSeconds: 9.0, text: "Off the foot of the post!", energy: "peak" }] }));
-  };
-  const reports = [];
-  const { events, segments } = await engine.commentate({ ...base, onReport: r => reports.push(r) });
-  assert.deepEqual(calls, ["first", "again"], "no extra look at the line: the verified moment settles it");
-  assert.deepEqual(premium.goalTimesFromEvents(events), [9.2], "the goal is on the record");
-  assert.match(segments.find(s => /must=g1:goal@9\.20/.test(s.delivery)).spokenText, /In off the post/, "the goal call is locked to the line");
-  assert.equal(reports.find(r => r.stage === "commentate").found, 9.2);
-  // The other way round: the writer declares a goal near the moment, the closer look is sure it wasn't: overruled, no extra look.
-  calls.length = 0;
-  globalThis.__gemini = async (request) => {
-    const prompt = request.contents[0].parts[1].text;
-    if (isWatch(prompt)) return ok(watchReply({ telling: postNotes, theMoment: postMoment }));
-    if (isVerify(prompt)) return ok({ touch: "A low strike.", outcome: "It hits the base of the far post and rebounds wide: no goal.", goal: false, goalAtSeconds: null, confidence: 0.9 });
-    if (/Does the ball cross the goal line/.test(prompt)) { calls.push("line"); return ok({ goal: true, atSeconds: 9.1, confidence: 0.9 }); }
-    if (/that was not a goal/.test(prompt)) { calls.push("again"); return ok(commentaryReply({ goals: [], lines: [{ startSeconds: 0.3, text: "Caleb", energy: "building" }, { startSeconds: 9.0, text: "Post!", energy: "peak" }] })); }
-    if (isSecondTake(prompt)) return ok({ lines: [] });
-    return ok(commentaryReply({ goals: [{ atSeconds: 9.1, confidence: 0.6 }], lines: [{ startSeconds: 0.3, text: "Caleb", energy: "building" }, { startSeconds: 9.0, text: "GOAL!", energy: "peak", goalWord: "GOAL" }] }));
-  };
-  const no = await engine.commentate(base);
-  assert.deepEqual(calls, ["again"]);
-  assert.deepEqual(premium.goalTimesFromEvents(no.events), []);
-  // A declared goal away from the moment still gets its own look when the writer wasn't sure.
-  calls.length = 0;
-  globalThis.__gemini = async (request) => {
-    const prompt = request.contents[0].parts[1].text;
-    if (isWatch(prompt)) return ok(watchReply({ telling: postNotes, theMoment: postMoment }));
-    if (isVerify(prompt)) return ok({ touch: "A low strike.", outcome: "Wide of the far post.", goal: false, goalAtSeconds: null, confidence: 0.9 });
-    if (/Does the ball cross the goal line/.test(prompt)) { calls.push("line"); return ok({ goal: true, atSeconds: 3.0, confidence: 0.9 }); }
-    if (isSecondTake(prompt)) return ok({ lines: [] });
-    return ok(commentaryReply({ goals: [{ atSeconds: 3.0, confidence: 0.6 }], lines: [{ startSeconds: 0.3, text: "Caleb", energy: "building" }, { startSeconds: 2.9, text: "GOAL!", energy: "peak", goalWord: "GOAL" }] }));
-  };
-  const other = await engine.commentate(base);
-  assert.deepEqual(calls, ["line"]);
-  assert.deepEqual(premium.goalTimesFromEvents(other.events), [3]);
-});
-
 test("not football is the only verdict that ends it; an empty commentary is retried first", async () => {
   globalThis.__gemini = async () => ok({ isFootball: false });
   await assert.rejects(engine.commentate(base), /NOT_FOOTBALL/);
@@ -314,7 +195,6 @@ test("not football is the only verdict that ends it; an empty commentary is retr
   globalThis.__gemini = async (request) => {
     const prompt = request.contents[0].parts[1].text;
     if (isWatch(prompt)) return ok(watchReply());
-    if (isVerify(prompt)) return ok({});
     if (isSecondTake(prompt)) return ok({ lines: [] });
     commentateCalls++;
     return ok(commentateCalls === 1 ? { lines: [] } : commentaryReply());
@@ -376,12 +256,8 @@ test("the briefs: the team sheet shows only what was given; the commentary brief
   assert.match(c, /A great commentary has a shape/);
   assert.match(c, /calls exactly what happened, as your notes have it/);
   assert.doesNotMatch(briefs.commentateBrief({ ...sheet, notes: NOTES }), /THE MOMENT/, "no moment named, no line");
-  const look = briefs.verifyMomentBrief({ ...sheet, moment: { atSeconds: 2.9, what: "the double save" }, from: 1.4, to: 5.4 });
-  assert.match(look, /looking closer at the moment/);
-  assert.match(look, /at 2\.9 seconds, the double save/);
-  assert.match(look, /seconds 1\.4 to 5\.4 of that clip, every frame, in full detail\. This is the closer look, and it decides/);
-  assert.match(look, /A ball that hits the post can still go in/);
-  assert.doesNotMatch(look, /Persona|Classic|Big Moment|Playful|Bold/);
+  assert.match(w, /A goal: the keeper fetches it out of the net, the scorer wheels away, the restart is from the centre/);
+  assert.match(w, /Read the outcome from what follows, every time, and name it only then/);
   assert.match(c, /you've been given Bold/);
   assert.match(c, /beyond even Peter Drury's poetry/);
   assert.match(c, /Your voice speaks about [\d.]+ words a second/);
@@ -395,7 +271,6 @@ test("a top model that isn't available never fails a clip: the fast model takes 
     models.push(request.model);
     if (request.model === "gemini-3.8-pro") throw new Error("404 model not found");
     if (isWatch(prompt)) return ok(watchReply());
-    if (isVerify(prompt)) return ok({});
     return ok(commentaryReply());
   };
   const { segments } = await engine.commentate(base);
