@@ -246,6 +246,51 @@ test("goals: the commentator is trusted; only a confident 'no' from the closer l
   assert.deepEqual(premium.goalTimesFromEvents(kept.events), [6.8]);
 });
 
+test("the goal nobody called: a shot at goal with no goal declared gets one look at the line; a confident 'it crossed' adds the goal", async () => {
+  const postNotes = "0.0s: Caleb picks it up on the left. 9.1s: he shoots low; the ball strikes the base of the far post and rebounds wide.";
+  const calls = [];
+  globalThis.__gemini = async (request) => {
+    const prompt = request.contents[0].parts[1].text;
+    if (isWatch(prompt)) return ok(watchReply({ telling: postNotes, theMoment: { atSeconds: 9.1, what: "Caleb's low shot off the base of the far post" } }));
+    if (isCloserLook(prompt)) return ok({ touch: "a low left-footed strike" });
+    if (/Does the ball cross the goal line/.test(prompt)) { calls.push("line"); return ok({ goal: true, atSeconds: 9.2, confidence: 0.9 }); }
+    if (/that was a goal, and it is the moment\. Call it\./.test(prompt)) {
+      calls.push("again");
+      assert.match(prompt, /A closer look at the goal line at 9\.2s: the ball crossed the line\. That was a goal\./, "the notes now say so");
+      assert.match(prompt, /On a closer look at the goal line, the ball crossed it: a goal/, "and so does the moment");
+      return ok(commentaryReply({ goals: [{ atSeconds: 9.2, confidence: 0.95 }], lines: [
+        { startSeconds: 0.3, text: "Caleb, on the left", energy: "building" },
+        { startSeconds: 9.1, text: "GOAL! In off the post!", energy: "peak", goalWord: "GOAL" }] }));
+    }
+    if (isSecondTake(prompt)) return ok({ lines: [] });
+    return ok(commentaryReply({ goals: [], lines: [{ startSeconds: 0.3, text: "Caleb, on the left", energy: "building" },
+      { startSeconds: 9.0, text: "Off the foot of the post!", energy: "peak" }] }));
+  };
+  const reports = [];
+  const { events, segments } = await engine.commentate({ ...base, onReport: r => reports.push(r) });
+  assert.deepEqual(calls, ["line", "again"]);
+  assert.deepEqual(premium.goalTimesFromEvents(events), [9.2], "the goal is on the record");
+  assert.match(segments.find(s => /must=g1:goal@9\.20/.test(s.delivery)).spokenText, /In off the post/, "the goal call is locked to the line");
+  assert(reports.some(r => r.stage === "goal-line-look" && r.verdict.goal));
+  assert.equal(reports.find(r => r.stage === "commentate").found, 9.2);
+  // An unsure or negative look changes nothing; a declared goal near the moment means no extra look at all.
+  for (const [verdict, goals] of [[{ goal: true, atSeconds: 9.2, confidence: 0.5 }, []], [{ goal: false, atSeconds: 9.1, confidence: 0.9 }, []], [{ goal: true, atSeconds: 9.2, confidence: 0.9 }, [{ atSeconds: 9.1, confidence: 0.95 }]]]) {
+    calls.length = 0;
+    globalThis.__gemini = async (request) => {
+      const prompt = request.contents[0].parts[1].text;
+      if (isWatch(prompt)) return ok(watchReply({ telling: postNotes, theMoment: { atSeconds: 9.1, what: "Caleb's low shot off the base of the far post" } }));
+      if (isCloserLook(prompt)) return ok({ touch: "a low strike" });
+      if (/Does the ball cross the goal line/.test(prompt)) { calls.push("line"); return ok(verdict); }
+      if (/Call it\./.test(prompt)) calls.push("again");
+      if (isSecondTake(prompt)) return ok({ lines: [] });
+      return ok(commentaryReply({ goals, lines: [{ startSeconds: 0.3, text: "Caleb", energy: "building" }, { startSeconds: 9.0, text: "Post!", energy: "peak" }] }));
+    };
+    const { events: e } = await engine.commentate(base);
+    assert.deepEqual(premium.goalTimesFromEvents(e), goals.map(g => g.atSeconds));
+    assert.deepEqual(calls, goals.length ? [] : ["line"]);
+  }
+});
+
 test("not football is the only verdict that ends it; an empty commentary is retried first", async () => {
   globalThis.__gemini = async () => ok({ isFootball: false });
   await assert.rejects(engine.commentate(base), /NOT_FOOTBALL/);

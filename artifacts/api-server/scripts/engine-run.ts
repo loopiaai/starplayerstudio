@@ -94,6 +94,7 @@ for (const clip of clips) {
       firstDraft: reports.find(r => r.stage === "commentate")?.lines ?? null,
       secondTake: reports.find(r => r.stage === "second-take")?.after ?? null,
       goals: goalTimesFromEvents(events),
+      goalLineLook: reports.find(r => r.stage === "goal-line-look") ?? null,
       voice: reports.filter(r => r.stage === "voice"),
     });
   } catch (error) {

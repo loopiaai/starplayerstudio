@@ -7,8 +7,10 @@
  *      what happened and when stay as the whole clip showed them).
  *   2. COMMENTATE: with the clip in front of it, its own notes and the moment,
  *      it writes the commentary in the customer's persona, language and voice,
- *      marking its goals and its goal cry; then it hears its first take back
- *      against the clip and takes it again, better. Nothing is rejected.
+ *      marking its goals and its goal cry. The goal line is checked both ways
+ *      (a goal it wasn't sure of; a shot at goal nobody called a goal); then
+ *      it hears its first take back against the clip and takes it again,
+ *      better. Nothing is rejected.
  *   3. FIT: the voice records it; if a line runs long, Gemini is shown the
  *      real timings and rewrites. The code lands the goal cry on the goal.
  * Nothing here can reject a commentary. Replies are read leniently: odd
@@ -250,6 +252,29 @@ async function lookCloser(input: EngineInput, sheet: TeamSheetInput, notes: Note
   }
 }
 
+/** A moment that is a shot at goal, in the watcher's own words: where the ball ended up is worth an independent look. */
+const SHOT_AT_GOAL = /\b(shot|shoots?|strik\w*|struck|header|heads|volley|finish\w*|post|bar|woodwork|keeper|goalkeeper|sav\w*|wide|miss\w*|net|goal|chip|lob|curl\w*|penalty|free[ -]kick|tap[ -]in|rebound)\b/i;
+
+/**
+ * The goal nobody called. When the moment is a shot at goal and no goal was
+ * declared near it, one independent look at the goal line; only a confident
+ * "it crossed" adds a goal. On any trouble, nothing changes.
+ */
+async function missedGoalLook(notes: Notes, kept: number[], video: Buffer, onReport?: Report): Promise<number | null> {
+  const moment = notes.moment;
+  if (!moment || !SHOT_AT_GOAL.test(moment.what)) return null;
+  if (kept.some(g => Math.abs(g - moment.atSeconds) < 3)) return null;
+  try {
+    const verdict = goalCheckSchema.parse(await askGemini(goalCheckPrompt(moment.atSeconds), video, WATCH_FPS.goalCheck, "goal-line look"));
+    onReport?.({ stage: "goal-line-look", at: moment.atSeconds, verdict });
+    if (!verdict.goal || verdict.confidence < OVERRULE_GOAL) return null;
+    return Math.abs(verdict.atSeconds - moment.atSeconds) <= 2 ? Math.round(verdict.atSeconds * 100) / 100 : moment.atSeconds;
+  } catch (error) {
+    onReport?.({ stage: "goal-line-look", at: moment.atSeconds, skipped: error instanceof Error ? error.message : String(error) });
+    return null;
+  }
+}
+
 /** Goals the commentator wasn't sure of get one closer look; only a confident "no" removes one. */
 async function confirmGoals(goals: Commentary["goals"], video: Buffer, onReport?: Report): Promise<{ kept: number[]; overruled: number[] }> {
   const kept: number[] = [];
@@ -288,24 +313,40 @@ export async function commentate(input: EngineInput): Promise<{ events: SportEve
   notes = await lookCloser(input, sheet, notes);
 
   // 2. COMMENTATE: with the clip, its own notes and the moment the clip exists for.
-  const brief = commentateBrief({ ...sheet, notes: notes.notes || notes.story, moment: notes.moment });
+  let brief = commentateBrief({ ...sheet, notes: notes.notes || notes.story, moment: notes.moment });
   let commentary = readCommentary(await askGemini(brief, video, WATCH_FPS.see, "commentate", WRITE_MODEL()), input.durationSeconds);
   if (!commentary.lines.length) {
     // An empty commentary is a hiccup, not a verdict: one more go.
     commentary = readCommentary(await askGemini(brief, video, WATCH_FPS.see, "commentate", WRITE_MODEL()), input.durationSeconds);
     if (!commentary.lines.length) throw new Error("COMMENTARY_EMPTY");
   }
+  // The goal line is checked both ways: a declared goal the writer wasn't sure of,
+  // and a shot at goal that nobody called a goal.
   const { kept, overruled } = await confirmGoals(commentary.goals, video, input.onReport);
+  const corrections: string[] = [];
   if (overruled.length) {
-    // The closer look says a "goal" wasn't one: the commentator takes that moment again.
+    corrections.push(`On a closer look, the ball did not cross the line at ${overruled.map(t => `${t.toFixed(1)}s`).join(", ")}: that was not a goal.`);
+  }
+  const missed = await missedGoalLook(notes, kept, video, input.onReport);
+  if (missed !== null) {
+    kept.push(missed);
+    kept.sort((a, b) => a - b);
+    const line = `A closer look at the goal line at ${missed.toFixed(1)}s: the ball crossed the line. That was a goal.`;
+    notes = { ...notes, notes: `${notes.notes}\n\n${line}`,
+      moment: notes.moment && { ...notes.moment, what: `${notes.moment.what.replace(/\.\s*$/, "")}. On a closer look at the goal line, the ball crossed it: a goal` } };
+    brief = commentateBrief({ ...sheet, notes: notes.notes || notes.story, moment: notes.moment });
+    corrections.push(`On a closer look at the goal line, the ball crossed it at ${missed.toFixed(1)}s: that was a goal, and it is the moment. Call it.`);
+  }
+  if (corrections.length) {
+    // The commentator takes that moment again with what the closer look showed.
     const again = readCommentary(await askGemini([
       brief, "",
       "YOUR COMMENTARY SO FAR (data):", asText(commentary.lines), "",
-      `On a closer look, the ball did not cross the line at ${overruled.map(t => `${t.toFixed(1)}s`).join(", ")}: that was not a goal. Commentate on it again with that in mind; keep everything else that was great.`,
+      `${corrections.join(" ")} Commentate on it again with that in mind; keep everything else that was great.`,
     ].join("\n"), video, WATCH_FPS.see, "recommentate", WRITE_MODEL()).catch(() => null), input.durationSeconds);
     if (again.lines.length) commentary = { ...commentary, lines: again.lines, crowd: again.crowd };
   }
-  input.onReport?.({ stage: "commentate", goals: kept, overruled, moment: notes.moment, lines: asText(commentary.lines) });
+  input.onReport?.({ stage: "commentate", goals: kept, overruled, found: missed, moment: notes.moment, lines: asText(commentary.lines) });
 
   // 3. THE SECOND TAKE: the commentator hears its first take against the clip and makes it better. Never rejects.
   const take2 = readCommentary(await askGemini([
